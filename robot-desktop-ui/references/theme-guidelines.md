@@ -1,6 +1,6 @@
 # 双主题与状态 Token
 
-采用 Kudu Calm Control 最后生效定义；完整可复用 CSS 为 [calm-control.css](../assets/theme/calm-control.css)，核验版本、范围和许可见 [sources.md](sources.md) 与 [第三方声明](../THIRD_PARTY_NOTICES.md)
+上游事实、默认主题示例与已确认项目映射分开维护；Kudu Calm Control 最后生效定义保留在下表，完整示例 CSS 为 [calm-control.css](../assets/theme/calm-control.css)，核验版本、范围和许可见 [sources.md](sources.md) 与 [第三方声明](../THIRD_PARTY_NOTICES.md)
 
 ## 原始色彩骨架
 
@@ -76,17 +76,40 @@
 |---|---|---|---|
 | `surface` | `var(--card-bg)` | 同左 | 常规内容面板 |
 | `window-chrome` | `#f5f3ed` | `#101713` | Light 来自方案的 Proof 暖白融合参考，Dark 沿用 Kudu titlebar |
-| `brand-hover` | #294d42 | #c7d8ce | brand-solid 向 brand-ink 混合 8% |
-| `brand-active` | #36584d | #bbcec4 | 同上混合 14% |
+| `brand-hover` | #12372d | #c7d8ce | 默认示例独立指定的 hover 背景 |
+| `brand-active` | #0d2f26 | #bbcec4 | 默认示例独立指定的 pressed 背景 |
 | `focus-ring` | `brand-solid` | `brand-solid` | 2px outline，offset 3px；不是上游琥珀 outline 的原值 |
 | `control-border` | `text-muted` | `text-muted` | 需要 3:1 边界识别的输入控件；弱装饰分隔不承担此责任 |
 | `overlay-scrim` | `rgba(23,55,47,.24)` | `rgba(0,0,0,.48)` | 模态遮罩，区别于实体 bg-overlay 表面 |
 | `reference` | `#6254a5` | `#b5a9f0` | 参考数据，非设备状态 |
 | `error` | `var(--danger)` | 同左 | 对齐 Error 命名；上游名称为 danger |
 
-主操作采用 brand-solid / brand-ink，包括 hover 与 pressed；森林绿替代旧橙色默认主品牌；琥珀金是辅助强调，配 text-on-accent；Dark accent 和 warning 同值，必须用作用域、图标及文字区分，不能把辅助强调解释为警告
+主操作采用 brand-solid / brand-ink，包括 hover 与 pressed；不要把背景统一向文字色混合 8% / 14%，该算法会随文字颜色反转反馈方向；背景、文字、边框、焦点各自定义，动效只在这些状态间插值；默认示例采用森林绿，琥珀金是辅助强调，配 text-on-accent；Dark accent 和 warning 同值，必须用作用域、图标及文字区分，不能把辅助强调解释为警告
+
+普通表面消费 `surface` / `surface-hover` / `surface-pressed`，选中导航消费 `nav-active-bg` / `nav-active-hover` / `nav-active-pressed`，输入边界消费 `control-border` / `control-border-hover`，焦点使用独立 `focus-ring`；Light 普通表面逐步加深，Dark 按自身暖中性层级独立定义，不机械照搬亮度方向
 
 侧栏使用 nav-active-* 并保留当前项语义；子页用品牌下划线；互斥字段用 segmented control；局部明确要求的旧品牌素材单独登记，不混入全局 Token
+
+## SerialArm 已确认映射
+
+2026-11-26 用户确认的项目选择；不是 Kudu 原始色表，也不标作 Proof 官方色板；CSS 使用同一主题根上的 `data-palette="serialarm"`，项目可映射到已有主题根与别名，不另造运行态主题框架
+
+| 角色 | Light | Dark |
+|---|---|---|
+| 页面 / 侧栏 / 内容表面 | `#FAF9F5` / `#F3F1EB` / `#FFFEFA` | `#292826` / `#242320` / `#363430` |
+| 正文 | `#2F312D` | `#F5F3ED` |
+| 普通表面 default / hover / pressed | `#FFFEFA` / `#F1EFE9` / `#E6E4DC` | `#363430` / `#49453F` / `#4B4740` |
+| 主操作与 checked default / hover / pressed | `#07C160` / `#06AD56` / `#059B4D` | 同左 |
+| 实心绿文字与勾号 | `#FFFFFF` | `#FFFFFF` |
+| 选中导航 default / hover / pressed | `#D5EBDD` / `#C7E3D2` / `#BADCC7` | `#35483E` / `#405B4B` / `#4B6B57` |
+| 选中导航文字 | `#1F4939` | `#A4E0C4` |
+| 输入边界 default / hover / focus | `#72736F` / `#4E6B59` / `#2E7658` | `#AAA69C` / `#C3C9BC` / `#8BD5B8` |
+| 机械臂图标承载面 | `#FFFFFF`，全部交互状态保持 | 同左，检查周围边界 |
+| Warning / Error 实心标记 | `#FF8A3D` / `#FF454F` | 暗色项目语义族独立映射 |
+
+大面积页面和内容区保持暖中性；浅绿表达持续选择；实心绿集中用于主操作、checked 与必要标记；透明列表默认可继承表面，反馈作用在外层行；warning 的文字、浅底、边框和标记使用 warning 族，等待重启不能用品牌绿
+
+微信绿 `#07C160` 与白字/白勾实际约 **2.38:1**；保留用户指定配色，明确低于普通字 4.5:1 与适用非文本 3:1 目标；项目配色说明与验收记录注明此取舍，其他文字和控件继续按最终合成背景检查
 
 ## 语义状态完整结构
 

@@ -1,12 +1,14 @@
 # 设计系统、字体与密度
 
-V2 将颜色、工程可视化、组件与交互分层：Kudu 提供双主题色彩骨架，Proof 提供暖白窗口参考，Taste 提供视觉组织方法，Emil / SerialArm 提供交互契约；工程状态和安全条件决定可用操作
+V2 将颜色、工程可视化、组件与交互分层：Kudu 提供可追溯的默认双主题示例，Proof 提供暖中性窗口参考，Taste 提供视觉组织方法，Emil / SerialArm 提供交互契约；工程状态和安全条件决定可用操作
 
 ## Token 的责任
 
 主题原值和 V2 派生值统一维护于 [主题规范](theme-guidelines.md) 及随包 CSS；业务组件消费语义 Token，不在页面重复写十六进制色；图表与模型使用 [可视化主题](visualization-theme.md)，不把 brand-solid 当成 measured、success 或坐标轴
 
 Primitive → Semantic → Component 三层：保留核验的源值，映射品牌/表面/状态/画布角色，再给组件定义用途；组件若没有特殊语义就复用现有 Token，不为每个实例生成独立色板；Theme Dealer 只选择已批准 Light / Dark 与目标项目明确的 override，不随机抽色；组件选型见 [组件库](component-library.md)
+
+通用规则规定角色、层级、状态组合与可读性；具体色值由默认示例或项目确认映射提供；SerialArm 已选择 Proof 暖中性底、微信绿白字及鲜亮状态色，数值和已知对比度取舍集中在 [主题规范](theme-guidelines.md)，不把该项目选择提升为所有机器人产品的固定色板
 
 ## Maple 的真实 Italic
 

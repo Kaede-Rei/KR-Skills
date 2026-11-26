@@ -25,9 +25,14 @@
 - pressed 立即响应，释放后回到与当前 hover/focus 相符的状态
 - focus 使用清楚轮廓，不能只靠 hover 表达键盘位置
 - disabled 来自实际条件；解释放在附近或通过可访问描述关联，不只放在无法触发的 tooltip 上
-- selected 表示持续选择，不能与瞬时 hover 混同
+- selected / checked 表示持续选择，分别定义选中后的 hover 与 pressed；移出后回到选中态，松开回到当前 hover/选中组合；focus-visible 独立叠加，不被插值覆盖
+- 动效插值同时使用当前普通表面与选中表面的状态；未选卡片不能因 selection=0 被固定在默认背景；disabled 不接受交互，仍保留状态含义
+
+普通 checkbox/radio 的 `accent-color` 不能保证勾号颜色或 hover 色阶；需要指定内部外观时，保留原生 input 的语义、键盘、焦点与事件链，再显式绘制；自绘 switch 的轨道/拇指与普通 checkbox 分开作用域；实际点击或 hover 外层 label 时，内部控件应使用一致状态；禁用、只读、错误边界不被普通 hover 覆盖
 
 复选框与标签的命中区贴合二者；例如“编程连字”是紧凑的 label，右侧连字示例独立布局；不要让整行空白因 hover 变成一块巨大高亮条
+
+SerialArm 检查摘要的详情、单位与来源入口使用有边框和底色的紧凑按钮；默认态即可识别点击范围，hover/pressed/focus-visible/展开态沿用已有语义 token；不能只在 hover 后才显露操作边界
 
 图标按钮有可访问名称；图标不代替主要动作名称；低频图标可补 tooltip，必要操作条件要在界面中可见
 
@@ -94,7 +99,7 @@ trigger.popoverTargetAction = 'toggle';
 
 主题、语言等使用紧凑 segmented control；活动指示器在共同轨道内移动，文字层保持稳定；不要通过复制两个活动标签做过渡
 
-三维后端这种具有标题和说明的选择可以使用卡片；选中卡片采用 brand-solid / brand-ink，说明与勾选符号同时切换；未选中项保留清楚 hover 与 focus；禁用原因不依赖颜色
+三维后端这种具有标题和说明的选择可以使用卡片；按项目映射选中卡片采用 brand-solid / brand-ink，说明与勾选符号同时切换；未选中项保留清楚 hover 与 focus；禁用原因不依赖颜色
 
 选择卡片不是子页面导航；切换字段的结果需要重启、保存或其他前置条件时，放在选择区附近说明，不通过动画假装已经应用
 

@@ -1,24 +1,24 @@
 ---
 name: robot-desktop-ui
-description: 设计、实现与评审机器人桌面工作台的双主题视觉、工程数据图表、SVG、布局、状态与连接、模型及交互；采用森林绿 Calm Control 与 SerialArm 交互契约，适用于 Electron、Web UI、Qt，不用于无界面控制算法或实时控制调参
+description: 设计、实现与评审机器人桌面工作台的双主题视觉、工程数据图表、SVG、布局、状态与连接、模型及交互；采用语义双主题与 SerialArm 交互契约，适用于 Electron、Web UI、Qt，不用于无界面控制算法或实时控制调参
 ---
 
 # Robot Desktop UI V2
 
-Botanical Engineering：以 Kudu Calm Control 的森林绿 Light / Dark 为主题骨架，Proof 暖白窗口为视觉参考，保留 Maple CN Italic、SerialArm 与 Emil 的连续交互；Taste 用于构图、组件与资产组织，具体来源见 [sources.md](references/sources.md)
+按颜色角色、信息层级、组件状态与可读性组织机器人工作台；Kudu Calm Control 是默认双主题示例，SerialArm 已确认采用 Proof 暖中性底、微信绿白字和鲜亮状态色；项目映射优先于默认示例，保留真实 Maple CN Italic 与既有连续交互，来源见 [sources.md](references/sources.md)
 
 ## 责任与优先级
 
-- 当前用户要求和项目明确约束优先；工程语义与安全条件优先于视觉选择；本包 V2 视觉覆盖旧配色，SerialArm 交互契约继续沿用
+- 当前用户要求和项目明确约束优先；工程语义与安全条件优先于视觉选择；已确认项目映射覆盖默认主题示例，SerialArm 交互契约继续沿用
 - 用户要评审、分析或待审核方案时保持只读；要求实现时完成相关代码、调用路径与验证，不停在计划
 - 新建或整体重构采用完整设计体系；局部任务只修改相关界面与必要调用路径，保留业务行为和已有工作
 - UI 修改不授权连接、使能或移动实体机器人；数据、命令条件和停止结果使用项目真实来源
 
 ## 核心契约
 
-1. 使用统一双主题 Token、森林绿主操作与对应 brand-ink、琥珀金辅助强调、真实 Maple Italic；Reference 紫色与 Success 绿色分开；工程对象不随品牌换色
+1. 使用统一双主题 Token、明确的主操作/持续选中/语义状态角色与真实 Maple Italic；SerialArm 采用已确认的 Proof / 微信绿映射，通用项目可用默认示例；Reference 与 Success 分开，工程对象不随品牌换色
 2. 按主要任务确定页面类型、布局配方与一个主要视觉焦点；页面骨架、子页导航和四象限操作栏一致；窄窗口重排保持操作可达
-3. 每个交互都有合适的 hover、pressed、focus 和 disabled；反馈范围与实际命中范围一致
+3. 每个交互都有默认、hover、pressed、focus-visible、disabled，以及 checked/selected 的组合状态；反馈范围与实际命中范围一致
 4. 切换、折叠和浮层使用可打断的连续动效；不等待动画提交操作，不叠加旧正文，不重播普通数据刷新
 5. 折叠保留编辑器与滚动连续性；菜单再次触发可关闭；快扫描采用按钮锚定的非阻塞状态反馈
 6. 模型预加载、跨页保留、隐藏暂停、显示恢复；按真实失效条件重建，避免重复资源创建与无效绘制
@@ -58,4 +58,4 @@ Botanical Engineering：以 Kudu Calm Control 的森林绿 Light / Dark 为主�
 
 本包只有一个技能入口；表中的模块是按需参考，不是需要另外安装的技能或平台子命令；用于维护本包的行为场景见 [TEST_CASES.md](TEST_CASES.md)
 
-本次版本的文件变化与已执行验证见 [V2_UPGRADE_REPORT.md](V2_UPGRADE_REPORT.md)；应用实际视觉、交互和性能验收独立于技能包验证
+V2 初次升级的历史文件与检查见 [V2_UPGRADE_REPORT.md](V2_UPGRADE_REPORT.md)；当前项目映射以主题规范为准，应用实际视觉、交互和性能验收独立于技能包验证

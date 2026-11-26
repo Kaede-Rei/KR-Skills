@@ -39,15 +39,17 @@
 | 数据 | 空数据、正常数据、长路径/极端数值/大列表、缺测与断流 |
 | 模型 | 加载中、已加载、加载失败；不同展示槽的图层与相机 |
 | 窗口 | 常规、窄窗口、高 DPI；记录 viewport、缩放和设备像素比 |
-| 控件状态 | hover、pressed、focus、selected、disabled，以及菜单/浮层边缘翻转 |
+| 控件状态 | default、hover、pressed、focus-visible、disabled，checked/selected 及其 hover/pressed；控件内部与 label 命中区；菜单/浮层边缘翻转 |
 
 截图保留修改前后版本，记录应用提交、页面、fixture/数据、主题、密度、窗口与图形环境；相同输入比较；保存在目标项目已有截图位置，随包静态预览只是样例，不替代这些业务页面截图
 
-视觉检查包含：Token 一致性；Page/Surface/Elevated/Canvas 层级；组件和 SVG 尺寸、线宽、对齐；字体真实资源、数值对齐、溢出；图表标题、单位、图例和线型；Reference / Success 区别；实际合成背景上的文字、focus 与必要非文本对比度
+视觉检查包含：原生 checkbox/radio 实际渲染像素（勾号与填色，不能仅读 accent-color）；输入边界 hover 不减弱；选择插值不覆盖未选卡片反馈；warning/error/brand 语义；检查标题到状态距离、展开前后入口坐标、2400px 超宽密度、1000×720 首屏编辑内容及中文/英文长标签；Token 一致性；Page/Surface/Elevated/Canvas 层级；组件和 SVG 尺寸、线宽、对齐；字体真实资源、数值对齐、溢出；图表标题、单位、图例和线型；Reference / Success 区别；实际合成背景上的文字、focus 与必要非文本对比度
+
+SerialArm 微信绿白字约 2.38:1 为已确认取舍，验收中单独记录；其余文字、输入边界和焦点仍按最终合成背景检查，不因这一取舍跳过其他检查
 
 ## V2 视觉、交互与性能 Finish Gate
 
-全局应用升级完成前，确认旧橙色默认品牌规则已迁移，双主题与 Reference 语义一致，相关 SVG/图表/三维已适配，截图已检查；同时运行上表相关交互、机器人状态、模型生命周期检查，保持 [TEST_CASES.md](../TEST_CASES.md) 的原有行为契约
+全局应用升级完成前，确认项目已批准品牌映射及旧色源已迁移，双主题与 Reference 语义一致，相关 SVG/图表/三维已适配，截图已检查；同时运行上表相关交互、机器人状态、模型生命周期检查，保持 [TEST_CASES.md](../TEST_CASES.md) 的原有行为契约
 
 性能比较使用相同数据、模型、视口与后端，记录现有项目关心的加载耗时、资源创建/读取、重复姿态处理、draw / RAF、布局与 GPU 成本；阈值沿用项目预算或本次明确标准，不发明通用 FPS；检查隐藏暂停、缩放、高 DPI、主题切换、reduced-motion；装饰背景不应引入持续绘制，出现退化时定位具体效果或重建路径
 
@@ -62,6 +64,8 @@ SerialArm-Core 的相关入口位于仓库的 `apps/launcher/scripts/`
 | `verify.cjs` | Launcher 静态与项目约定检查，需其原有本机运行环境 |
 | `studio-ui-fixture.cjs` | 用生产 renderer 和受限离线数据构建 UI fixture |
 | `render-studio-ui.cjs` | 检查相关页面、尺寸、语言和主题的实际渲染 |
+| `verify-profile-layout.cjs` / `verify-disclosure-scroll.cjs` | 参数表对齐、局部滚动、折叠、焦点与展开连续性 |
+| `verify-control-states.cjs` | 生产 renderer 控件真实状态、像素、布局与辅助摘要入口 |
 | `verify-model-lifecycle.cjs` | 实际模型预加载、保留、暂停、失效与姿态更新路径 |
 | `verify-model-ghost.cjs` | 参考叠影、实际姿态隔离、资源替换和释放 |
 

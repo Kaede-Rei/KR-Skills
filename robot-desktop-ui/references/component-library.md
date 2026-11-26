@@ -18,7 +18,7 @@
 - 数据状态与操作状态分开，例如 `dataState=stale` 和 `actionState=pending`；故障不伪装成普通空数据
 - 动作事件提交用户意图，由原有命令路径判断可用性并执行；组件不能因为进入 selected 或完成动画而直接驱动机器人
 - 主题切换只更新表现，不清空输入、改变数据语义或重建有效模型资源
-- 所有可操作项保留 hover、pressed、focus、disabled；selected、警告与键盘焦点各自可辨
+- 所有可操作项保留 default、hover、pressed、focus-visible、disabled；checked/selected 及其 hover/pressed 分别建模，警告与键盘焦点独立可辨
 - 数字使用等宽数字，单位与精度由数据契约确定；不得把未收到的数据默认为零
 
 ## 十类组件
