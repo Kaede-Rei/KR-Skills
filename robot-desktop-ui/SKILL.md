@@ -1,61 +1,38 @@
 ---
 name: robot-desktop-ui
-description: 设计、实现与评审机器人桌面工作台的双主题视觉、工程数据图表、SVG、布局、状态与连接、模型及交互；采用语义双主题与 SerialArm 交互契约，适用于 Electron、Web UI、Qt，不用于无界面控制算法或实时控制调参
+description: 以 SerialArm Studio 的真实界面和动效为蓝本，设计、实现或评审机器人桌面软件的工作区、设备接入、运动预览、遥测与标定，适用于 Electron、Web 桌面端和 Qt 等原生工具，纯控制算法与实机调参另行处理
 ---
 
-# Robot Desktop UI V2
+# Robot Desktop UI
 
-按颜色角色、信息层级、组件状态与可读性组织机器人工作台；Kudu Calm Control 是默认双主题示例，SerialArm 已确认采用 Proof 暖中性底、微信绿白字和鲜亮状态色；项目映射优先于默认示例，保留真实 Maple CN Italic 与既有连续交互，来源见 [sources.md](references/sources.md)
+让操作者一眼看清正在操作哪台设备、屏幕显示的是目标还是反馈、下一步会对机器做什么，视觉和动效以 **SerialArm Studio** 为准
 
-## 责任与优先级
+换成移动机器人、其他机械臂或测试台时，替换设备对象、数据和操作，沿用 Studio 的字体、颜色、工作区结构与反馈手感
 
-- 当前用户要求和项目明确约束优先；工程语义与安全条件优先于视觉选择；已确认项目映射覆盖默认主题示例，SerialArm 交互契约继续沿用
-- 用户要评审、分析或待审核方案时保持只读；要求实现时完成相关代码、调用路径与验证，不停在计划
-- 新建或整体重构采用完整设计体系；局部任务只修改相关界面与必要调用路径，保留业务行为和已有工作
-- UI 修改不授权连接、使能或移动实体机器人；数据、命令条件和停止结果使用项目真实来源
+## 从哪开始
 
-## 核心契约
+1. 找到与当前任务最接近的[真实 Studio 画面](assets/theme-previews/index.html)，模型页看对象树、视口和检查器的占比，参数页看分组与表单，标定页看操作区、任务阶段与结果，读[视觉规格](references/design-system.md)或直接取[双主题 CSS](assets/theme/studio.css)
 
-1. 使用统一双主题 Token、明确的主操作/持续选中/语义状态角色与真实 Maple Italic；SerialArm 采用已确认的 Proof / 微信绿映射，通用项目可用默认示例；Reference 与 Success 分开，工程对象不随品牌换色
-2. 按主要任务确定页面类型、布局配方与一个主要视觉焦点；页面骨架、子页导航和四象限操作栏一致；窄窗口重排保持操作可达
-3. 每个交互都有默认、hover、pressed、focus-visible、disabled，以及 checked/selected 的组合状态；反馈范围与实际命中范围一致
-4. 切换、折叠和浮层使用可打断的连续动效；不等待动画提交操作，不叠加旧正文，不重播普通数据刷新
-5. 折叠保留编辑器与滚动连续性；菜单再次触发可关闭；快扫描采用按钮锚定的非阻塞状态反馈
-6. 模型预加载、跨页保留、隐藏暂停、显示恢复；按真实失效条件重建，避免重复资源创建与无效绘制
-7. 区分环境、会话、机器人状态，以及配置、应用、测量、验证和保存；文案直接表达动作、原因和实际结果
-8. 保留键盘、焦点、状态播报及减少动态等偏好；具体无障碍符合性以目标界面实际检查为准
+   同色值和同圆角不能替代这一步
+2. 定下操作者此刻在做的事、必须一直可见的状态、可触发的主动作，首次接入、编辑配置、运动预览、事后诊断需要不同的版式，选用[工作区配方](references/layout-recipes.md)，把首屏留给模型、参数或反馈
 
-## 按需读取
+   已有应用先核对相关组件、设计文档和运行画面，有明确品牌或平台约束时保留它并说明具体差异
+3. 把每个可见变化连到真实事件，选目标可以立即更新预览，发命令、接收回执和设备实际到位各有自己的状态
 
-入口不要求加载全部资料；依据本次影响面读取对应模块，跨模块问题再补相关资料
+   页面切换、选中指示器和按压使用 Studio 的反馈方式，更新数字、反馈失效和故障呈现不等动效结束 [状态与连接](references/robot-state-and-connection.md) · [动效规格](references/motion-and-scroll.md) · [本地动效标本](assets/motion/index.html)
+4. 按任务交付，小改动沿用相邻组件，只检查改动的控件和相邻状态，新工作区或跨页调整，在目标窗口看实际渲染，再用离线数据走一条核心路径，只读评审给出具体位置、操作后果和修正建议
 
-| 本次工作 | 读取 |
+   只有用户要求比较时，才在同一 Studio 语言下比较布局或交互方案 [设计与评审方法](references/workflows.md)
+
+## 机器人界面的取舍
+
+| 遇到的问题 | 做法 |
 | --- | --- |
-| 字体、密度、尺度、Token 分层 | [design-system.md](references/design-system.md) |
-| Light / Dark、品牌与状态映射、主题迁移 | [theme-guidelines.md](references/theme-guidelines.md) |
-| 页面视觉方向、确定性 Dealer 与方案记录 | [art-direction.md](references/art-direction.md) |
-| Dashboard、Workspace、Telemetry 等布局选择 | [layout-recipes.md](references/layout-recipes.md) |
-| 机器人工作站组件接口、状态和复用 | [component-library.md](references/component-library.md) |
-| 视觉资产分类、来源、背景与效果预算 | [visual-assets.md](references/visual-assets.md) |
-| 模型、遥测、标定、拓扑视觉焦点 | [visual-moments.md](references/visual-moments.md) |
-| 图表语义、线型、图例、画布与模型颜色 | [visualization-theme.md](references/visualization-theme.md) |
-| 图标盘点、SVG 规范与工程示意 | [iconography-and-svg.md](references/iconography-and-svg.md) |
-| 外壳、主页面、子页、状态栏、参数或模型布局 | [layout-and-navigation.md](references/layout-and-navigation.md) |
-| 按钮、折叠、菜单、选择器、提示与浮层 | [components-and-feedback.md](references/components-and-feedback.md) |
-| 切换、spring、拖动、折叠跳顶、动画卡顿 | [motion-and-scroll.md](references/motion-and-scroll.md) |
-| 机器人状态、操作条件、串口和连接反馈 | [robot-state-and-connection.md](references/robot-state-and-connection.md) |
-| 模型加载、跨页重建、渲染性能、参考叠影 | [model-lifecycle-and-performance.md](references/model-lifecycle-and-performance.md) |
-| 按钮文案、错误、状态含义、键盘与无障碍 | [copy-and-accessibility.md](references/copy-and-accessibility.md) |
-| 整体方案、评审、原型比较、工具取舍、偏好沉淀 | [workflows.md](references/workflows.md) |
-| 视觉截图、质量门槛、行为与性能证据 | [verification.md](references/verification.md) |
-| 上游覆盖、规则冲突、设计来源与许可 | [sources.md](references/sources.md) |
+| 多个操作同时抢眼 | 绿色实底用于当前主操作，持久选中用淡色面与定位标记，故障、失能和反馈过期要有文字与来源，看[控件与反馈](references/components-and-feedback.md) |
+| 曲线、模型叠影代表不同物理量 | 写清实测、参考、受限后目标或估计的含义，沿用相应视图的图例、线型和图层，看[遥测与三维](references/visualization-theme.md) |
+| 多步骤界面容易误操作 | 让操作对象、单位、当前会话和动作结果在同一上下文可见，数值编辑与预览可在离线环境完成，连接或运动沿用项目已有的命令入口和准入条件 |
+| 需要迁移到 Qt 或其他桌面栈 | 把色彩角色映射到调色板，复用原生窗口、焦点、分栏和列表，将动效映射到相同的触发条件、几何、曲线和中断行为，保留目标产品实际拥有的能力 |
 
-## 完成工作
+视觉权威是 Studio 的生效界面，oil-ui 用于决定主次、检查规范冲突、对照截图和走查任务，Emil 的方法用于决定哪里值得动、如何响应连续输入
 
-复用目标项目现有组件、tokens、动效与测试入口；不因本包涉及某项能力就添加库、拆分服务或重建组件框架
-
-实现后验证实际改动的行为；报告改了什么、验证了什么，以及影响使用的未解决问题；不把源码阅读或静态截图写成已经验证过真实交互
-
-本包只有一个技能入口；表中的模块是按需参考，不是需要另外安装的技能或平台子命令；用于维护本包的行为场景见 [TEST_CASES.md](TEST_CASES.md)
-
-V2 初次升级的历史文件与检查见 [V2_UPGRADE_REPORT.md](V2_UPGRADE_REPORT.md)；当前项目映射以主题规范为准，应用实际视觉、交互和性能验收独立于技能包验证
+两者均已融入本包，可独立使用 [固定来源与取舍](references/sources.md)

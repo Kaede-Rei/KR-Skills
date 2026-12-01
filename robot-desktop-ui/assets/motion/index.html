@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Studio 动效标本</title>
+  <link rel="stylesheet" href="../theme/studio.css">
+  <link rel="stylesheet" href="specimen.css">
+  <script defer src="studio-motion.js"></script>
+  <script defer src="specimen.js"></script>
+</head>
+<body>
+<header class="titlebar">
+  <strong>SerialArm Studio</strong>
+  <span class="title-separator" aria-hidden="true">/</span><span>动效标本</span>
+  <div class="window-settings">
+    <label><input type="checkbox" id="reduce"> 减少动态</label>
+    <label><input type="checkbox" id="dark"> 深色主题</label>
+  </div>
+</header>
+<main>
+  <header class="page-head">
+    <p>工作台 / 关节</p>
+    <h1>关节目标</h1>
+    <span>离线标本使用示例角度，所有编辑只在本页内生效</span>
+  </header>
+  <div id="workspace">
+    <nav aria-label="工作区子页" data-studio-subpage-nav="sample">
+      <button type="button" class="workspace-subpage-button" id="draft-tab" data-view="draft" aria-current="page">目标草稿</button>
+      <button type="button" class="workspace-subpage-button" id="history-tab" data-view="history">采样记录</button>
+    </nav>
+    <section id="content" data-studio-subpage-panel aria-labelledby="draft-tab">
+      <div id="draft">
+        <section class="panel">
+          <header class="panel-head"><h2>关节预览</h2><span class="pill"><i></i>本地草稿</span></header>
+          <div class="value-row"><label for="angle">J2 目标角度</label><output id="readout" for="angle">15.0°</output></div>
+          <input type="range" id="angle" min="-90" max="90" step=".5" value="15" aria-label="J2 目标角度，单位度">
+          <div class="scale"><span>−90°</span><span>0°</span><span>90°</span></div>
+          <details open id="editor">
+            <summary>记录备注</summary>
+            <div class="editor-body">
+              <label for="note">随样本保存</label>
+              <input id="note" type="text" maxlength="80" autocomplete="off" value="初始位置">
+            </div>
+          </details>
+          <div class="actions"><button class="button primary" id="save" type="button">保存本页样本</button><span id="saved" role="status"></span></div>
+        </section>
+      </div>
+    </section>
+  </div>
+  <p class="hint">连续切换子页，或在备注收起时再次展开，再切换“减少动态”可比较同一动作</p>
+</main>
+<template id="history-template">
+  <div id="history" class="panel">
+    <header class="panel-head"><h2>本页样本</h2><span class="pill">示例记录</span></header>
+    <table>
+      <thead><tr><th scope="col">样本</th><th scope="col">J2 角度</th><th scope="col">记录备注</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</template>
+</body>
+</html>

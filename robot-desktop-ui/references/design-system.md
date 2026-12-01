@@ -1,79 +1,57 @@
-# 设计系统、字体与密度
+# SerialArm Studio 的画面与控件
 
-V2 将颜色、工程可视化、组件与交互分层：Kudu 提供可追溯的默认双主题示例，Proof 提供暖中性窗口参考，Taste 提供视觉组织方法，Emil / SerialArm 提供交互契约；工程状态和安全条件决定可用操作
+先打开[原版 Studio 截图索引](../assets/theme-previews/index.html)，模型查看的两张图使用同一对象与视角，适合判断主题差异，接入页则刻意留白，参数和标定页采用更紧凑的分区
 
-## Token 的责任
+为其他机器人系统绘制界面时，用它自己的设备、单位和数据填入相同的构图
 
-主题原值和 V2 派生值统一维护于 [主题规范](theme-guidelines.md) 及随包 CSS；业务组件消费语义 Token，不在页面重复写十六进制色；图表与模型使用 [可视化主题](visualization-theme.md)，不把 brand-solid 当成 measured、success 或坐标轴
+## 从哪个表面开始
 
-Primitive → Semantic → Component 三层：保留核验的源值，映射品牌/表面/状态/画布角色，再给组件定义用途；组件若没有特殊语义就复用现有 Token，不为每个实例生成独立色板；Theme Dealer 只选择已批准 Light / Dark 与目标项目明确的 override，不随机抽色；组件选型见 [组件库](component-library.md)
+窗口标题栏和侧栏、页面底、内容表面依次形成三层，浅色是暖灰壳和近白纸面，深色是暖炭壳和略亮的内容表面，主工作区靠分隔线、对齐和留白成组，独立浮层或被托起的可点击卡片才需要更明显的投影
 
-通用规则规定角色、层级、状态组合与可读性；具体色值由默认示例或项目确认映射提供；SerialArm 已选择 Proof 暖中性底、微信绿白字及鲜亮状态色，数值和已知对比度取舍集中在 [主题规范](theme-guidelines.md)，不把该项目选择提升为所有机器人产品的固定色板
+| 角色 | 浅色 | 深色 | 怎么用 |
+| --- | --- | --- | --- |
+| 窗口侧栏基色 / 页面底 / 内容表面 | `#f3f1eb` / `#faf9f5` / `#fffefa` | `#242320` / `#292826` / `#363430` | 标题栏用半透明 `--window-chrome`，输入框用独立的 `--input-bg` |
+| 正文 / 分隔线 | `#2f312d` / 同墨色 7.8% | `#f5f3ed` / `rgba(238,238,231,.12)` | 数据、标签读得清，边界在视野里退后 |
+| 主按钮 | `#07c160` 底，白字 | 同浅色 | 本区确有主操作才用，如「新建」「保存并应用」，悬停 `#06ad56`，按下 `#059b4d` |
+| 导航选中底 / 前景 / 指示 | `#d5ebdd` / `#1f4939` / `#2e7658` | `#35483e` / `#a4e0c4` / `#8bd5b8` | 用持续选中底和靠起始边的 3px 标记定位当前页，与瞬时 hover 分开 |
+| 成功 / 警告 / 故障 / 信息 / 参考的前景 | `#3b7c52` / `#a65318` / `#c7313b` / `#477096` / `#78609f` | `#9bdcb2` / `#ffb47e` / `#ff8c94` / `#aacdec` / `#c8b5e8` | 状态搭配文字或符号，小点用 `*-indicator`，承载面用 `*-surface`，长文字用 `*-foreground` |
 
-## Maple 的真实 Italic
+[可复用 CSS](../assets/theme/studio.css) 按 Studio 变量名提供上述两套值和工程色，给窗口根设置 `data-theme="light"` 或 `"dark"`，子窗口使用同一偏好
 
-使用 Maple Mono CN 的真实 Italic、Medium Italic、SemiBold Italic 资源；不要用 CSS 倾斜来伪造字形，也不要把“喜欢 JetBrains 风格连字”理解成必须再引入 JetBrains Mono
+画布、曲线、选中关节用 `--viz-*`，例如响应分析图的实测曲线为蓝色，三维受控关节轴为橙色，连杆质心为粉色，全臂总质心为青绿色，操作绿色只表示控件用途，允许驱动与否由实际状态决定
 
-SerialArm 将真实斜体资源注册为应用自己的常规字体族，以便所有控件与日志统一使用
+白字与默认主绿的对比度约为 2.38∶1，保留参考图时可如实呈现这一取舍，交付有明确无障碍对比度要求的应用时，调整该应用的按钮底或字色并复测；小字说明、成功状态与图表图例优先用上表的前景色
 
-```css
-@font-face {
-  font-family: "SerialArm Maple Italic";
-  src: url("fonts/maple-mono-cn-italic.woff2") format("woff2");
-  font-weight: 100 449;
-  font-style: normal;
-  font-display: swap;
-}
-```
+键盘焦点保留 2px 外轮廓及 2px 间距
 
-这里的 `font-style:normal` 是字体族别名策略，文件本身就是 Italic；Medium 对应 `450 549`，SemiBold 对应 `550 900`；这三个区间是静态字重资源的匹配范围，不意味着文件是可变字体
+## 字形是识别线索
 
-设置 `font-synthesis:none`；正文、按钮、输入框、select、技术数据与日志均使用相应字体族；保留系统与中文字体 fallback；移植时替换为目标项目资源路径，保留字体许可证，不依赖本机字体已安装
+Studio 的中文、英文、按钮、终端用真实 **Maple Mono CN Italic** 字形
 
-编程连字默认开启，设置提供可持久保存的开关；示例用 `!= => ->`
+实际的 Italic、Medium Italic、SemiBold Italic 分别映射到 `100 449`、`450 549`、`550 900`，排序后按适当字重强调；三份资源都以同一族名 `SerialArm Maple Italic` 和 `font-style:normal` 注册，关闭合成字形
 
-```css
-[data-font-ligatures="on"] {
-  font-variant-ligatures: common-ligatures contextual;
-  font-feature-settings: "calt" 1, "liga" 1, "dlig" 1;
-}
-[data-font-ligatures="off"] {
-  font-variant-ligatures: none;
-  font-feature-settings: "calt" 0, "liga" 0, "dlig" 0;
-}
-```
+固定宽度数值用 `tabular-nums`，单位留在列头或紧邻读数
 
-将设置传到主窗口及相关独立窗口的实际文本节点，避免后续控件样式覆盖；用实际显示确认关闭效果，不能只改一个未被读取的属性
+随包主题会尝试匹配本机已安装的三个字形，落产品时，将 [Studio 字体目录](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/fonts) 的三份 WOFF2 与 OFL 一起纳入应用资源，将 CSS 中三个 `src` 分别改为资源的相对 URL，保持映射
 
-## 字号、数字与尺度
+例如 Regular 用 `src: url("fonts/maple-mono-cn-italic.woff2") format("woff2")`
 
-| 用途 | 默认基线 |
-|---|---|
-| 普通正文、字段、按钮 | 14px |
-| 辅助说明、单位、密集元数据 | 12px |
-| 局部面板标题 | 16px |
-| 准备页下一步标题 | 20px |
-| 页面标题 | 24px |
-| 普通控件高度 / 圆角 | 36px / 8px |
-| 面板圆角 / 主分区间距 | 14px / 24px |
-| 参数卡片 / 嵌套组圆角 | 10px / 8px |
+Qt 可在应用中加载同源真实字重的 TTF，按字体样式选取，日志窗口同样继承字体偏好，源字体记录了支持的连字，可用设置里的 `!= => ->` 样例核对开关
 
-标题用 SemiBold Italic，分区和参数标签用 Medium Italic，正文用 Italic；资源及字重按项目真实文件选择；实时数值采用 tabular-nums，数值、符号、单位与精度统一，同列按小数点或单位对齐；时间戳按任务选择相对或绝对时间，数据新鲜度单独表达
+对照字符也能辨别当前是 Maple 还是系统 fallback
 
-## 三种密度
+## 从任务确定密度
 
-下列尺寸为 V2 建议起点，不是 Kudu 原始值；Compact 同步调整布局而非单独缩小字号，保留完整键盘操作与可辨命中区
+| 部位 | Studio 基准 | 应用方式 |
+| --- | --- | --- |
+| 窗口壳 | 标题栏 44px；展开导航默认 208px，窄轨 60px | 设备对象和连接状态留在壳层，同级页面共用位置，模型树默认 224px，检查器默认 288px，留出可调整的中央视口 |
+| 页面结构 | 标题 24px / 600，局部标题 16px，字段及正文 14px，辅助信息 12px | 标题、来源、对象与当前可操作项分层，板块之间通常留 24px，页边距随宽度在 16–32px 间变化 |
+| 按钮与字段 | 一般按钮最小高 36px、圆角 8px，参数输入 36px 高、圆角 6px | 字段名、控件、依据纵向排列，采用 8px 间距，单位与输入一起读，更长的技术键可以换行 |
+| 表面与列表 | 面板基准圆角 14px，导航项至少 38px，内边距允许文字换行 | 常规组用较淡线，活动对象用持续状态，禁用按钮采用中性底和文字，在相邻位置指出可用条件 |
+| 紧凑工作区 | 短窄空间下标题可为 20px，操作栏按钮 30px / 12px | 先收导航、停靠侧板、重排状态和操作两行，再压缩间距，保留反馈新鲜度、单位及可用的停止入口 |
 
-| 密度 | 用途 | 控件高 | 表格行高 | 正文/行高 | 面板间距 | 图表内边距 | 标签-数值 |
-|---|---|---|---|---|---|---|---|
-| Comfortable | 引导、准备流程、低频设置 | 40px | 40px | 14/22px | 28px | 24px | 12px |
-| Default | 日常总览、参数配置 | 36px | 34px | 14/20px | 24px | 20px | 8px |
-| Compact | 遥测、日志、密集表格 | 32px | 28px | 13/18px | 16px | 14px | 6px |
+可从三个任务检查自己是否用对模板，选择设备时看列表密度和空白，设置关节参数时看标签与字段是否能顺读，核对某一连杆时，看树选中项、视口对象与检查器是否指向同一对象
 
-小号辅助信息保持至少 12px 起点，保留单位和警告；减少非必要说明的常驻展示，可通过详情查看；触控或目标项目更大的命中尺寸优先，不为了 Compact 隐藏停止操作或必要条件
+更多画面细节直接对照[截图](../assets/theme-previews/index.html)，交互节奏可试用[动效标本](../assets/motion/index.html)
 
-## 层级与构图
-
-以间距、字号重量、表面和轻边界分层，不堆满粗体、阴影或同样大小的卡片；阴影复用主题 glass-shadow 或已有更轻组件阴影；浮层强于普通面板，高对比度环境补真实边界
-
-按 [Art Direction](art-direction.md) 识别主要任务和视觉焦点；用 [布局配方](layout-recipes.md) 与现有 [布局契约](layout-and-navigation.md) 排列对象关系；采用过的方案记录在目标项目已有设计记录中，包括页面类型、配方、主题/密度、复用组件及原因；局部修改不另建历史数据库
+源码对应 [styles.css 的两套主题](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/styles.css)、[studio.css 的字体与控件](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio.css)、[布局级联](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-layout.css)与[面板尺寸计算](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-layout.js)

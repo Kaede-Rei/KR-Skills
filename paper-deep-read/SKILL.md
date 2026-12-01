@@ -1,6 +1,6 @@
 ---
 name: paper-deep-read
-description: Use when the user wants to deeply read, explain, learn, or interpret an English technical paper or a specific section, equation, sentence, term, method, experiment, or claim. Preserve the paper's technical meaning, explain difficult content in simpler English first, then use Chinese to verify and deepen understanding. Separate paper claims from interpretation, inference, and project transfer.
+description: Use when the user wants to deeply read, explain, learn, or interpret an English technical paper or a specific section, equation, sentence, term, method, experiment, or claim. Preserve the paper's technical meaning, explain difficult content in simpler English first, then use Chinese to verify and deepen understanding. Separate paper claims from interpretation, inference, and project transfer
 ---
 
 # Paper Deep Read

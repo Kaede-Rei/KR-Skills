@@ -1,6 +1,6 @@
 ---
 name: repo-analysis-intake
-description: Use when the user asks to analyze, inspect, review, understand, compare, continue, or diagnose a software or robotics repository but has not yet clearly defined what they want to learn or accomplish. Inspect the repository first, then guide the user through the minimum number of concise choices needed to discover the actual analysis goal.
+description: Use when the user asks to analyze, inspect, review, understand, compare, continue, or diagnose a software or robotics repository but has not yet clearly defined what they want to learn or accomplish. Inspect the repository first, then guide the user through the minimum number of concise choices needed to discover the actual analysis goal
 ---
 
 # Repo Analysis Intake

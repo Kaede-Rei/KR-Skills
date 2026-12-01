@@ -10,10 +10,10 @@ Do not include empty sections and do not force every paper into the same length
 
 ## Paper / target
 
-- Paper:
-- Current target:
-- Source used:
-- Evidence limitation if any:
+- Paper
+- Current target
+- Source used
+- Evidence limitation if any
 
 ## 1 Core idea
 
@@ -69,11 +69,11 @@ Use only for genuinely difficult sentences
 
 > Original sentence or faithful short excerpt/paraphrase
 
-- Main subject:
-- Main verb:
-- Main complement:
-- Important modifier or connector:
-- Technical meaning:
+- Main subject
+- Main verb
+- Main complement
+- Important modifier or connector
+- Technical meaning
 
 **Plain English rewrite**
 

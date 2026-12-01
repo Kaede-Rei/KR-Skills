@@ -1,164 +1,55 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot Desktop UI V2 Theme Preview</title><link rel="stylesheet" href="../theme/calm-control.css"><style>
-* { box-sizing: border-box; } body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #ddd9cf; }
-article { color:var(--text-primary); background:var(--page-bg); padding:24px; min-width:0; container-type:inline-size; }
-.chrome { background:var(--window-chrome); border:1px solid var(--border-medium); padding:10px 16px; border-radius:10px 10px 0 0; display:flex; justify-content:space-between; gap:12px; }
-.shell { display:grid; grid-template-columns:180px minmax(0,1fr); border:1px solid var(--border-medium); }
-nav { padding:16px; background:var(--sidebar-bg); border-right:1px solid var(--border-default); }
-nav div { margin:4px 0; padding:8px; border-radius:6px; } .current { background:var(--nav-active-bg); color:var(--nav-active-fg); }
-main { padding:20px; min-width:0; } h1,h2,p { margin:0 0 12px; } h1{font-size:24px}h2{font-size:16px}
-.meta { color:var(--text-muted); } .toolbar,.states,.legend { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; align-items:center; }
-button { font:inherit; border:1px solid var(--control-border); border-radius:8px; padding:7px 12px; color:var(--text-primary); background:var(--surface); }
-button:focus-visible,.focus { outline:2px solid var(--focus-ring); outline-offset:3px; }
-.primary { background:var(--brand-solid); color:var(--brand-ink); border-color:var(--brand-solid); }
-button:not(:disabled):hover { background:var(--surface-hover); }
-button:not(:disabled):active { background:var(--surface-pressed); }
-button.primary:hover,.primary.hover { background:var(--brand-hover); } button.primary:active,.primary.pressed { background:var(--brand-active); }
-nav .current:hover { background:var(--nav-active-hover); } nav .current:active { background:var(--nav-active-pressed); }
-input:not([type=checkbox]):not(:disabled):hover { border-color:var(--control-border-hover); }
-input:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
-.choice { display:inline-flex; align-items:center; gap:8px; padding:6px; border-radius:6px; }
-.choice:has(input:enabled):hover { background:var(--surface-hover); } .choice:has(input:enabled):active { background:var(--surface-pressed); }
-.choice input { appearance:none; display:inline-grid; place-content:center; flex:none; width:16px; height:16px; margin:0; padding:0; border-radius:4px; background:var(--surface); }
-.choice input::before { content:''; width:8px; height:5px; border:solid var(--brand-ink); border-width:0 0 2px 2px; transform:translateY(-1px) rotate(-45deg); visibility:hidden; }
-.choice input:checked { background:var(--brand-solid); border-color:var(--brand-solid); } .choice input:checked::before { visibility:visible; }
-.choice:hover input:enabled { background:var(--surface-hover); } .choice:active input:enabled { background:var(--surface-pressed); }
-.choice:hover input:enabled:checked { background:var(--brand-hover); border-color:var(--brand-hover); } .choice:active input:enabled:checked { background:var(--brand-active); border-color:var(--brand-active); }
-.choice input:disabled { opacity:.45; }
-.asset { width:40px; height:40px; border:1px solid var(--control-border); border-radius:8px; background:var(--asset-surface,#fff); }
-.project-controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-button:disabled { opacity:.45; } .accent { background:var(--accent);color:var(--text-on-accent);border-color:var(--accent); }
-.state { display:inline-flex;gap:6px;align-items:center;border:1px solid var(--state-border);background:var(--state-bg);color:var(--state-fg);padding:5px 9px;border-radius:6px; }
-.panels { display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:16px; } .panel { background:var(--surface);border:1px solid var(--border-medium);border-radius:10px;padding:16px;min-width:0; }
-.chart { width:100%; display:block; background:var(--viz-canvas); border-radius:8px; } .chart text { fill:var(--viz-axis);font-size:14px; }
-.series{fill:none;stroke-width:2.5}.grid{stroke:var(--viz-grid);stroke-width:1}.axis{stroke:var(--viz-axis);stroke-width:1}
-.legend span { display:inline-flex;align-items:center;gap:5px; } .legend svg { width:32px;height:12px; }
-input { background:var(--surface);color:var(--text-primary);border:1px solid var(--control-border);border-radius:5px;font:inherit;width:100%;padding:7px; }
-.diagram { color:var(--text-primary);background:var(--viz-canvas);border-radius:8px;width:100%;height:150px; }
-.compact main { padding:14px; }.compact .panel {padding:12px}.compact button {padding:4px 10px;font-size:13px}.compact .panels{gap:12px}
-@container(max-width:1000px) { .shell{grid-template-columns:1fr} nav{display:flex;flex-wrap:wrap;gap:4px;border-right:0;border-bottom:1px solid var(--border-default)} }
-@media(min-width:1600px) { body{display:grid;grid-template-columns:1fr 1fr} }
-@media(max-width:760px) { article{padding:12px}.shell{grid-template-columns:1fr} nav{display:flex;flex-wrap:wrap;gap:4px;border-right:0}.panels{grid-template-columns:1fr}.chrome{flex-wrap:wrap} }
-</style><body><article data-palette="serialarm" data-theme="light"><header class="chrome"><b>SerialArm 已确认项目映射</b><span>light</span></header><main><h1>参数配置 / 示例 Profile</h1><p class="meta">Proof 暖中性底 · 微信绿白字约 2.38:1 的已确认取舍 · 静态主题样例</p><div class="toolbar"><button class="primary">保存配置</button><button class="primary hover">Hover</button><button class="primary pressed">Pressed</button><button>普通操作</button><button disabled>Disabled</button></div><div class="project-controls"><label class="choice"><input type="checkbox" checked>已勾选</label><label class="choice"><input type="checkbox">未勾选</label><label class="choice"><input type="checkbox" checked disabled>禁用</label><span class="asset" aria-label="白色资产承载面"></span></div><div class="states"><span class="state" style="--state-fg:var(--warning-foreground);--state-bg:var(--warning-surface);--state-border:var(--warning-border)">等待重启</span><span class="state" style="--state-fg:var(--error-foreground);--state-bg:var(--error-surface);--state-border:var(--error-border)">参数错误</span></div><label>设备路径<input value="/dev/serial/by-id/example-robot"></label></main></article><article data-palette="serialarm" data-theme="dark"><header class="chrome"><b>SerialArm 已确认项目映射</b><span>dark</span></header><main><h1>参数配置 / 示例 Profile</h1><p class="meta">Proof 暖中性底 · 微信绿白字约 2.38:1 的已确认取舍 · 静态主题样例</p><div class="toolbar"><button class="primary">保存配置</button><button class="primary hover">Hover</button><button class="primary pressed">Pressed</button><button>普通操作</button><button disabled>Disabled</button></div><div class="project-controls"><label class="choice"><input type="checkbox" checked>已勾选</label><label class="choice"><input type="checkbox">未勾选</label><label class="choice"><input type="checkbox" checked disabled>禁用</label><span class="asset" aria-label="白色资产承载面"></span></div><div class="states"><span class="state" style="--state-fg:var(--warning-foreground);--state-bg:var(--warning-surface);--state-border:var(--warning-border)">等待重启</span><span class="state" style="--state-fg:var(--error-foreground);--state-bg:var(--error-surface);--state-border:var(--error-border)">参数错误</span></div><label>设备路径<input value="/dev/serial/by-id/example-robot"></label></main></article><article data-theme="light" class="default"><header class="chrome"><b>Robot Desktop UI V2</b><span>Light · Default</span></header><div class="shell"><nav aria-label="light 示例导航"><div>准备状态</div><div class="current" aria-current="page">遥测工作区</div><div>参数配置</div><div>诊断记录</div></nav><main><h1>关节角遥测</h1><p class="meta">静态合成数据 · 主题与工程语义预览 · 未连接设备</p><div class="toolbar"><button class="primary">主操作</button><button class="primary hover">Hover</button><button class="primary pressed">Pressed</button><button class="focus">Focus</button><button disabled>Disabled</button><button class="accent">辅助强调</button></div><div class="states"><span class="state" style="--state-fg:var(--success-foreground);--state-bg:var(--success-surface);--state-border:var(--success-border)"><b aria-hidden="true">✓</b>验证通过</span><span class="state" style="--state-fg:var(--warning-foreground);--state-bg:var(--warning-surface);--state-border:var(--warning-border)"><b aria-hidden="true">△</b>反馈过期</span><span class="state" style="--state-fg:var(--error-foreground);--state-bg:var(--error-surface);--state-border:var(--error-border)"><b aria-hidden="true">×</b>图形故障</span><span class="state" style="--state-fg:var(--info-foreground);--state-bg:var(--info-surface);--state-border:var(--info-border)"><b aria-hidden="true">i</b>尚未连接</span><span class="state" style="--state-fg:var(--reference-foreground);--state-bg:var(--reference-surface);--state-border:var(--reference-border)"><b aria-hidden="true">◇</b>参考数据</span></div><div class="panels"><section class="panel"><h2>关节角 θ / °</h2><svg class="chart" viewBox="0 0 540 240" role="img" aria-label="合成关节角曲线，实测、目标、估计和参考各有不同线型与标记">
-<path class="grid" d="M48 50H510 M48 95H510 M48 140H510 M48 185H510 M160 35V200 M280 35V200 M400 35V200"/>
-<path class="axis" fill="none" d="M48 35V200H510"/>
-<text x="8" y="22">θ / °</text><text x="22" y="54">30</text><text x="22" y="144">10</text><text x="46" y="220">0</text><text x="273" y="220">5</text><text x="466" y="220">t / s</text>
-<path class="series" style="stroke:var(--viz-target)" stroke-dasharray="8 4" d="M48 180L160 70H510"/>
-<path class="series" style="stroke:var(--viz-estimated)" stroke-dasharray="6 3 2 3" d="M48 182C140 165 160 78 240 75S400 78 510 73"/>
-<path class="series" style="stroke:var(--viz-reference)" stroke-dasharray="3 4" d="M48 184C130 150 170 90 250 88S410 90 510 87"/>
-<path class="series" style="stroke:var(--viz-measured)" d="M48 185C130 175 160 75 240 80S390 80 510 76"/>
-<circle cx="240" cy="80" r="4" style="fill:var(--viz-measured)"/><rect x="396" y="66" width="8" height="8" style="fill:var(--viz-target)"/><path d="M280 72l5 9h-10z" style="fill:var(--viz-estimated)"/><path d="M350 83l5 5-5 5-5-5z" style="fill:var(--viz-reference)"/>
-</svg><div class="legend"><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-measured)" stroke-width="2" stroke-dasharray=""/></svg>● 实测</span><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-target)" stroke-width="2" stroke-dasharray="8 4"/></svg>■ 目标</span><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-estimated)" stroke-width="2" stroke-dasharray="6 3 2 3"/></svg>▲ 估计</span><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-reference)" stroke-width="2" stroke-dasharray="3 4"/></svg>◇ 参考</span></div><p class="meta">图例保持数据角色；Reference 与 Success 分开编码</p></section><section class="panel"><h2>工程坐标示意</h2><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 160" width="180" height="160" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="XYZ 坐标系示意">
-  <title>XYZ 坐标系示意</title>
-  <desc>原点 O 发出带箭头的 X 红轴、Y 绿轴与 Z 蓝轴；仅说明坐标方向语义，不代表机器人实际安装姿态或实时数据</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <g stroke="currentColor" stroke-width="5" opacity="0.35">
-    <path d="M76 104 150 128m-8-8 8 8-11 1M76 104l64-50m-11 2 11-2-4 10M76 104V20m-5 9 5-9 5 9"/>
-  </g>
-  <g stroke-width="2.5">
-    <path stroke="#ef4444" d="M76 104 150 128m-8-8 8 8-11 1"/>
-    <path stroke="#22c55e" d="m76 104 64-50m-11 2 11-2-4 10"/>
-    <path stroke="#3b82f6" d="M76 104V20m-5 9 5-9 5 9"/>
-  </g>
-  <circle cx="76" cy="104" r="3.5" fill="currentColor"/>
-  <g fill="currentColor" font-family="sans-serif" font-size="14" font-weight="600">
-    <text x="157" y="134">X</text>
-    <text x="146" y="49">Y</text>
-    <text x="87" y="23">Z</text>
-    <text x="58" y="121">O</text>
-  </g>
-</svg>
-<label>目标角度 / ° <input value="24.00" readonly></label><p class="meta">主题切换不改变轴语义</p><div class="legend"><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-16px</span><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-18px</span><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-20px</span><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-24px</span></div></section></div></main></div></article><article data-theme="dark" class="compact"><header class="chrome"><b>Robot Desktop UI V2</b><span>Dark · Compact</span></header><div class="shell"><nav aria-label="dark 示例导航"><div>准备状态</div><div class="current" aria-current="page">遥测工作区</div><div>参数配置</div><div>诊断记录</div></nav><main><h1>关节角遥测</h1><p class="meta">静态合成数据 · 主题与工程语义预览 · 未连接设备</p><div class="toolbar"><button class="primary">主操作</button><button class="primary hover">Hover</button><button class="primary pressed">Pressed</button><button class="focus">Focus</button><button disabled>Disabled</button><button class="accent">辅助强调</button></div><div class="states"><span class="state" style="--state-fg:var(--success-foreground);--state-bg:var(--success-surface);--state-border:var(--success-border)"><b aria-hidden="true">✓</b>验证通过</span><span class="state" style="--state-fg:var(--warning-foreground);--state-bg:var(--warning-surface);--state-border:var(--warning-border)"><b aria-hidden="true">△</b>反馈过期</span><span class="state" style="--state-fg:var(--error-foreground);--state-bg:var(--error-surface);--state-border:var(--error-border)"><b aria-hidden="true">×</b>图形故障</span><span class="state" style="--state-fg:var(--info-foreground);--state-bg:var(--info-surface);--state-border:var(--info-border)"><b aria-hidden="true">i</b>尚未连接</span><span class="state" style="--state-fg:var(--reference-foreground);--state-bg:var(--reference-surface);--state-border:var(--reference-border)"><b aria-hidden="true">◇</b>参考数据</span></div><div class="panels"><section class="panel"><h2>关节角 θ / °</h2><svg class="chart" viewBox="0 0 540 240" role="img" aria-label="合成关节角曲线，实测、目标、估计和参考各有不同线型与标记">
-<path class="grid" d="M48 50H510 M48 95H510 M48 140H510 M48 185H510 M160 35V200 M280 35V200 M400 35V200"/>
-<path class="axis" fill="none" d="M48 35V200H510"/>
-<text x="8" y="22">θ / °</text><text x="22" y="54">30</text><text x="22" y="144">10</text><text x="46" y="220">0</text><text x="273" y="220">5</text><text x="466" y="220">t / s</text>
-<path class="series" style="stroke:var(--viz-target)" stroke-dasharray="8 4" d="M48 180L160 70H510"/>
-<path class="series" style="stroke:var(--viz-estimated)" stroke-dasharray="6 3 2 3" d="M48 182C140 165 160 78 240 75S400 78 510 73"/>
-<path class="series" style="stroke:var(--viz-reference)" stroke-dasharray="3 4" d="M48 184C130 150 170 90 250 88S410 90 510 87"/>
-<path class="series" style="stroke:var(--viz-measured)" d="M48 185C130 175 160 75 240 80S390 80 510 76"/>
-<circle cx="240" cy="80" r="4" style="fill:var(--viz-measured)"/><rect x="396" y="66" width="8" height="8" style="fill:var(--viz-target)"/><path d="M280 72l5 9h-10z" style="fill:var(--viz-estimated)"/><path d="M350 83l5 5-5 5-5-5z" style="fill:var(--viz-reference)"/>
-</svg><div class="legend"><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-measured)" stroke-width="2" stroke-dasharray=""/></svg>● 实测</span><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-target)" stroke-width="2" stroke-dasharray="8 4"/></svg>■ 目标</span><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-estimated)" stroke-width="2" stroke-dasharray="6 3 2 3"/></svg>▲ 估计</span><span><svg aria-hidden="true"><path d="M0 6H32" stroke="var(--viz-reference)" stroke-width="2" stroke-dasharray="3 4"/></svg>◇ 参考</span></div><p class="meta">图例保持数据角色；Reference 与 Success 分开编码</p></section><section class="panel"><h2>工程坐标示意</h2><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 160" width="180" height="160" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="XYZ 坐标系示意">
-  <title>XYZ 坐标系示意</title>
-  <desc>原点 O 发出带箭头的 X 红轴、Y 绿轴与 Z 蓝轴；仅说明坐标方向语义，不代表机器人实际安装姿态或实时数据</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <g stroke="currentColor" stroke-width="5" opacity="0.35">
-    <path d="M76 104 150 128m-8-8 8 8-11 1M76 104l64-50m-11 2 11-2-4 10M76 104V20m-5 9 5-9 5 9"/>
-  </g>
-  <g stroke-width="2.5">
-    <path stroke="#ef4444" d="M76 104 150 128m-8-8 8 8-11 1"/>
-    <path stroke="#22c55e" d="m76 104 64-50m-11 2 11-2-4 10"/>
-    <path stroke="#3b82f6" d="M76 104V20m-5 9 5-9 5 9"/>
-  </g>
-  <circle cx="76" cy="104" r="3.5" fill="currentColor"/>
-  <g fill="currentColor" font-family="sans-serif" font-size="14" font-weight="600">
-    <text x="157" y="134">X</text>
-    <text x="146" y="49">Y</text>
-    <text x="87" y="23">Z</text>
-    <text x="58" y="121">O</text>
-  </g>
-</svg>
-<label>目标角度 / ° <input value="24.00" readonly></label><p class="meta">主题切换不改变轴语义</p><div class="legend"><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-16px</span><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-18px</span><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-20px</span><span style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="关节旋转轴示意">
-  <title>关节旋转轴示意</title>
-  <desc>虚线表示关节轴，圆和弧形箭头表示绕轴旋转；这是抽象示意，不是实际硬件标识</desc>
-  <!-- Original asset for Robot Desktop UI, 2026-11-25. License: CC0-1.0. -->
-  <path d="M12 2.75v4.5m0 9.5v4.5" stroke-dasharray="1.5 2"/>
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M5.1 8.9a7.6 7.6 0 0 1 13.7 6.2M18.8 15.1l-3.1-1.2m3.1 1.2 1.2-3.1"/>
-</svg>
-24px</span></div></section></div></main></div></article></body></html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SerialArm Studio · 界面参考</title>
+  <link rel="stylesheet" href="../theme/studio.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--page-bg); color: var(--text-primary);
+      font: 14px/1.6 var(--studio-ui-font); font-synthesis: none;
+    }
+    main { max-width: 1600px; margin: auto; padding: 24px clamp(16px,3vw,48px) 40px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+    h2 { margin: 22px 0 10px; font-size: 16px; }
+    a { color: var(--brand-foreground); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    p { margin: 6px 0; color: var(--text-secondary); }
+    .screens { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+    figure { margin: 0; }
+    figure a { display: block; border-radius: 8px; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); border-radius: 8px; }
+    figcaption { margin-top: 6px; }
+    @media(max-width: 900px) { .screens { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>SerialArm Studio 界面参考</h1>
+      <a href="../motion/index.html">查看交互动效标本</a>
+    </header>
+    <p>六张图来自 SerialArm-Core 的产品文档，点击可查看 1440 × 900 原图</p>
+
+    <section aria-labelledby="themes">
+      <h2 id="themes">同一模型的浅色与深色工作区</h2>
+      <div class="screens">
+        <figure><a href="launcher-light.png"><img src="launcher-light.png" width="1440" height="900" alt="浅色模型查看页，左侧模型树、中间机械臂视口、右侧连杆检查器"></a><figcaption>浅色 · 模型树、视口、检查器</figcaption></figure>
+        <figure><a href="launcher-dark.png"><img src="launcher-dark.png" width="1440" height="900" alt="深色的同一视角，选中连杆和橙色关节轴仍然清晰"></a><figcaption>深色 · 同一连杆、相同坐标与关节轴语义</figcaption></figure>
+      </div>
+    </section>
+    <section aria-labelledby="tasks">
+      <h2 id="tasks">接入、配置与标定</h2>
+      <div class="screens">
+        <figure><a href="launcher-start.png"><img loading="lazy" src="launcher-start.png" width="1440" height="900" alt="机械臂列表包含搜索、最近打开的 Profile 和新建入口"></a><figcaption>机械臂列表 · 选择工作的对象</figcaption></figure>
+        <figure><a href="launcher-new-arm.png"><img loading="lazy" src="launcher-new-arm.png" width="1440" height="900" alt="机器人接入向导以四步展示进度，当前任务是选择模型资源"></a><figcaption>新建机械臂 · 分步导入模型</figcaption></figure>
+        <figure><a href="launcher-profile.png"><img loading="lazy" src="launcher-profile.png" width="1440" height="900" alt="参数配置页，左侧分组与右侧上下排列的参数字段"></a><figcaption>参数配置 · 字段、来源与保存</figcaption></figure>
+        <figure><a href="launcher-dynamics.png"><img loading="lazy" src="launcher-dynamics.png" width="1440" height="900" alt="完整动力学辨识页，状态栏下方为验证任务与结果"></a><figcaption>完整动力学辨识 · 工作状态与验证结果</figcaption></figure>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
