@@ -1,26 +1,20 @@
-# 第三方来源与许可
+# 来源与许可
 
-## SerialArm Studio
+## SerialArm-Core v0.6.3
 
-视觉基准来自 Kaede-Rei 的 [SerialArm-Core 0658e386](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6)
+Kaede-Rei 的 [v0.6.3 发布](https://github.com/Kaede-Rei/SerialArm-Core/tree/v0.6.3) 对应提交 `0658e38697faf4bc868e7379dd191a49ea4006a6`
 
-随包的六张产品原图来自该提交的 [docs/images](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/docs/images)，双主题变量取自 renderer 的 styles.css 与 studio.css
+`assets/studio-v0.6.3` 收录该提交的主窗口样式、增益子窗样式与动效源码，保持上游原文，`main-window.css` 是本包按主窗口入口顺序生成的导入表，省略仅供终端使用的外部 xterm 样式 [GNU GPL v3 原文](assets/studio-v0.6.3/LICENSE)
 
-可交互动效标本附该提交的 studio-motion.js，与离线示例页面配合运行，仓库的 GNU GPL v3 许可原文见 [LICENSE](assets/motion/LICENSE)，具体文件、修改情况及字体覆盖范围见[标本来源说明](assets/motion/SOURCES.md)
+图库中的六张 `launcher-*.png` 为该提交的原始产品图片，两张 `parameters-mapping-*.png` 由同一发布的 renderer 使用上游离线夹具生成 [复现说明](references/sources.md)
 
-涉及到的导航图标出现在原版产品截图中，上游保留的 Lucide ISC 与 Feather MIT 声明见 [packaging/linux/licenses/lucide.txt](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/packaging/linux/licenses/lucide.txt)
-
-本包另附的[关节轴 SVG](assets/icons/joint-axis.svg)与[坐标系 SVG](assets/diagrams/coordinate-frame.svg)沿用原作者的 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 声明
+Studio 随附的主题与图标声明见 [Kudu](assets/studio-v0.6.3/licenses/kudu.txt) 和 [Lucide / Feather](assets/studio-v0.6.3/licenses/lucide.txt)
 
 ## Maple Mono
 
 Copyright 2022 The Maple Mono Project Authors
 
-标本附 Studio 使用的 Maple Mono CN Italic 字体的演示字符子集
-
-完整字体来源、原始字重及转换说明见 [Studio 字体目录](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/fonts)
-
-子集和完整版遵循 SIL Open Font License 1.1，[原许可与版权声明](assets/motion/fonts/OFL.txt)
+包内三份 WOFF2 是该发布完整的 Regular Italic、Medium Italic 和 SemiBold Italic，字形及内部名称保持原样 [原字体与转换说明](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/fonts) · [SIL Open Font License 1.1](assets/studio-v0.6.3/fonts/OFL.txt)
 
 ## oil-oil / oil-ui 与 Emil Kowalski / skills
 
@@ -54,60 +48,6 @@ SOFTWARE.
 MIT License
 
 Copyright (c) 2026 Emil Kowalski
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-## 既有资产的来源
-
-Studio 主题角色与 AdventDevInc/kudu 的历史关系记载于 [Studio 随附声明](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/packaging/linux/licenses/kudu.txt)，以前版本另从 Leonxlnx/taste-skill 提炼过页面组织方法
-
-保留原版权声明供溯源，当前的画面与动效以 Studio 为基准
-
-```text
-MIT License
-
-Copyright (c) 2026 Advent Development Inc
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-```text
-MIT License
-
-Copyright (c) 2026 Leonxlnx
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

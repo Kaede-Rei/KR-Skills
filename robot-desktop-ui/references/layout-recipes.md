@@ -29,9 +29,9 @@ Studio 的设备入口、任务目录和运行工作区各有自己的构图，�
 
 Studio 主窗口初始 1300 × 900，支持下限 1000 × 720
 
-以下是现版 renderer 的实际行为，可用来复刻 Studio，移植到 Qt 或其他桌面软件时，测量字体、语言与实际可用空间后再选断点 [窗口尺寸](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/desktop/main.cjs#L223-L229)
+以下是现版 renderer 的实际行为，可用来复刻 Studio，移植到 Qt 或其他桌面软件时，按实际内容宽度换算相同的状态转换 [窗口尺寸](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/desktop/main.cjs#L223-L229)
 
-- **主导航**默认 208 px，可拖动分隔条，外壳宽度小于 1120 px 时收为图标轨，从标题栏打开抽屉，抽屉展开时背景正文退出交互，收起后恢复
+- **主导航**默认 208 px，可拖动分隔条，外壳宽度小于 1120 px 时收为 60 px 图标轨，从标题栏打开抽屉，抽屉展开时背景正文退出交互，收起后恢复，Web 项目可复用[原版布局与导航实现](../assets/studio-v0.6.3/studio-layout.js)
 
   模型专页按自身容器判断，小于 960 px 时保留视口，由工具条切换覆盖其上的树或检视器，一次显示一侧 [外壳与模型](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-layout.js#L139-L209)
 - **任务模型**默认在右，首次进入关节运动时展开，其他采用该布局的任务默认收起，用户可切换停靠位置、调整尺寸或放大

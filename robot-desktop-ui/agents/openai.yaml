@@ -1,4 +1,4 @@
 interface:
   display_name: "Robot Desktop UI"
-  short_description: "以 SerialArm Studio 为蓝本设计机器人桌面工作区、操作反馈与连续动效"
-  default_prompt: "使用 $robot-desktop-ui，按 SerialArm Studio 的视觉和动效设计这次机器人桌面界面，核对预览、操作和真实反馈"
+  short_description: "以 SerialArm-Core v0.6.3 实际界面和动效设计机器人桌面工作区"
+  default_prompt: "使用 $robot-desktop-ui，对照 SerialArm-Core v0.6.3 的同类页面与最终控件样式完成本次机器人桌面界面"

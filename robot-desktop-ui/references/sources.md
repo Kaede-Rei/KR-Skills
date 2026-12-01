@@ -1,20 +1,38 @@
-# 来源与更新入口
+# 固定版本与复现
 
-## Studio 决定最终表现
+SerialArm-Core [v0.6.3](https://github.com/Kaede-Rei/SerialArm-Core/tree/v0.6.3) 的 Git 提交是 `0658e38697faf4bc868e7379dd191a49ea4006a6`，主窗口、局部页、真实字体与场景图均使用此版本
 
-基准为 SerialArm-Core 的 [0658e386](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6)，图库保存该版本仓库实际随附的六张产品截图，图片记录当时展示的视图与示例数据，行为和断点还需查运行代码
+## 查源顺序
 
-跟随本包工作可以离线读取这些规格，更新基准时按受影响的入口核对
+从[所属页面截图](screens.md)确认结构，然后查 renderer 的模板、加载顺序和具体元素的最终样式
 
-| 想确认什么 | 到哪里查 |
+| 目标 | 版本内的来源 |
 | --- | --- |
-| 实际加载了哪套样式 | [renderer/index.html](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/index.html) 按加载顺序列出基础和分区样式；子窗口有自己的入口 |
-| 两套色值、图表角色、字体映射 | [styles.css](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/styles.css)、[studio.css](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio.css)、[fonts](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/fonts)，优先查具体元素的 computed style 或平台等效属性 |
-| 窗口、停靠、动效和数据呈现 | [studio-layout.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-layout.js)、[studio-motion.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-motion.js)、[studio-observation.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-observation.js)、[gain-live.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/gain-live.js) |
-| 模型与业务动作 | [model-view.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/model-view.js)、[app.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/app.js)，按参考页给出的函数名查宿主、数据流和触发条件 |
-| 产品实际构图 | [docs/images](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/docs/images) 的 launcher-start、new-arm、profile、light、dark、dynamics 系列，对应[离线图库](../assets/theme-previews/index.html) |
+| 主窗口 | [index.html](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/index.html) 顺序加载 15 份 Studio CSS，[本地入口](../assets/studio-v0.6.3/main-window.css) 保留该顺序，xterm 终端自身的外部样式随 xterm 加载 |
+| 实际组件层次 | [app.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/app.js)、[studio-layout.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-layout.js) 及对应的页面 CSS |
+| 字体、状态和动效 | [字体注册与公共控件](../assets/studio-v0.6.3/studio.css)、[真实字体](../assets/studio-v0.6.3/fonts)、[studio-motion.js](../assets/studio-v0.6.3/studio-motion.js)，检查匹配的 DOM、事件、减少动态条件与移植后的实测表现 |
+| 模型图层与遥测 | [模型材质实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/model-view.js)、[观测视图](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-observation.js) |
 
-一个已核对的差异是目标叠影的颜色，仓库 README 有青绿色的描述，当前[运动工作区图例](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/app.js#L7043)与[叠影材质](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/model-view.js#L412)实际采用紫色参考色，本 Skill 跟随实际呈现
+在 Skill 根目录执行以下命令可逐字节核对随包源码、许可、字体、六张发布截图和主窗口加载次序
+
+```bash
+python3 scripts/verify-reference.py /path/to/SerialArm-Core
+```
+
+## 取得真实运行画面
+
+六张 `launcher-*.png` 直接来自发布树的 [docs/images](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/docs/images)，另两张硬件映射图由同版 Electron renderer、只读 fixture 和离线模型生成，方便对照产品原图没有展示的参数列与紧凑布局
+
+在该版本源码已经安装项目依赖并构建离线模型工具的环境中，从 `apps/launcher` 运行上游自带的脚本，新图与报告位于临时目录的 `captures` 下
+
+```bash
+out=$(mktemp -d)
+node_modules/.bin/electron scripts/render-studio-ui.cjs --render-only --with-model --software \
+  --sizes 1400x900,1000x720 --languages zh-CN --scenes parameters-mapping \
+  --themes light,dark --out "$out/captures"
+```
+
+用参数中心验证程序检查实际交互，用折叠验证程序检查中断和滚动位置，两者均通过实际 renderer 操作对应控件 [参数中心用例](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/scripts/verify-parameter-center.cjs) · [折叠交互用例](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/scripts/verify-disclosure-scroll.cjs)
 
 ## 融入的方法
 

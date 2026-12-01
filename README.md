@@ -14,7 +14,7 @@
 - 已经知道要做什么时，把任务压缩成尽可能少且可验证的实施步骤，再交给 Codex 或其他 Agent 执行
 - 面对复杂英文技术论文时，先用更容易理解的英语保持原始技术含义，再用中文确认和深化理解
 - 向导师汇报或请教时，把口语草稿整理成礼貌自然的消息，同时保留真实进度、不确定性和个人时间边界
-- 优化机器人桌面软件时，沿用现有系统整理前端层级、桌面交互和有目的的动效
+- 设计机器人桌面软件时，以 SerialArm-Core v0.6.3 的同类页面确定工作区层级、控件和动效
 
 ---
 
@@ -26,7 +26,7 @@
 | `mini-step-plan` | 目标已经明确，需要工程实施计划 | `按这个方案给我步骤.md` `给 Codex 一个执行计划` | Compact 或 Full 实施计划，每一步附带可执行 Agent Prompt | [mini-step-plan](#mini-step-plan) |
 | `paper-deep-read` | 英文技术论文难读，需要真正理解而不是只做翻译 | `精读这篇论文` `这段 Method 看不懂` `这个术语是什么意思` | Paper English → Plain English → 中文深解，并区分论文结论与迁移推断 | [paper-deep-read](#paper-deep-read) |
 | `advisor-message` | 给导师发消息时，希望礼貌清楚地表达原意 | `这段发老师怎么说` `给导师汇报进度` `帮我礼貌地问一下` | 可直接发送的消息或邮件，保留事实、研究不确定性和个人边界 | [advisor-message](#advisor-message) |
-| `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 采用 SerialArm Studio 的实际浅深主题、工作台布局、工程图形与可中断反馈 | [robot-desktop-ui](#robot-desktop-ui) |
+| `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 按 SerialArm-Core v0.6.3 的实际编辑器、模型与工作区实现双主题和交互 | [robot-desktop-ui](#robot-desktop-ui) |
 
 ## 推荐工作流
 
@@ -534,13 +534,11 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 ## robot-desktop-ui
 
-以 SerialArm Studio 为视觉与动效基准，为机械臂、移动机器人、设备调试和标定等桌面工具建立可操作的工作区，按具体产品组织模型、数据与状态，支持 Electron、Web 桌面端和 Qt 等原生环境
+以 SerialArm-Core **v0.6.3** 为机器人桌面软件唯一的视觉与动效标准，按任务对照具体页面再实现，参数编辑使用参数中心，实时只读窗口使用增益监视器，模型工作区使用模型查看页
 
-Skill 从真实画面提取暖中性双主题、Maple Mono CN Italic、绿色主动作、停靠视口、工程图例与可中断的控件动效
+包内提供该版本的主窗口样式级联、完整 Maple Mono CN 字形、动效源码和真实画面，oil-ui 和 Emil 的方法用于任务分析、截图审查和交互手感验证
 
-oil-ui 的任务分析和截图评审用于决定内容主次，Emil 的动效判断用于细化输入反馈，具体效果可对照[产品截图](robot-desktop-ui/assets/theme-previews/index.html)和[离线动效标本](robot-desktop-ui/assets/motion/index.html)
-
-[Skill 入口](robot-desktop-ui/SKILL.md) · [主题 CSS](robot-desktop-ui/assets/theme/studio.css) · [适用情境](robot-desktop-ui/TEST_CASES.md) · [固定来源](robot-desktop-ui/references/sources.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
+[Skill 入口](robot-desktop-ui/SKILL.md) · [参数工作区实图](robot-desktop-ui/references/screens.md) · [发布版样式入口](robot-desktop-ui/assets/studio-v0.6.3/main-window.css) · [来源与复现](robot-desktop-ui/references/sources.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
 
 ## 安装与使用
 
@@ -603,13 +601,13 @@ KR-Skills/
     ├── THIRD_PARTY_NOTICES.md
     ├── agents/openai.yaml
     ├── assets/
-    │   ├── theme/
-    │   ├── theme-previews/
-    │   ├── motion/
-    │   ├── icons/
-    │   └── diagrams/
+    │   ├── studio-v0.6.3/
+    │   └── theme-previews/
+    ├── scripts/verify-reference.py
     └── references/
         ├── design-system.md
+        ├── screens.md
+        ├── parameter-center.md
         ├── layout-recipes.md
         ├── components-and-feedback.md
         ├── robot-state-and-connection.md
