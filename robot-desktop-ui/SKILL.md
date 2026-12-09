@@ -1,25 +1,39 @@
 ---
 name: robot-desktop-ui
-description: 以 SerialArm-Core v0.6.3 的 Studio 实际页面、控件和动效为唯一设计标准，设计、实现或评审机器人桌面工作区、设备接入、调参与标定界面
+description: 以 SerialArm-Core main 的实际界面和 spring 为参考，设计、实现或评审机器人桌面工作区、设备接入、参数审阅、标定与模型对照
 ---
 
 # Robot Desktop UI
 
-设计标准固定为 **SerialArm-Core v0.6.3**，发布提交 `0658e38697faf4bc868e7379dd191a49ea4006a6`，本包内的主要设计依据是该版本的实际画面、相同页面的 DOM、最终生效的 CSS 与相应事件处理
+让操作者先看清正在操作的设备和控制链、当前状态与可执行的下一步，再安排界面层级。当前参考固定到 SerialArm-Core `main` 的 `6b36ad7`，以同一提交的实际画面、DOM、CSS、事件处理和离线回归为依据。维护后续 Studio 版本时，先核对该任务对应的已提交代码和实际运行结果。[版本与取样方法](references/sources.md)
 
-## 先选实际页面
+## 按任务取样
 
-| 产品任务 | 打开参考 |
+| 操作 | 对照 |
 | --- | --- |
-| 可写参数、轴配置、寄存器调节 | [参数中心宽窗](assets/theme-previews/parameters-mapping-1400x900-light-zh-CN.png)、[紧凑窗](assets/theme-previews/parameters-mapping-1000x720-dark-zh-CN.png)、[编辑器结构和控件](references/parameter-center.md) |
-| 只读的逐轴实时数值 | [实时增益子窗的结构与排版](references/parameter-center.md#只读子窗口) |
-| 设备入口、分步接入、模型与标定 | [对应页面的原图](references/screens.md)、[工作区构图和容器断点](references/layout-recipes.md) |
+| 找设备、选控制链、管理机械臂组合 | [窗口与工作区布局](references/layout-recipes.md) |
+| 逐轴配置、ID 进制、定位、审阅和保存 | [参数中心](references/parameter-center.md) |
+| 接入缺项、真机反馈、人工确认与运行许可 | [设备状态](references/robot-state-and-connection.md) |
+| 查看模型、切换组合树、检查当前与目标的干涉 | [模型与观测](references/visualization-theme.md) |
+| 选择、展开、换页、停靠、滚动和焦点 | [spring 与滚动](references/motion-and-scroll.md) |
+| 字体、对齐、状态色与控件反馈 | [主题和样式](references/design-system.md) [控件与反馈](references/components-and-feedback.md) |
+| 实窗截图、实现步骤及验收 | [画面对照](references/screens.md) [实现与评审](references/workflows.md) [行为场景](TEST_CASES.md) |
 
-1. 依据要做的事选择上表中的页面，同时打开对应截图和实现，找出外壳、页头、主动作、工作面、分组和字段分别属于哪一层，再替换成目标设备的数据和操作
-2. Web 使用[原版样式加载顺序](assets/studio-v0.6.3/main-window.css)，按组件的实际类名、父级和状态取样，Qt 等原生实现应对齐同一画面中的几何、字形、对齐、控件状态和窄窗行为，平台负责窗口管理、输入法与键盘焦点 [字体与主题](references/design-system.md)
-3. 按[原版动效实现](assets/studio-v0.6.3/studio-motion.js)中对应控件的触发条件实现按压、切组、定位、折叠与减少动态，区分草稿、发送、回执和测量，使用目标产品拥有的业务能力 [动效](references/motion-and-scroll.md) · [设备状态](references/robot-state-and-connection.md)
-4. 在目标运行时用相同主题和接近的窗口尺寸打开结果，与所选页面核对构图和对应控件，再切换一次分组或模式，确认输入和反馈的连续性 [实现与评审](references/workflows.md) · [行为场景](TEST_CASES.md)
+## 按改动大小推进
 
-调参工具只用得上单一工作区时可省去产品级导航，串口、波特率和连接动作放在设备接入区域，参数分组保持导航职责，字段在所属分组内编辑，模型、遥测或标定任务再按需加入相应视图 [控件与反馈](references/components-and-feedback.md) · [遥测与图层](references/visualization-theme.md)
+- 点名文案、控件或间距时直接在原组件修正，检查改动处和相邻状态
+- 新工作区或整页改造用一句话确定“谁要完成什么”。保留真实数据长度、动作和关键状态，从首屏可操作内容开始。用间距、对齐和字重建立主次，逐步披露细节
+- 用户要求多方向时，比较会改变实际操作的区别，例如模型对照何时常驻或打开。只读评审按实际入口和可复现证据提出问题与改法
+- 设计检查分成真实画面和实际任务两部分。小改自行核对，主要流程改造可做一轮独立走查。留有代表性的基线，复验保存、返回、异常和权限相关状态。[实现与评审](references/workflows.md)
 
-oil-ui 用于梳理操作者任务和截图走查，Emil 的方法用于检验连续输入手感，视觉取值和动效参数均取自此发布版本，遇到早期样式或系统原生控件与实图不一致，以同页的最终呈现为准 [版本与来源](references/sources.md)
+## 工作区约束
+
+- 设备、Profile、控制链和组合各用自己的身份。设备内多条链共享模型实例，组合组织独立设备。单台单链直接进入任务。移植到其他机器人应用时用该产品实际拥有的对象和业务能力
+- 标题、内容、表单、工具栏和表格沿共同基线。容器负责留白和滚动，控件负责自身内边距，折叠后的次级面板腾出内容空间。常规下一步清晰，重复的返回或保存入口收敛
+- 悬停与所在底色必须可辨。分段选中用描边或下划线，键盘焦点独立。参数审阅行保持统一表面，把悬停留给复选框和操作按钮。说明放在决定之前，保留量纲、零值含义和何时生效
+- 草稿、已写入 Profile 的值、会话运行值、历史实测与人工许可分开呈现。临时串口状态不抹去仍有效的接入记录。让操作员看到具体缺项以及一个可执行的下一步
+- 新增切页、选中、展开、收起和停靠沿用现有 spring。正确目标就绪再画首帧，快速改选保留连续性，返回恢复焦点和滚动，减弱动效直达终态。三维模型预加载后按资源复用，查看专页的隐藏选择与控制对照的检查范围分开
+
+Web 对照提交内的样式加载顺序和最终生效规则，Qt 等原生界面对照实际视口、字形、焦点与输入行为。需要只读实时窗口时保留读数、单位、样本时效和选择功能，具体控制能力由产品状态决定
+
+[历史 v0.6.3 取样](references/screens.md#历史取样) 用于核对旧项目和版本演变

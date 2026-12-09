@@ -1,64 +1,32 @@
-# 动效与滚动
+# 动效、切换与滚动
 
-在控制台上，操作者需要同时看清“我正在操作什么”和“机器人实际做了什么”，前者可以用按压、指示器和空间过渡解释，后者只由命令回执、状态或带时间戳的测量更新
-
-在“保持”已满足准入条件时，点击即调用现有命令入口，收到执行反馈后才显示“已保持”，模型预览可以随滑块移动，实测姿态和曲线沿用各自的数据源
-
-对照[发布版动效实现](../assets/studio-v0.6.3/studio-motion.js)中的实际元素选择器、排除项和中断条件，用目标产品的真实控件检查按压、连续切组、展开中反向折叠与减少动态
+用动效标明按了哪个控件、选中哪里、面板从何处开合。机械臂姿态、停止和到位取后端回执或带时间戳的有效反馈。新增页面和控件接入 Studio 已有的 spring、正文转场与滚动恢复流程
 
 ## Studio 的动作词汇
 
-下表取自 SerialArm Studio 的渲染器，移植到 Qt 或其他桌面技术栈时，保留可见的幅度、节奏和中断方式
+下表取自当前基准的实现。迁移到 Qt 等桌面技术栈时，对照同一动作的可见幅度、对应的首次状态和中断方式
 
-表中的 `response` 是弹簧响应尺度，单位为秒，收敛时刻还取决于剩余误差和速度
+| 对象 | 呈现与中断 |
+| --- | --- |
+| 普通控件 | 普通颜色和边线反馈 120 ms，阴影 180 ms，曲线为 `cubic-bezier(.2,0,.2,1)`。按压缩至 .985，宽度超过 160 px 时到 .993。释放、取消或失焦回到原位。键盘用原生焦点，危险按钮、共用运行操作栏和窗口按钮保持命中位置 |
+| 页面与工作区 | 新正文从下方 6 px 和透明度 .88 进入，标题、导航、安全控件、终端与画布由各自的区域负责。首次挂载与同视图刷新保持静态。切换仍在进行且进度低于 .9 时，下一次切换沿用当前位置与速度 |
+| 分段、子页和开关 | 移动同一个指示器，布局变化时核对新的几何位置。子页下划线只改变横向位置与宽度。选中和读屏状态以实际目标更新 |
+| 浮层 | 缩放 .97 到 1、位移 4 px，水平原点对齐触发器，空间不足时向上翻转。关闭开始就停止命中，焦点还给触发器，内部滚动按原逻辑保留 |
+| 提示与对话框 | 使用 `enterSurface`，从下方 4 px 和透明度 .88 进入。反馈按真实事件更新，扫描文字与结果独立于旋转时长 |
 
-| 对象 | 呈现 | 输入与中断 |
-| --- | --- | --- |
-| 普通控件 | 字色、底色、边线变化用 120 ms，阴影用 180 ms，曲线为 `cubic-bezier(.2,0,.2,1)`，指针按下时缩至 .985，宽度超过 160 px 的行或按钮缩至 .993 | 松开、取消或窗口失焦后回到 1，键盘触发保留焦点环，危险按钮、机器人操作栏和窗口按钮保持原有命中位置 |
-| 切换工作区、参数分组 | 只让新正文从下方 6 px、透明度 .88 进入，页头、导航、安全操作、三维画布及终端保持稳定 | 初次挂载和相同页面标识的数据刷新保持静态，快速点下一页时，上一段进度低于 .9 则沿用当前位置与速度；已接近落定则让新正文独立进入，旧正文同步卸下 |
-| 导航选中项 | 每个导航组保留一个移动指示器，侧栏贴合整行，子页下划线只改变横向位置和宽度 | 立即更新选择、面板内容和读屏状态，面板变宽而选择没变时，同帧重算指示器，避开指示器追赶按钮的错位 |
-| 下拉菜单 | 以触发控件的中心投影为水平原点，缩放 .97 → 1，位移 4 px，透明度 0 → 1，下方空间不足时向上展开，垂直原点随之移到底边 | 关闭开始即禁止命中，焦点若仍在菜单内就交回触发器，菜单内部滚动继续有效，外层滚动或改窗宽时收起选项菜单 |
-| 短提示、对话框表面 | Studio 的表面进入从下方 4 px、透明度 .88 开始，迅速回到原位；串口扫描中的环以 720 ms 匀速旋转，旁边一直保留“扫描中”一类状态文字 | 提示的入场可和用户下一步操作并行，扫描收到了结果便更新文字和图形，不用等待转满一圈 |
+`studio-motion.js` 的 `window.serialArmStudio` 提供 `prepareContentChange`／`finishContentChange`、`resizeContent`、`springGeometry`、`enterSurface` 和 `anchorPopover`。快速临界阻尼响应约 0.175 s，面板响应约 0.266 s，这些是响应尺度，收敛随当前误差和速度。同一属性反向延续当前值与速度，共用帧循环限制单步 40 ms 并在收敛后停止 [Spring 引擎](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/studio-motion.js) [正文与控件样式](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/studio.css)
 
-按压、指示器、箭头和锚定浮层采用快速临界阻尼弹簧，`response = 2π / √(900 / 0.7) ≈ 0.175 s`
+## 切页、折叠与分栏
 
-正文与折叠高度采用面板临界阻尼弹簧，`response = 2π / √560 ≈ 0.266 s`，同一属性重定向时继承当前值和速度
+1. 在首次可见绘制前准备完整目标，包括所属分组、字段和焦点。导航中的 `prepareView` 负责在常规路由绘制前设置目的地。同一加载中的目标合并读取，过期回包按对象和请求版本丢弃
+2. 后台状态刷新与切页共用同一提交边界。目标数据还在读取时保留来源页，异步会话事件只重绘来源页。数据就绪后在同一轮发布目标路由、设置分组与焦点并绘制。回到当前页或快速选择另一目标会取消旧切页。复查时在 `inspect` 等待期间注入会话事件，检查进入参数页的第一帧与最终焦点 [并发切页验证](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/scripts/verify-workspace-navigation.cjs)
+3. 折叠长参数组时记录当前呈现高度和滚动偏移，展开状态改变后测量目标高度，再由当前高度收敛。关闭时先移交焦点，隐藏中的内容退出命中，留住字段节点、编辑和选区。恢复时还原可达的滚动偏移并清理临时样式
+4. 直接拖分隔条让布局随指针，取消或失焦回到原宽度与可见手柄。开合、停靠与放大复用同一模型预览，重新挂载后先测实际容器尺寸，再恢复绘制
 
-Studio 的界面动画共用按需启动的帧循环，将单次时间步长限制在 40 ms，最后一项收敛后停止调度 [Studio 动效实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-motion.js) · [正文与控件样式](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio.css#L328) · [扫描状态](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-connection.css#L22)
+系统 `prefers-reduced-motion` 或 Studio 的 `data-reduce-motion="true"` 让 DOM 动效直接抵达稳定状态。保留当前选中、焦点、滚动语义和最后一次输入。原生 `details/summary` 在缺少 `::details-content` 时保留基本可用性。输入法组字和标题中的链接、按钮继续使用各自的键盘行为
 
-## 密集参数页的折叠
+## 三维视口与实际验收
 
-在长参数页底端收起一组参数时，测量收起后的自然高度会暂时缩短父容器的可滚动范围，浏览器可能在动画的第一帧之前把用户弹回上方，按以下顺序处理
+直接旋转和平移能打断预设视角过渡。正视、侧视等过渡从当前相机姿态出发。滚轮在对数距离上更新相机目标，使用项目相机弹簧，刚度 480、阻尼 44、质量 1，缩放可保留光标下观察点。观察点、视角和目标草稿的变化只影响预览 [相机切换](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/model-camera-transition.mjs) [滚轮缩放](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/model-camera-zoom.mjs)
 
-1. 记下当前呈现高度，以及各可滚动祖先当前的水平、垂直偏移
-2. 同步改变展开状态，测量目标高度，收起时将内容中的焦点交给标题，避免焦点触发滚动；暂时隔离隐藏中的编辑器，保留输入值、选区和原有禁用状态
-3. 以刚才的呈现高度启动面板弹簧，并在本次同步测量结束时还原祖先偏移，后续交给真实布局约束滚动范围，允许用户在动画中继续滚轮操作
-4. 再次点击时由当前高度反向，嵌套组或动态行改变展开尺寸时更新目标，结束后清除临时高度，恢复自然布局
-
-Web 原生 `details/summary` 能保留编辑器实例，缺少 `::details-content` 支持的环境直接使用原生展开
-
-标题内的输入、链接和按钮仍执行各自动作，中文输入法组字时保留原键盘行为 [折叠与测量](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-motion.js#L208)
-
-## 三维视口与直接操作
-
-拖动分隔条时让布局直接跟随指针，相机旋转、平移由视口控件接管，手势一开始就能打断预设视角转场，点击正视、侧视等视角时从当前相机姿态沿球面最短方位角过渡，避免镜头穿过模型
-
-Studio 的滚轮缩放在对数距离上累积目标，使用独立的相机弹簧（刚度 480、阻尼 44、质量 1），可保持光标下的观察点，这个弹簧只改变观察视角
-
-判定运动、到位和数据新鲜度时始终使用设备或仿真反馈 [视角切换](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/model-camera-transition.mjs) · [滚轮缩放](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/model-camera-zoom.mjs)
-
-## 新控件怎样选，以及怎样验收
-
-借用 Emil 的方法，先说清一次动作能帮操作者定位哪个对象、看懂哪次状态变化，再选实现，给高频快捷操作、反馈年龄、力矩列和故障码一个即时静态结果，菜单有明确触发点，可以借用 Studio 的锚定浮层
-
-切换检查记录可以借用正文进入，只变化颜色时用已有 CSS 过渡；能快速反向的几何变化复用已有弹簧
-
-普通进入效果优先合成透明度与位移，真实折叠才测量布局高度 [Emil 的动效设计方法](https://github.com/emilkowalski/skills/blob/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/animate/SKILL.md) · [动效取舍](https://github.com/emilkowalski/skills/blob/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/remove-animations/SKILL.md)
-
-在改动涉及的界面上复现一次中断，可用的情境包括快速连换两个子页、折叠中反向再滚动、相机复位中拖动，或扫描中用键盘移至下一项
-
-在动画中途开启系统“减少动态”，界面应立即抵达静态目标，保留焦点、选中项、结果文字和最后一次输入
-
-Studio 的 DOM 动效还响应根节点 `data-reduce-motion="true"`；相机监听系统偏好
-
-检验错位、丢失焦点或滚动跳变要看操作过程；双主题静态截图适合核对起点和终点 [Studio 离线折叠走查](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/scripts/verify-disclosure-scroll.cjs) · [Emil 的动效评审](https://github.com/emilkowalski/skills/blob/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/review-animations/SKILL.md)
+几何连续变化走 spring，普通颜色变化走已有 CSS 过渡，高频数值与故障码直接更新。用实际按压、释放、快速连续切换、折叠中反向、滚动和减弱动效检查起点、中间帧和落点。截图记录布局，运行时断言或录屏记录动效过程。根据改动选 `verify-workspace-navigation.cjs`、`verify-disclosure-scroll.cjs`、`verify-layout-controls.cjs` 与 `verify-model-lifecycle.cjs`。应用 Emil 的方法判断反馈是否帮助操作者理解对象和状态 [动效方法来源](sources.md)

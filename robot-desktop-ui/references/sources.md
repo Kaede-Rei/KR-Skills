@@ -1,46 +1,49 @@
-# 固定版本与复现
+# 基准与复现
 
-SerialArm-Core [v0.6.3](https://github.com/Kaede-Rei/SerialArm-Core/tree/v0.6.3) 的 Git 提交是 `0658e38697faf4bc868e7379dd191a49ea4006a6`，主窗口、局部页、真实字体与场景图均使用此版本
+当前取样来自 SerialArm-Core `main` 提交 `6b36ad7462cffc10ee899f110559ca683c4a486c`，核对时本地及远端 `main` 在同一提交。以该提交检索实现或重跑取样，目标版本更新时先核对功能和视觉差异。[固定提交](https://github.com/Kaede-Rei/SerialArm-Core/tree/6b36ad7462cffc10ee899f110559ca683c4a486c)
 
-## 查源顺序
+## 对照顺序
 
-从[所属页面截图](screens.md)确认结构，然后查 renderer 的模板、加载顺序和具体元素的最终样式
+1. 打开同类任务的[实际截图](screens.md)，确认外壳、页头、工作区、主要动作与当前对象
+2. 用已提交的模板和事件确认业务状态，再查同一 DOM 的样式层级、最终颜色和断点。例如使用 `git show <提交>:apps/launcher/renderer/<文件>` 隔离本地工作树变更
+3. 对照实际项目交互、输入语义、spring 与状态源，按任务选择验证入口
 
-| 目标 | 版本内的来源 |
+| 想验证的行为 | 提交内的来源 |
 | --- | --- |
-| 主窗口 | [index.html](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/index.html) 顺序加载 15 份 Studio CSS，[本地入口](../assets/studio-v0.6.3/main-window.css) 保留该顺序，xterm 终端自身的外部样式随 xterm 加载 |
-| 实际组件层次 | [app.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/app.js)、[studio-layout.js](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-layout.js) 及对应的页面 CSS |
-| 字体、状态和动效 | [字体注册与公共控件](../assets/studio-v0.6.3/studio.css)、[真实字体](../assets/studio-v0.6.3/fonts)、[studio-motion.js](../assets/studio-v0.6.3/studio-motion.js)，检查匹配的 DOM、事件、减少动态条件与移植后的实测表现 |
-| 模型图层与遥测 | [模型材质实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/model-view.js)、[观测视图](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/studio-observation.js) |
+| 主窗口加载和样式顺序 | [renderer/index.html](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/index.html) |
+| 路由、首次正确绘制、返回、参数审阅 | `apps/launcher/renderer/app.js`、`studio-workspaces.js`、`studio-parameters.css` |
+| 字体、分段样式、spring 和停靠 | `apps/launcher/renderer/styles.css`、`studio.css`、`studio-motion.js`、`studio-layout.js` |
+| Profile、组合与模型实例 | `apps/launcher/renderer/studio-stations.js`、`station-workbench.js`、`model-view.js` |
+| 接入、临时连接覆盖、强制完成和重力许可 | `apps/launcher/renderer/studio-commissioning-feedback.js`、`apps/launcher/backend/commissioning.py`、`profile_library.py` |
+| 场景、同名 SRDF 和检查数据 | `apps/launcher/backend/workspace_scene.py`、`apps/launcher/scripts/verify_workspace_scene.py` |
 
-在 Skill 根目录执行以下命令可逐字节核对随包源码、许可、字体、六张发布截图和主窗口加载次序
+## 核对随包参考
+
+从技能根目录运行。默认入口验当前取样和对应来源，历史参数核对 v0.6.3 样式、字体、截图和加载顺序
 
 ```bash
 python3 scripts/verify-reference.py /path/to/SerialArm-Core
+python3 scripts/verify-reference.py /path/to/SerialArm-Core --historical
 ```
 
-## 取得真实运行画面
+当前样式、字体和脚本可在固定提交中查阅。历史 v0.6.3 的静态快照收录在 `assets/studio-v0.6.3`，对应发布提交 `0658e38697faf4bc868e7379dd191a49ea4006a6`。[历史源码](https://github.com/Kaede-Rei/SerialArm-Core/tree/v0.6.3) [来源与许可](../THIRD_PARTY_NOTICES.md)
 
-六张 `launcher-*.png` 直接来自发布树的 [docs/images](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/docs/images)，另两张硬件映射图由同版 Electron renderer、只读 fixture 和离线模型生成，方便对照产品原图没有展示的参数列与紧凑布局
+## 选择相关的验证入口
 
-在该版本源码已经安装项目依赖并构建离线模型工具的环境中，从 `apps/launcher` 运行上游自带的脚本，新图与报告位于临时目录的 `captures` 下
+在固定提交的源码目录使用工程已安装的依赖。Electron 测试从 `apps/launcher` 按脚本头部的窗口和运行参数执行。需要三维的离线测试依赖本地 Core 安装与模型探针，实际截图来源由[资产说明](../assets/studio-main/README.md)记录
 
-```bash
-out=$(mktemp -d)
-node_modules/.bin/electron scripts/render-studio-ui.cjs --render-only --with-model --software \
-  --sizes 1400x900,1000x720 --languages zh-CN --scenes parameters-mapping \
-  --themes light,dark --out "$out/captures"
-```
+| 变更 | 验证入口 |
+| --- | --- |
+| spring、导航、首次目标视图与布局停靠 | `apps/launcher/scripts/verify-workspace-navigation.cjs`、`verify-layout-controls.cjs` |
+| 选择性保存、进制、宽窄和布局 | `apps/launcher/scripts/verify-parameter-center.cjs`、`verify-profile-layout.cjs` |
+| 模型预加载、缓存与生命周期 | `apps/launcher/scripts/verify-model-lifecycle.cjs` |
+| 接入、强制完成、重力运行许可 | `apps/launcher/scripts/render-studio-ui.cjs --commissioning-only`，或 `--completion-only` 验证正常完成流程 |
+| CSP 工具和响应角色 | `apps/launcher/scripts/render-studio-ui.cjs` 的默认功能检查，可取 `--scenes calibration-observation,calibration-response` 的实际画面 |
+| 干涉、模型实例与设备隔离 | `python3 apps/launcher/scripts/verify_workspace_scene.py` |
+| 会话、运行许可和只读检查 | `python3 apps/launcher/scripts/verify_native_session.py` |
 
-用参数中心验证程序检查实际交互，用折叠验证程序检查中断和滚动位置，两者均通过实际 renderer 操作对应控件 [参数中心用例](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/scripts/verify-parameter-center.cjs) · [折叠交互用例](https://github.com/Kaede-Rei/SerialArm-Core/blob/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/scripts/verify-disclosure-scroll.cjs)
+截图按场景选择 `--sizes` 和 `--themes`。用支持该选项的测试加 `--collision-geometry` 检查实际碰撞 STL。用 `--rescue-model` 检查无 3D 时的界面。分别记录渲染方式与实际通过的范围，真机验收使用已授权的设备和运行证据
 
-## 融入的方法
+## 方法来源
 
-- **oil-ui 0.34.9**，采用用户提供版本的任务分流、设计文档冲突检查、真实画面对照、视觉评审与任务走查，这里的视觉方向已经确定；只有明确要求比较时才提供多个同源布局
-
-  例如总览、检查器和分步任务之间可以换构图，主操作、参考线和错误状态的语义保持一致 [版本](https://github.com/oil-oil/oil-ui/tree/v0.34.9) · [轻路径](https://github.com/oil-oil/oil-ui/blob/v0.34.9/references/light-path.md)
-- **Emil Kowalski / skills**，采用“先确定这次变化帮用户看懂什么”、浮层锚定触发源、允许中途反向、去掉高频噪声及直接检查操作手感的方法
-
-  具体按压尺度、进入距离和两档响应沿用 Studio；报警显示、遥测数字和物理命令的提交只由真实事件驱动 [固定版本](https://github.com/emilkowalski/skills/tree/cdc447ac47ade70daa931b5134a56f9ba0b26e95) · [animate](https://github.com/emilkowalski/skills/blob/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/animate/SKILL.md) · [review-animations](https://github.com/emilkowalski/skills/blob/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/review-animations/SKILL.md)
-
-来源许可与随包文件见[第三方声明](../THIRD_PARTY_NOTICES.md)
+oil-ui 0.34.9 的任务分流、设计规范冲突检查、视觉评审与轻量走查已融入此技能。Emil 的方法用于判断动作反馈、空间连续性和快速反向，颜色、字体、动效参数与控件取样以实际 Studio 为准。[oil-ui 轻路径](https://github.com/oil-oil/oil-ui/blob/v0.34.9/references/light-path.md) [Emil 动效参考](https://github.com/emilkowalski/skills/blob/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/animate/SKILL.md)
