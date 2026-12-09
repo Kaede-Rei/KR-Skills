@@ -22,8 +22,8 @@
 
 | Skill | 解决的问题 | 典型输入 | 主要输出 | 详细介绍 |
 |---|---|---|---|---|
-| `repo-analysis-intake` | 仓库分析需求还很模糊 | `帮我看看这个仓库` `我很久没看了，现在什么情况` | 基于仓库证据收敛分析目标，并继续分析或分流 | [repo-analysis-intake](#repo-analysis-intake) |
-| `mini-step-plan` | 目标已经明确，需要工程实施计划 | `按这个方案给我步骤.md` `给 Codex 一个执行计划` | Compact 或 Full 实施计划，每一步附带可执行 Agent Prompt | [mini-step-plan](#mini-step-plan) |
+| `repo-analysis-intake` | 仓库分析需求还很模糊 | `帮我看看这个仓库` `我很久没看了，现在什么情况` | 基于本仓库和相关 GitHub 上游证据给出分析与建议 | [repo-analysis-intake](#repo-analysis-intake) |
+| `mini-step-plan` | 目标已经明确，需要工程实施计划 | `按这个方案给我步骤.md` `给 Codex 一个执行计划` | 先确认能复用什么，再给出含验证方式的最少实施步骤 | [mini-step-plan](#mini-step-plan) |
 | `paper-deep-read` | 英文技术论文难读，需要真正理解而不是只做翻译 | `精读这篇论文` `这段 Method 看不懂` `这个术语是什么意思` | Paper English → Plain English → 中文深解，并区分论文结论与迁移推断 | [paper-deep-read](#paper-deep-read) |
 | `advisor-message` | 给导师发消息时，希望礼貌清楚地表达原意 | `这段发老师怎么说` `给导师汇报进度` `帮我礼貌地问一下` | 可直接发送的消息或邮件，保留事实、研究不确定性和个人边界 | [advisor-message](#advisor-message) |
 | `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 按 SerialArm-Core v0.6.3 的实际编辑器、模型与工作区实现双主题和交互 | [robot-desktop-ui](#robot-desktop-ui) |
@@ -150,7 +150,9 @@ D 我也不确定，你继续替我筛
 - Repository quality review
 - Next-step decision
 
-如果最终任务变成实施规划，则交给 `mini-step-plan`
+涉及新增能力、调整技术方案或集成时，先从本仓库定位缺口，再到 GitHub 找类似实现，优先查官方仓库、框架或标准维护方以及原作者的项目，核对具体实现、版本和接入成本后给建议。单纯恢复项目进度可以直接用本仓库证据
+
+分析先回答问题，把关键证据链接放在相应发现旁边。需要实施规划时，把现有基线和已核验的 GitHub 来源交给 `mini-step-plan`
 
 目录
 
@@ -170,21 +172,21 @@ repo-analysis-intake/
 
 用于目标已经明确，需要把工作拆成尽可能少、可以真实验收的工程步骤时
 
+先看本仓库能复用的实现和依赖，再按目标能力查 GitHub 上游，确定是直接复用、做薄适配、借鉴做法，还是只在本地补齐缺口。同范围的上游证据可以从仓库分析直接接过来
+
+### 阅读顺序
+
+两种模板都从任务名、推荐做法和关键依据开始，每一步把具体改动和验证放在一起。Compact 用短清单，Full 按需补上依赖、接口或跨步骤验收。需要交给 Codex 的共享执行约定只在文末出现一次
+
 ### 任务规模
 
-| Size | 主步骤 | 默认输出 |
-|---|---:|---|
-| XS | 1 到 2 | Compact |
-| S | 2 到 3 | Compact |
-| M | 3 到 5 | Full |
-| L | 5 到 7 | Full |
-| XL | 先拆 Phase | 每个 Phase 单独规划 |
+采用敏捷相对估算中的 T-shirt sizing，根据改动范围、接口与集成复杂度、关键未知项和验证成本，在方案开头写明规模及理由，例如 **规模** XS（Extra Small） · 改动集中在一个已有入口，可直接验证 [Atlassian 估算指南](https://www.atlassian.com/agile/project-management/estimation#how-story-point-scales-work)
 
-XS 和 S 默认使用 `COMPACT_TEMPLATE.md`
+XS（Extra Small）和 S（Small）默认使用 `COMPACT_TEMPLATE.md`
 
-M 和 L 默认使用 `STEP_TEMPLATE.md`
+M（Medium）和 L（Large）默认使用 `STEP_TEMPLATE.md`
 
-XL 先拆成可以独立验收的 Phase，只详细规划当前 Phase
+XL（Extra Large）先划成可以独立验收的阶段，只详细规划当前阶段
 
 ### Step deletion test
 
@@ -245,21 +247,22 @@ Does this block the current goal or invalidate the current plan
 
 ### Agent Prompt
 
-每个主步骤都有自己的 Codex Prompt，并共享一个 Total Execution Prompt
+每个主步骤直接写成可执行指令。执行某一步时，把该步和文末的共享执行约定一起交给 Codex
 
 主要约束包括
 
 - 修改前先读直接相关代码
 - 保持项目当前代码风格和接口模式
-- 优先复用已有实现
+- 优先复用已有实现、标准库或现有依赖，只做满足目标所需的最小改动
 - 不顺手重构
 - 不主动新建分支或 commit push
 - 只修改当前步骤真正需要的文件
 - 不提前扩散 README CHANGELOG 设计文档和其他计划文档修改
+- 复用现有检查或一次性命令验证，交付不新增测试文件、测试夹具或 `tests/`，清理本次临时验证产物
 - 必须报告真实执行过的验证命令和真实结果
 - 没有新鲜证据不能写 PASS
 
-仓库还保留了面向个人工作流的 Agent 输出风格偏好，这些偏好会被带入生成给 Codex 或其他 Agent 的 Prompt
+共享约定要求自然语言全文不使用中文句号，段落末尾不加标点，代码和命令按原语法书写
 
 目录
 

@@ -1,6 +1,6 @@
 ---
 name: mini-step-plan
-description: Use when creating or revising 步骤.md, implementation plans, Codex execution plans, staged engineering roadmaps, or task breakdowns where scope creep, excessive steps, unnecessary experiments, premature documentation changes, or unclear acceptance criteria are risks
+description: Create or revise 步骤.md and minimal engineering implementation plans. Check existing code and relevant GitHub upstreams, assess relative size, and write the smallest verifiable steps.
 ---
 
 # Mini Step Plan
@@ -31,7 +31,22 @@ If the request is primarily a bug, unexplained failure, or unexpected runtime be
 
 **REQUIRED SUB-SKILL WHEN AVAILABLE:** Use `systematic-debugging` first and plan from evidence rather than guessed causes
 
-If multiple materially different architectures remain plausible after reading the project
+### Check GitHub before choosing an implementation path
+
+Use the local baseline to identify what the project already covers and which capability or behavior to compare upstream. For new capabilities, behavior fixes with an identifiable upstream, integration, or changes to a technical approach, search GitHub for comparable implementations before recommending a solution or splitting the work into steps. For a mechanical edit with a fixed approach, local evidence can be sufficient. Honor an explicit offline or local-only scope
+
+- Search by capability, ecosystem and the terms upstream uses. Use available GitHub search, `gh search`, or web search scoped to GitHub. Use public search terms when the project context is private
+- Start with official repositories, framework or standard maintainers, or the original authors. Use stars to discover candidates, upstream ownership to judge authority, relevant source or tests to check behavior, and releases to check version and maintenance
+- Compare the strongest one to three candidates on actual feature coverage, interface and version compatibility, and integration and maintenance cost. Check the license when proposing a dependency or copying code
+- Keep existing project code or dependencies when they already meet the goal. Otherwise choose direct reuse, a thin adaptation, borrowing a pattern, or a small local implementation. Explain the choice with links to the evidence that decided it
+
+Carry forward verified upstream evidence from `repo-analysis-intake` or the current conversation. Search again only to fill a relevant gap or recheck outdated evidence. If the search finds no suitable option, state the decisive mismatch or the scope checked. If access failed, state the coverage gap and proceed from local evidence where possible
+
+Complete this search while preparing the plan. If a concrete uncertainty still blocks implementation, apply the investigation step gate
+
+### Resolve competing approaches
+
+If multiple materially different architectures remain plausible after checking the project and upstream options
 
 **CONDITIONAL SUB-SKILL:** Use `brainstorming`
 
@@ -41,30 +56,27 @@ If a referenced sub-skill is unavailable, perform only the minimum equivalent ch
 
 ## Scope contract
 
-Every plan must make these four things obvious
+Make the current goal, relevant baseline, material scope limits and observable completion criteria easy to find. Put each criterion next to the step that proves it. Add a separate acceptance check only for a result that depends on multiple steps
 
-1. one current goal
-2. explicit non-goals
-3. already completed baseline
-4. completion criteria
+Treat a request for a plan or `步骤.md` as a planning deliverable. Apply the reuse search, sizing and per-step verification requirements without waiting for the user to list them. Start implementation when the user requests implementation
 
-Classify the task only after the context check
+## Relative task sizing
 
-| Size | Main steps | Default output |
-|---|---:|---|
-| XS | 1-2 | Compact |
-| S | 2-3 | Compact |
-| M | 3-5 | Full |
-| L | 5-7 | Full |
-| XL | split into phases instead of one large plan | Full per phase |
+Use T-shirt sizing, an Agile relative estimation technique. After choosing the implementation path, assess the remaining work by affected components and interfaces, integration or migration effort, key uncertainty and the verification the result requires. Size the work before breaking it into steps. Use the following anchors to select this skill's output format. [Atlassian estimation guide](https://www.atlassian.com/agile/project-management/estimation#how-story-point-scales-work)
 
-Already completed capability belongs in the baseline section and must not count as an implementation step
+| Size | Scope anchor | Default output |
+|---|---|---|
+| XS (Extra Small) | Local change at a known entry point with a direct check | Compact |
+| S (Small) | Bounded change within one subsystem or a small integration on a known interface | Compact |
+| M (Medium) | Coordinated change across components or a material interface change | Full |
+| L (Large) | Cross-subsystem work with compatibility, migration or staged verification | Full |
+| XL (Extra Large) | Several phases that can be verified and delivered independently | Full for the current phase |
 
-Use `COMPACT_TEMPLATE.md` for XS and S unless the user explicitly requests a full plan
+Show the size, its full name and one concrete reason near the top of every plan, such as `**规模** XS（Extra Small） · 改动集中在现有 CLI 入口，运行三条命令即可验证`. If a material unknown makes the estimate provisional, name it in the reason
 
-Use `STEP_TEMPLATE.md` for M and L
+Treat already completed capabilities as baseline evidence. When revising a plan with execution history, preserve completed items and size only remaining work
 
-For XL, first split the work into independently verifiable phases and plan only the current phase in detail
+Use [COMPACT_TEMPLATE.md](COMPACT_TEMPLATE.md) for Compact and [STEP_TEMPLATE.md](STEP_TEMPLATE.md) for Full. Honor an explicit user format
 
 ## Step deletion test
 
@@ -114,6 +126,8 @@ A higher level is justified only when the completion criterion depends on behavi
 
 Reuse one valid dataset or experiment for multiple checks whenever technically sound
 
+Plan verification with existing checks, direct commands or disposable probes. When a short command and expected result establish the criterion, put those next to the change. Keep existing test assets in place. The final change must contain no new test files, fixtures, harnesses or `tests/` directory, including tests written outside that directory. Use inline or temporary probes for gaps and clean up any temporary files created for verification before delivery
+
 ## Experiment gate
 
 Default to zero or one hardware experiment per capability
@@ -149,50 +163,31 @@ A plan may grow from S to M or M to L when evidence requires it, but it must not
 
 ## Execution prompt contract
 
-Every main step must contain its own Codex Prompt
+Write each step as a task-specific instruction that can serve as its Codex prompt. Name the change, the actual file or interface when established, and the check that proves the result. Include the chosen upstream reference in the step when the executor needs it
 
-Every plan must also contain one shared Total Execution Prompt that is prepended to every step prompt
+For `步骤.md` and agent execution plans, put one shared execution note at the end. Explain that the executor uses the note and the chosen step together. Include the common instructions below once and use separate copyable prompt blocks only when the user asks for them. A chat recommendation can end after the verifiable steps
 
-The Total Execution Prompt must require the executor to
+- Execute the selected step and read its directly relevant code, tests and configuration before editing. Reuse current interfaces and follow local naming, code, comment, logging and error-handling conventions
+- Make the smallest change that fully satisfies the selected step and preserves existing behavior. Start with project code, the standard library, platform features or current dependencies. Expand only for a concrete gap in a supported flow. Keep refactors and documentation outside the edit unless required by the task. Create or switch branches, commit or push only when explicitly requested
+- Use existing checks or one-off commands. Remove temporary verification artifacts created by the work before delivery and leave no new test files, fixtures, harnesses or `tests/` directory. Report changed files, actual commands and results, and any unverified criteria. Mark completion or PASS only with fresh evidence
+- In natural-language explanations, new Markdown and reports, use no Chinese full stops anywhere and put no punctuation at the end of any paragraph. Preserve code, commands, configuration and existing comment syntax
+- For important code changes use `requesting-code-review` when available. Before marking a step complete use `verification-before-completion` when available
+- Keep optional discoveries outside current progress. Preserve completed work and revise only the steps affected by evidence that blocks the plan
 
-- inspect directly relevant existing code before editing
-- follow the project's current code style, naming, organization, error handling, logging and comment format
-- reuse existing interfaces and patterns before adding abstractions
-- avoid opportunistic refactoring
-- avoid branches, commits and pushes unless explicitly requested
-- modify only files required by the current step
-- not update README, CHANGELOG, design documents, other plans, or unrelated project documentation before the current step is complete unless that document is itself an explicit deliverable
-- report changed files, actual verification commands, actual results and unverified items
-- never claim PASS without fresh evidence
+## Plan presentation
 
-### Personal execution style preferences
+Start with a single title named for the task. In the opening give the recommended approach and intended result, followed by the decisive local and GitHub evidence. Keep links with the claim they support. Put implementation steps immediately after this context and place each verification with its change
 
-These preferences are intentionally carried into generated Codex or other-agent prompts because this skill is designed for the repository owner's own engineering workflow
-
-- natural-language explanations, new Markdown content and agent reports must not use Chinese full stops
-- natural-language paragraph endings should not add full stops, commas, semicolons, colons, exclamation marks or question marks
-- these natural-language punctuation preferences must never break C++, Python, YAML, CMake, shell, configuration syntax, generated data, existing code conventions or required comment syntax
-
-For important code changes, the step prompt should require `requesting-code-review` when available before final completion
-
-Before any step is marked complete, the step prompt should require `verification-before-completion` when available
+Compact uses a short list of steps. Full uses the same reading order and adds technical details, dependencies or cross-step acceptance only where those details help execution. Track a step's status in its own checklist item when needed. Omit empty sections, duplicate progress tables and repeated summaries. Add later work only when there is something concrete worth tracking
 
 ## Plan quality gate
 
 Before returning the plan verify
 
-- the current goal is obvious at a glance
-- the chosen template matches task size
-- no completed work is counted as unfinished work
-- no step exists only because it would be nice to have
-- no vague analysis or design step bypasses the Investigation Step Gate
-- evidence uses the lowest sufficient level
-- experiments are the minimum necessary
-- every step has one prompt
-- prompts preserve project style and personal execution preferences
-- unrelated documentation cannot be modified prematurely
-- new findings use incremental plan changes rather than unnecessary rewrites
-- later ideas are isolated under Later Optional
-- progress counts only real implementation steps
-
-Use `COMPACT_TEMPLATE.md` or `STEP_TEMPLATE.md` according to the task size
+- the opening explains the goal, chosen path and evidence for reuse or local implementation
+- the opening names the relative size and grounds it in the actual change and verification scope
+- each unfinished step advances the goal and pairs a concrete change with the lowest sufficient check
+- the first action is easy to find, and shared execution instructions appear once at the end when needed
+- the steps and execution note use the smallest sufficient change and verify without leaving new test assets
+- any investigation, hardware experiment, or cross-step acceptance check is justified by the actual completion criteria
+- the plan itself follows the punctuation rule. Check headings, bullet text, prose and the execution note for any U+3002 Chinese full stop or punctuation at paragraph endings. Use line breaks or rewrite where needed, preserving literal syntax

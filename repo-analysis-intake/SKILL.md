@@ -1,6 +1,6 @@
 ---
 name: repo-analysis-intake
-description: Use when the user asks to analyze, inspect, review, understand, compare, continue, or diagnose a software or robotics repository but has not yet clearly defined what they want to learn or accomplish. Inspect the repository first, then guide the user through the minimum number of concise choices needed to discover the actual analysis goal
+description: Analyze a software or robotics repository when the user's question or next action is unclear. Inspect local evidence first, compare relevant GitHub upstreams before recommending changes, and clarify only decisions that remain open.
 ---
 
 # Repo Analysis Intake
@@ -225,43 +225,30 @@ If these are sufficiently clear, stop asking questions and begin analysis
 
 Do not require the user to formally approve an analysis contract unless a major ambiguity remains
 
-## 8 Analysis output
+## 8 Compare relevant implementations on GitHub
 
-Adapt the final analysis to the actual request
+After the initial repo inspection identifies the capability or approach in question, search GitHub before judging a technical choice or recommending a change. Check the project's own code and declared dependencies to see what is already reusable. If the goal is still too broad, narrow it first. For project status or a purely local fact, use repository evidence alone unless the user asks for external comparison. Honor an explicit offline or local-only scope
 
-Prefer
+- Search by capability, ecosystem and relevant upstream terms using available GitHub search, `gh search`, or web search scoped to GitHub. When context is private, search using public terms
+- Start with the official project, standard or framework maintainers, or the original authors. Verify the exact claim against upstream source, tests, documentation, or releases. Use popularity to discover candidates and upstream evidence to establish authority
+- Compare the one to three most relevant options on actual behavior, API and version fit, and integration and maintenance cost. Check the license when proposing a dependency or copying code
+- State what the project can reuse directly, adapt, or borrow as a pattern, and what gap still calls for local work. Link to the source that supports each relevant claim
 
-### Current state
+Reuse already verified evidence for the same question and fill only gaps that affect the conclusion. If the search found no suitable match, state the decisive mismatch or scope checked. If access was limited, state the gap and continue with the repository evidence
 
-What the repository currently appears to be doing
+## 9 Analysis output
 
-### Evidence
+Open with the answer to the user's question. Follow with the few findings that explain it, placing file, commit, runtime or GitHub evidence next to the claim it supports. Mark interpretations and unresolved uncertainty where they affect the answer
 
-Important files, code paths, commits, configurations or runtime evidence supporting the conclusions
+When GitHub evidence informs the decision, name the best upstream fit and the part worth reusing. Tie any remaining gap to the smallest recommended next action. Include sections only when they help the reader navigate distinct material
 
-### Findings
+If the user requested execution and the modification is sufficiently clear, continue to implementation
 
-Only findings relevant to the user's actual question
-
-Separate
-
-- confirmed facts
-- likely interpretations
-- unresolved uncertainty
-
-### Recommended next action
-
-State the smallest useful continuation
-
-If the user requested an implementation plan, invoke `mini-step-plan` when available
-
-If the user requested execution and the modification is sufficiently clear, continue to implementation rather than stopping after analysis
-
-## 9 Handoff rules
+## 10 Handoff rules
 
 Use `systematic-debugging` when the primary goal becomes failure diagnosis
 
-Use `mini-step-plan` when the primary goal becomes implementation planning
+Use `mini-step-plan` when the primary goal becomes implementation planning. Pass the baseline, verified GitHub links and version or interface evidence, the reuse decision and any relevant search gap so planning can continue without repeating covered searches
 
 Use repository comparison when the task involves two branches, versions or repositories
 
@@ -282,4 +269,5 @@ Before continuing verify
 - an uncertainty option was provided when asking the user to choose
 - clarification stopped once the real task became clear
 - the requested action depth was inferred when possible
+- recommendations that could reuse existing work are supported by relevant GitHub evidence or name the search gap
 - the resulting analysis directly answers the discovered goal
