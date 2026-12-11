@@ -1,6 +1,6 @@
 ---
 name: mini-step-plan
-description: Create or revise 步骤.md and minimal engineering implementation plans. Verify authoritative GitHub upstreams for each key technical decision, state what to reuse and what to build locally, then size and plan the smallest verifiable work.
+description: Create or revise 步骤.md and engineering implementation plans that connect verified GitHub reuse decisions to concrete changes and observable checks. Use the fewest steps that still explain how to implement the requested work.
 ---
 
 # Mini Step Plan
@@ -10,6 +10,8 @@ description: Create or revise 步骤.md and minimal engineering implementation p
 Keep the current engineering goal more visible than the process
 
 A valid plan uses the shortest path that can implement and verify the requested capability without expanding it into a research program, refactor, benchmark suite, or documentation campaign
+
+Minimal means no unnecessary work, not missing implementation detail. A detailed step can be the smallest sufficient step. Evidence and executable steps are both required: a strong research table does not replace instructions for implementation, and detailed instructions do not replace evidence for the chosen approach
 
 ## Before planning
 
@@ -39,6 +41,8 @@ Before choosing a path, estimating size or writing steps, identify the distinct 
 - Open the relevant source, tests, documentation or release and check actual behavior, version and API compatibility, integration and maintenance cost, and license when adding a dependency or copying code. Use repository ownership and first-party evidence to establish authority
 - Decide what to reuse as-is, what needs a thin adapter, what is useful as a reference, and what remains local. Prefer the closest sufficient implementation. Propose new local code only for a concrete mismatch with a checked option or a project-specific responsibility the upstream leaves to its caller
 - Cover all key decisions before selecting steps. One repo can support several decisions when specific evidence covers each one. If a step introduces an uncovered material decision, check it first and update the basis before returning the plan
+
+Carry each decision into the draft with its inspected evidence, reuse boundary, local gap and implementing step. Keep this correspondence in the plan itself, using matching decision names or links rather than a second tracking document. A local symptom, search-result title or list of repository links is not a substitute for a checked upstream behavior. Cite only what the inspected source supports; label the project's proposed extension separately
 
 Carry forward verified evidence from `repo-analysis-intake` or the conversation for the same decision and compatible version. Search again to fill coverage gaps or recheck outdated evidence. If you did not find a usable match, name the strongest options or meaningful search scope and the disqualifying gap. If access failed, report the affected decision and treat the reuse conclusion as provisional
 
@@ -165,6 +169,18 @@ A plan may grow from S to M or M to L when evidence requires it, but it must not
 
 Write each step as a task-specific instruction that can serve as its Codex prompt. Name the change, the actual file or interface when established, and the check that proves the result. Include the chosen upstream reference in the step when the executor needs it
 
+### Make each step implementable
+
+For each unfinished step, explain the observable capability delivered and enough of the change that the executor does not have to choose a new architecture before starting
+
+- Locate the responsible existing files, functions, interfaces or configuration. Describe what stays in use and which checked upstream behavior is reused, adapted or only referenced. Mark new names or interfaces as proposed, rather than implying they already exist
+- State how the behavior changes. Include the relevant algorithm or data transformation, producer/consumer connection, state transition, persistence or compatibility rule, and failure handling when that behavior is part of the task. Select the details this step actually needs, not a fixed inventory for every change
+- Split coordinated changes into concrete subitems under the same capability when this makes the implementation clear. A single sentence such as “add interlocks”, “improve replay” or “tighten requests” is insufficient when several entry points or distinct behaviors must change
+- Pair the change with a concrete input or fault, an existing check or executable verification method, and an observable expected result. A command alone, “run regression” or “verify it works” is insufficient. Use established tolerances or identify a material threshold still to be supplied; do not invent acceptance numbers
+- Make dependencies and handoffs explicit where needed: what this step consumes, what it produces and how the next step uses it. Keep existing contracts unless the task requires changing them
+
+Choose Compact or Full to control presentation length, not completeness. Compact can combine these details into one item and its check; Full should preserve useful implementation detail in subitems. Do not shorten an already useful plan merely to reduce the number of lines. A request for a complete plan covers the whole requested capability even if the first implementation batch is smaller
+
 For `步骤.md` and agent execution plans, put one shared execution note at the end. Explain that the executor uses the note and the chosen step together. Include the common instructions below once and use separate copyable prompt blocks only when the user asks for them. A chat recommendation can end after the verifiable steps
 
 - Execute the selected step and read its directly relevant code, tests and configuration before editing. Reuse current interfaces and follow local naming, code, comment, logging and error-handling conventions
@@ -178,19 +194,21 @@ For `步骤.md` and agent execution plans, put one shared execution note at the 
 
 Start with a single title named for the task. In the opening give the recommended approach and intended result, followed by the decisive local and GitHub evidence. Keep links with the claim they support. Put implementation steps immediately after this context and place each verification with its change
 
-In `方案依据`, give each key decision its own entry showing the checked upstream, the part that can be reused or adapted, and the exact work the project still owns. For every proposed reuse, give the GitHub owner and repository name, what the project does, the version, branch or commit checked, a repository link and a link to the evidence for the reusable capability. Include license or maintenance when they affect adoption. If a candidate is only a reference, say what is transferable. For local implementation decisions, show the mismatch or the external evidence still missing. A short plan can cover a single decision in one bullet
+In `方案依据`, give each key decision its own entry showing the checked upstream, the part that can be reused or adapted, the exact work the project still owns and the step that implements the decision. For every proposed reuse, give the GitHub owner and repository name, what the project does, the version, branch or commit checked, a repository link and a link to the evidence for the reusable capability. Include license or maintenance when they affect adoption. If a candidate is only a reference, say what is transferable. For local implementation decisions, show the mismatch or the external evidence still missing. A short plan can cover a single decision in one bullet
 
 Compact uses a short list of steps. Full uses the same reading order and adds technical details, dependencies or cross-step acceptance only where those details help execution. Track a step's status in its own checklist item when needed. Omit empty sections, duplicate progress tables and repeated summaries. Add later work only when there is something concrete worth tracking
 
-## Plan quality gate
+## Check the actual draft before delivery
 
-Before returning the plan verify
+Perform these checks on the plan you are about to return, not just on the skill file or an earlier example
 
-- the opening explains the goal, chosen path and evidence for reuse or local implementation
-- each key decision has its own relevant GitHub evidence or an explicit search gap, with a checkable repository description for each proposed reuse and a concrete reason for custom work
-- the opening names the relative size and grounds it in the actual change and verification scope
-- each unfinished step advances the goal and pairs a concrete change with the lowest sufficient check
-- the first action is easy to find, and shared execution instructions appear once at the end when needed
-- the steps and execution note use the smallest sufficient change and verify without leaving new test assets
-- any investigation, hardware experiment, or cross-step acceptance check is justified by the actual completion criteria
-- the plan itself follows the punctuation rule. Check headings, bullet text, prose and the execution note for any U+3002 Chinese full stop or punctuation at paragraph endings. Use line breaks or rewrite where needed, preserving literal syntax
+- Trace every requested behavior to an implementation subitem and a check that would expose its absence or failure. Preserve completed baseline work; do not quietly defer a requested capability to optional work
+- Trace every key implementation decision back to its own upstream evidence or explicit evidence gap. Ensure the evidence supports the claimed behavior and version, not merely a related library or API
+- Read each step as the next executor: can they locate the entry points, understand the proposed behavior and relevant boundaries, and tell what result proves it worked. Expand a coarse step with concrete subitems without adding unrelated work
+- Check both directions together. If improving the evidence removed implementation detail, restore that detail. If adding implementation detail introduced a new technical decision, check its upstream and update the basis
+- Confirm the opening states the recommended path, relative size and reason; verification uses the lowest sufficient evidence; dependencies are clear; shared execution instructions appear once when needed
+- Check the final prose, headings, bullets and execution note for Chinese full stops and paragraph-ending punctuation, preserving literal code, commands and links
+
+Repair missing evidence, missing steps or vague checks before returning the plan. If access or a material unknown prevents a decision, name the affected step and unresolved choice, keep independent steps usable and describe the plan as conditional at that point. Do not claim the plan fully researched or ready to execute while the executor still has to make that unacknowledged choice
+
+Skill validation checks syntax and scaffold structure, not planning behavior. When reporting a skill change as behaviorally verified, inspect the generated plan and the corresponding tool evidence for both upstream coverage and executable steps. Distinguish planned verification from checks actually run. Do not append a ceremonial PASS checklist or create a separate evidence document merely to assert compliance
