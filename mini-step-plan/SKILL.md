@@ -1,6 +1,6 @@
 ---
 name: mini-step-plan
-description: Create or revise 步骤.md and minimal engineering implementation plans. Check existing code and relevant GitHub upstreams, assess relative size, and write the smallest verifiable steps.
+description: Create or revise 步骤.md and minimal engineering implementation plans. Verify authoritative GitHub upstreams for each key technical decision, state what to reuse and what to build locally, then size and plan the smallest verifiable work.
 ---
 
 # Mini Step Plan
@@ -31,16 +31,16 @@ If the request is primarily a bug, unexplained failure, or unexpected runtime be
 
 **REQUIRED SUB-SKILL WHEN AVAILABLE:** Use `systematic-debugging` first and plan from evidence rather than guessed causes
 
-### Check GitHub before choosing an implementation path
+### Research each key technical decision on GitHub
 
-Use the local baseline to identify what the project already covers and which capability or behavior to compare upstream. For new capabilities, behavior fixes with an identifiable upstream, integration, or changes to a technical approach, search GitHub for comparable implementations before recommending a solution or splitting the work into steps. For a mechanical edit with a fixed approach, local evidence can be sufficient. Honor an explicit offline or local-only scope
+Before choosing a path, estimating size or writing steps, identify the distinct technical decisions the plan must make, including material failure handling, state or data ownership, integration and verification choices. Use the local baseline, standard library or platform and installed dependencies to find what is already available. Search GitHub separately for every key decision, including when the first local reading suggests custom work. Search beyond the current dependency when a relevant independent implementation could close a gap or provide a proven pattern. For a fixed mechanical edit, keep research to the existing behavior or API it touches. Honor an explicit offline or local-only scope and identify any resulting evidence gap
 
-- Search by capability, ecosystem and the terms upstream uses. Use available GitHub search, `gh search`, or web search scoped to GitHub. Use public search terms when the project context is private
-- Start with official repositories, framework or standard maintainers, or the original authors. Use stars to discover candidates, upstream ownership to judge authority, relevant source or tests to check behavior, and releases to check version and maintenance
-- Compare the strongest one to three candidates on actual feature coverage, interface and version compatibility, and integration and maintenance cost. Check the license when proposing a dependency or copying code
-- Keep existing project code or dependencies when they already meet the goal. Otherwise choose direct reuse, a thin adaptation, borrowing a pattern, or a small local implementation. Explain the choice with links to the evidence that decided it
+- Search separately by capability, failure mode and dependency version using GitHub search, `gh search`, or web search scoped to GitHub. Use public terms for private project contexts. Start with the official project, framework or standard maintainer, or original authors. When the natural upstream covers only part of a decision, search for maintained implementations of the uncovered part
+- Open the relevant source, tests, documentation or release and check actual behavior, version and API compatibility, integration and maintenance cost, and license when adding a dependency or copying code. Use repository ownership and first-party evidence to establish authority
+- Decide what to reuse as-is, what needs a thin adapter, what is useful as a reference, and what remains local. Prefer the closest sufficient implementation. Propose new local code only for a concrete mismatch with a checked option or a project-specific responsibility the upstream leaves to its caller
+- Cover all key decisions before selecting steps. One repo can support several decisions when specific evidence covers each one. If a step introduces an uncovered material decision, check it first and update the basis before returning the plan
 
-Carry forward verified upstream evidence from `repo-analysis-intake` or the current conversation. Search again only to fill a relevant gap or recheck outdated evidence. If the search finds no suitable option, state the decisive mismatch or the scope checked. If access failed, state the coverage gap and proceed from local evidence where possible
+Carry forward verified evidence from `repo-analysis-intake` or the conversation for the same decision and compatible version. Search again to fill coverage gaps or recheck outdated evidence. If you did not find a usable match, name the strongest options or meaningful search scope and the disqualifying gap. If access failed, report the affected decision and treat the reuse conclusion as provisional
 
 Complete this search while preparing the plan. If a concrete uncertainty still blocks implementation, apply the investigation step gate
 
@@ -178,6 +178,8 @@ For `步骤.md` and agent execution plans, put one shared execution note at the 
 
 Start with a single title named for the task. In the opening give the recommended approach and intended result, followed by the decisive local and GitHub evidence. Keep links with the claim they support. Put implementation steps immediately after this context and place each verification with its change
 
+In `方案依据`, give each key decision its own entry showing the checked upstream, the part that can be reused or adapted, and the exact work the project still owns. For every proposed reuse, give the GitHub owner and repository name, what the project does, the version, branch or commit checked, a repository link and a link to the evidence for the reusable capability. Include license or maintenance when they affect adoption. If a candidate is only a reference, say what is transferable. For local implementation decisions, show the mismatch or the external evidence still missing. A short plan can cover a single decision in one bullet
+
 Compact uses a short list of steps. Full uses the same reading order and adds technical details, dependencies or cross-step acceptance only where those details help execution. Track a step's status in its own checklist item when needed. Omit empty sections, duplicate progress tables and repeated summaries. Add later work only when there is something concrete worth tracking
 
 ## Plan quality gate
@@ -185,6 +187,7 @@ Compact uses a short list of steps. Full uses the same reading order and adds te
 Before returning the plan verify
 
 - the opening explains the goal, chosen path and evidence for reuse or local implementation
+- each key decision has its own relevant GitHub evidence or an explicit search gap, with a checkable repository description for each proposed reuse and a concrete reason for custom work
 - the opening names the relative size and grounds it in the actual change and verification scope
 - each unfinished step advances the goal and pairs a concrete change with the lowest sufficient check
 - the first action is easy to find, and shared execution instructions appear once at the end when needed
