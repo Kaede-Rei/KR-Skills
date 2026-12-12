@@ -1,6 +1,6 @@
 ---
 name: mini-step-plan
-description: Create or revise 步骤.md and engineering implementation plans that connect verified GitHub reuse decisions to concrete changes and observable checks. Use the fewest steps that still explain how to implement the requested work
+description: Create or revise 步骤.md and Codex implementation plans for a defined engineering goal. Connect local evidence and relevant GitHub reuse decisions to the fewest actionable steps with observable checks
 ---
 
 # Mini Step Plan
@@ -35,7 +35,15 @@ If the request is primarily a bug, unexplained failure, or unexpected runtime be
 
 ### Research each key technical decision on GitHub
 
-Before choosing a path, estimating size or writing steps, identify the distinct technical decisions the plan must make, including material failure handling, state or data ownership, integration and verification choices. Use the local baseline, standard library or platform and installed dependencies to find what is already available. Search GitHub separately for every key decision, including when the first local reading suggests custom work. Search beyond the current dependency when a relevant independent implementation could close a gap or provide a proven pattern. For a fixed mechanical edit, keep research to the existing behavior or API it touches. Honor an explicit offline or local-only scope and identify any resulting evidence gap
+Before choosing a path or size, identify the decisions that affect implementation or verification, including failure handling, ownership and integration. Check what the project, standard library, platform and installed dependencies already provide
+
+Skip GitHub for a fixed edit only when all of the following hold. Cite the local evidence and omit upstream fields in that case, regardless of task size
+
+- The user specified the exact change and did not request research
+- Local sources establish the entry point and a check that distinguishes the intended result from the old behavior
+- No technical choice remains, including external behavior, versions, compatibility and failure handling
+
+Search GitHub separately for each key decision, including when the local reading suggests custom work. Look beyond current dependencies when an independent implementation could fill a gap. Honor an explicit offline or local-only scope and identify any resulting evidence gap
 
 - Search separately by capability, failure mode and dependency version using GitHub search, `gh search`, or web search scoped to GitHub. Use public terms for private project contexts. Start with the official project, framework or standard maintainer, or original authors. When the natural upstream covers only part of a decision, search for maintained implementations of the uncovered part
 - Open the relevant source, tests, documentation or release and check actual behavior, version and API compatibility, integration and maintenance cost, and license when adding a dependency or copying code. Use repository ownership and first-party evidence to establish authority
@@ -62,7 +70,7 @@ If a referenced sub-skill is unavailable, perform only the minimum equivalent ch
 
 Make the current goal, relevant baseline, material scope limits and observable completion criteria easy to find. Put each criterion in the first step that can prove it, including checks that require several changes to work together
 
-Treat a request for a plan or `步骤.md` as a planning deliverable. Apply the reuse search, sizing and per-step verification requirements without waiting for the user to list them. Start implementation when the user requests implementation
+Treat a request for a plan or `步骤.md` as a planning deliverable. Apply the relevant evidence, sizing and per-step verification requirements without waiting for the user to list them. Start implementation when the user requests implementation
 
 ## Relative task sizing
 
@@ -192,9 +200,9 @@ For `步骤.md` and agent execution plans, put one shared execution note at the 
 
 ## Plan presentation
 
-Start with a single title named for the task. In the opening give the recommended approach and intended result, followed by the decisive local and GitHub evidence. Keep links with the claim they support. Put implementation steps immediately after this context and place each verification with its change
+Start with a single title named for the task. In the opening give the recommended approach and intended result, followed by the decisive local evidence and any applicable GitHub evidence. Keep links with the claim they support. Put implementation steps immediately after this context and place each verification with its change
 
-In `方案依据`, give each key decision its own entry showing the checked upstream, the part that can be reused or adapted, the exact work the project still owns and the step that implements the decision. For every proposed reuse, give the GitHub owner and repository name, what the project does, the version, branch or commit checked, a repository link and a link to the evidence for the reusable capability. Include license or maintenance when they affect adoption. If a candidate is only a reference, say what is transferable. For local implementation decisions, show the mismatch or the external evidence still missing. A short plan can cover a single decision in one bullet
+In `方案依据`, give each key decision its own entry showing the checked upstream, the part that can be reused or adapted, the exact work the project still owns and the step that implements the decision. For every proposed upstream reuse, give the GitHub owner and repository name, what the project does, the version, branch or commit checked, a repository link and a link to the evidence for the reusable capability. Include license or maintenance when they affect adoption. If a candidate is only a reference, say what is transferable. When selecting a local solution over upstream alternatives, explain the mismatch or missing evidence. A short plan can cover a single decision in one bullet
 
 Compact uses a short list of steps. Full uses the same reading order and adds technical details, dependencies or cross-step acceptance only where those details help execution. Track a step's status in its own checklist item when needed. Omit empty sections, duplicate progress tables and repeated summaries. Add later work only when there is something concrete worth tracking
 
@@ -203,7 +211,8 @@ Compact uses a short list of steps. Full uses the same reading order and adds te
 Perform these checks on the plan you are about to return, not just on the skill file or an earlier example
 
 - Trace every requested behavior to an implementation subitem and a check that would expose its absence or failure. Preserve completed baseline work; do not quietly defer a requested capability to optional work
-- Trace each key decision to evidence for the claimed behavior and version or an explicit gap. Check each final evidence link, including reused links, against the inspected revision. Prefer commit permalinks. Read line numbers from the source file itself. Search snippets and extracted page views may renumber lines. If only the location is uncertain, link the checked file and name the symbol, test or section. If the behavior itself is unverified, report the gap
+- For a fixed edit, confirm the local check would fail on the old behavior
+- Trace each key technical decision to upstream evidence for the claimed behavior and version or an explicit gap. Check each final evidence link, including reused links, against the inspected revision. Prefer commit permalinks. Read line numbers from the source file itself. Search snippets and extracted page views may renumber lines. If only the location is uncertain, link the checked file and name the symbol, test or section. If the behavior itself is unverified, report the gap
 - Hide the rest of the plan and read just the chosen step and shared note. Can the executor locate the entry points, apply the intended change within its constraints and detect a failed interaction? Replace vague references to other sections with the missing details, without copying entire tables
 - Check both directions together. If improving the evidence removed implementation detail, restore that detail. If adding implementation detail introduced a new technical decision, check its upstream and update the basis
 - Confirm the opening states the recommended path, relative size and reason; verification uses the lowest sufficient evidence; dependencies are clear; shared execution instructions appear once when needed
