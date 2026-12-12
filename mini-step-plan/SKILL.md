@@ -13,6 +13,14 @@ A valid plan uses the shortest path that can implement and verify the requested 
 
 Minimal means no unnecessary work, not missing implementation detail. A detailed step can be the smallest sufficient step. Evidence and executable steps are both required: a strong research table does not replace instructions for implementation, and detailed instructions do not replace evidence for the chosen approach
 
+## Scope contract
+
+A plan or `步骤.md` request covers planning only. Inspect relevant sources, compare options as needed and describe future checks. Return requested text in chat or write only the requested plan file. Start implementation only when requested, following the user’s scope and sequence
+
+Before using another skill, check its workflow against the current request. For planning alone, limit helpers to read-only diagnosis and comparison. If a workflow requires extra files, commits, changes to the project, hardware access or a switch to another planning workflow, apply just the relevant reasoning here. Do the same if the skill is unavailable. Never let a helper expand the deliverable or permissions
+
+Make the goal, baseline, scope limits and observable completion criteria easy to find. Put each criterion in the first step that can prove it, including checks that require several changes to work together
+
 ## Before planning
 
 Perform a lightweight context check using the actual project sources available
@@ -29,9 +37,7 @@ Reading code, understanding architecture and locating modification points are no
 
 Create a separate investigation step only when unresolved technical uncertainty blocks implementation and cannot be removed by the normal pre-edit inspection of the implementation step
 
-If the request is primarily a bug, unexplained failure, or unexpected runtime behavior
-
-**REQUIRED SUB-SKILL WHEN AVAILABLE:** Use `systematic-debugging` first and plan from evidence rather than guessed causes
+For a bug or unexpected behavior, first apply the root-cause investigation from `systematic-debugging` within the scope above. Use observed failures and code paths to distinguish confirmed causes from hypotheses. If diagnosis still requires a change or experiment, describe the discriminating check and its possible next actions in the plan
 
 ### Research each key technical decision on GitHub
 
@@ -58,19 +64,7 @@ Complete this search while preparing the plan. If a concrete uncertainty still b
 
 ### Resolve competing approaches
 
-If multiple materially different architectures remain plausible after checking the project and upstream options
-
-**CONDITIONAL SUB-SKILL:** Use `brainstorming`
-
-Do not use brainstorming for bounded work with an obvious existing implementation path
-
-If a referenced sub-skill is unavailable, perform only the minimum equivalent check needed to continue and never expand the plan merely because the dependency is missing
-
-## Scope contract
-
-Make the current goal, relevant baseline, material scope limits and observable completion criteria easy to find. Put each criterion in the first step that can prove it, including checks that require several changes to work together
-
-Treat a request for a plan or `步骤.md` as a planning deliverable. Apply the relevant evidence, sizing and per-step verification requirements without waiting for the user to list them. Start implementation when the user requests implementation
+Only when materially different architectures remain plausible, use the comparison method from `brainstorming` within the same scope. Weigh the options against the project constraints and carry the recommendation and decisive trade-off into this plan
 
 ## Relative task sizing
 
@@ -78,11 +72,11 @@ Use T-shirt sizing, an Agile relative estimation technique. After choosing the i
 
 | Size | Scope anchor | Default output |
 |---|---|---|
-| XS (Extra Small) | Local change at a known entry point with a direct check | Compact |
-| S (Small) | Bounded change within one subsystem or a small integration on a known interface | Compact |
-| M (Medium) | Coordinated change across components or a material interface change | Full |
-| L (Large) | Cross-subsystem work with compatibility, migration or staged verification | Full |
-| XL (Extra Large) | Several phases that can be verified and delivered independently | Full for the current phase |
+| XS · Extra Small | Local change at a known entry point with a direct check | Compact |
+| S · Small | Bounded change within one subsystem or a small integration on a known interface | Compact |
+| M · Medium | Coordinated change across components or a material interface change | Full |
+| L · Large | Cross-subsystem work with compatibility, migration or staged verification | Full |
+| XL · Extra Large | Several phases that can be verified and delivered independently | Full for the current phase |
 
 Show the size, its full name and one concrete reason near the top of every plan, such as `**规模** XS（Extra Small） · 改动集中在现有 CLI 入口，运行三条命令即可验证`. If a material unknown makes the estimate provisional, name it in the reason
 
@@ -195,7 +189,7 @@ For `步骤.md` and agent execution plans, put one shared execution note at the 
 - Make the smallest change that fully satisfies the selected step and preserves existing behavior. Start with project code, the standard library, platform features or current dependencies. Expand only for a concrete gap in a supported flow. Keep refactors and documentation outside the edit unless required by the task. Create or switch branches, commit or push only when explicitly requested
 - Use existing checks or one-off commands. Remove temporary verification artifacts created by the work before delivery and leave no new test files, fixtures, harnesses or `tests/` directory. Report changed files, actual commands and results, and any unverified criteria. Mark completion or PASS only with fresh evidence
 - In natural-language explanations, new Markdown and reports, use no Chinese full stops anywhere and put no punctuation at the end of any paragraph. Preserve code, commands, configuration and existing comment syntax
-- For important code changes use `requesting-code-review` when available. Before marking a step complete use `verification-before-completion` when available
+- During authorized execution, use `requesting-code-review` for important changes and `verification-before-completion` before claiming completion when available and within scope
 - Keep optional discoveries outside current progress. Preserve completed work and revise only the steps affected by evidence that blocks the plan
 
 ## Plan presentation
