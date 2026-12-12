@@ -247,7 +247,9 @@ Does this block the current goal or invalidate the current plan
 
 ### Agent Prompt
 
-每个主步骤直接写成可执行指令。执行某一步时，把该步和文末的共享执行约定一起交给 Codex
+执行某一步时，只需把该步和文末的共享执行约定一起交给 Codex
+
+交付前遮住其他章节，确认执行者仍能找到必要的前置接口、改动边界和验证方法，跨步骤的组合输入与预期结果放在首次能执行该检查的步骤中
 
 主要约束包括
 

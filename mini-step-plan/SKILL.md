@@ -1,6 +1,6 @@
 ---
 name: mini-step-plan
-description: Create or revise 步骤.md and engineering implementation plans that connect verified GitHub reuse decisions to concrete changes and observable checks. Use the fewest steps that still explain how to implement the requested work.
+description: Create or revise 步骤.md and engineering implementation plans that connect verified GitHub reuse decisions to concrete changes and observable checks. Use the fewest steps that still explain how to implement the requested work
 ---
 
 # Mini Step Plan
@@ -60,7 +60,7 @@ If a referenced sub-skill is unavailable, perform only the minimum equivalent ch
 
 ## Scope contract
 
-Make the current goal, relevant baseline, material scope limits and observable completion criteria easy to find. Put each criterion next to the step that proves it. Add a separate acceptance check only for a result that depends on multiple steps
+Make the current goal, relevant baseline, material scope limits and observable completion criteria easy to find. Put each criterion in the first step that can prove it, including checks that require several changes to work together
 
 Treat a request for a plan or `步骤.md` as a planning deliverable. Apply the reuse search, sizing and per-step verification requirements without waiting for the user to list them. Start implementation when the user requests implementation
 
@@ -177,11 +177,11 @@ For each unfinished step, explain the observable capability delivered and enough
 - State how the behavior changes. Include the relevant algorithm or data transformation, producer/consumer connection, state transition, persistence or compatibility rule, and failure handling when that behavior is part of the task. Select the details this step actually needs, not a fixed inventory for every change
 - Split coordinated changes into concrete subitems under the same capability when this makes the implementation clear. A single sentence such as “add interlocks”, “improve replay” or “tighten requests” is insufficient when several entry points or distinct behaviors must change
 - Pair the change with a concrete input or fault, an existing check or executable verification method, and an observable expected result. A command alone, “run regression” or “verify it works” is insufficient. Use established tolerances or identify a material threshold still to be supplied; do not invent acceptance numbers
-- Make dependencies and handoffs explicit where needed: what this step consumes, what it produces and how the next step uses it. Keep existing contracts unless the task requires changing them
+- Name the prerequisite interface or output, relevant constraints and any unresolved blocker the executor needs. Show how the next step uses the result. Preserve existing contracts unless the task requires changing them
 
 Choose Compact or Full to control presentation length, not completeness. Compact can combine these details into one item and its check; Full should preserve useful implementation detail in subitems. Do not shorten an already useful plan merely to reduce the number of lines. A request for a complete plan covers the whole requested capability even if the first implementation batch is smaller
 
-For `步骤.md` and agent execution plans, put one shared execution note at the end. Explain that the executor uses the note and the chosen step together. Include the common instructions below once and use separate copyable prompt blocks only when the user asks for them. A chat recommendation can end after the verifiable steps
+For `步骤.md` and agent execution plans, put one shared execution note at the end. The handoff consists of the chosen step and this note. Keep each required input, check and expected outcome in the step, even if a separate acceptance section summarizes the combined result. Give the common instructions below once and use separate copyable blocks only on request. A chat recommendation can end after the verifiable steps
 
 - Execute the selected step and read its directly relevant code, tests and configuration before editing. Reuse current interfaces and follow local naming, code, comment, logging and error-handling conventions
 - Make the smallest change that fully satisfies the selected step and preserves existing behavior. Start with project code, the standard library, platform features or current dependencies. Expand only for a concrete gap in a supported flow. Keep refactors and documentation outside the edit unless required by the task. Create or switch branches, commit or push only when explicitly requested
@@ -204,10 +204,10 @@ Perform these checks on the plan you are about to return, not just on the skill 
 
 - Trace every requested behavior to an implementation subitem and a check that would expose its absence or failure. Preserve completed baseline work; do not quietly defer a requested capability to optional work
 - Trace every key implementation decision back to its own upstream evidence or explicit evidence gap. Ensure the evidence supports the claimed behavior and version, not merely a related library or API
-- Read each step as the next executor: can they locate the entry points, understand the proposed behavior and relevant boundaries, and tell what result proves it worked. Expand a coarse step with concrete subitems without adding unrelated work
+- Hide the rest of the plan and read just the chosen step and shared note. Can the executor locate the entry points, apply the intended change within its constraints and detect a failed interaction? Replace vague references to other sections with the missing details, without copying entire tables
 - Check both directions together. If improving the evidence removed implementation detail, restore that detail. If adding implementation detail introduced a new technical decision, check its upstream and update the basis
 - Confirm the opening states the recommended path, relative size and reason; verification uses the lowest sufficient evidence; dependencies are clear; shared execution instructions appear once when needed
-- Check the final prose, headings, bullets and execution note for Chinese full stops and paragraph-ending punctuation, preserving literal code, commands and links
+- Remove Chinese full stops throughout the final prose and strip terminal punctuation from paragraphs, headings, list items, table cells and the execution note. Preserve code, commands, configuration, links and Markdown syntax
 
 Repair missing evidence, missing steps or vague checks before returning the plan. If access or a material unknown prevents a decision, name the affected step and unresolved choice, keep independent steps usable and describe the plan as conditional at that point. Do not claim the plan fully researched or ready to execute while the executor still has to make that unacknowledged choice
 
