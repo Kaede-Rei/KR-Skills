@@ -44,6 +44,7 @@ Web 与 Electron 查计算样式、真实边界、事件顺序和焦点；Qt 等
 | --- | --- |
 | 按压、选中、分段与快速反向 | Electron 运行 `scripts/verify-local-motion.cjs`，观察同一底板的连续位置、焦点和最终对齐；脚本会显示测试窗口 |
 | 参数与保存 | Electron 运行 `scripts/verify-parameter-center.cjs`，核对临时 Profile 的局部写入、未选草稿、非法输入、检索和进制 |
+| 标定任务与记录 | Electron 运行 `scripts/verify-task-details.cjs`，检查任务与记录的切换、空列表、中文选词和搜索结果；需要只读模型探针 |
 | 关节目标与紧凑布局 | Electron 运行 `scripts/verify-workbench-target-layout.cjs`，比较主题、语言、键盘输入和拖动后的目标 |
 | 来源、计划、确认与回放 | Electron 运行 `scripts/verify-interaction-flow.cjs`，查请求归属、状态变化和失效确认；另用 `node scripts/verify-teach-preview-clock.cjs` 检查异步采样与末帧 |
 | 模型叠影 | Electron 运行 `scripts/verify-model-ghost.cjs`，检查首次绘制、轮廓与拾取；不要用一张带叠影的图片替代交互检查 |
