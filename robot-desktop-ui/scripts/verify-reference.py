@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import unicodedata
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +46,35 @@ def check_windows(files):
         require((RENDERER / name).read_bytes() == expected, f'Stylesheet order mismatch: {entry}')
 
 
+def check_guides():
+    documents = sorted(ROOT.glob('*.md')) + sorted((ROOT / 'references').glob('*.md'))
+    link = re.compile(r'\[([^\]]+)\]\(([^)]+)\)')
+    for path in documents:
+        code = False
+        for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if line.lstrip().startswith('```'):
+                code = not code
+                continue
+            if code or re.fullmatch(r'[ |:\-]*', line):
+                continue
+            location = f'{path.relative_to(ROOT)}:{number}'
+            for _, url in link.findall(line):
+                if '://' in url:
+                    continue
+                name, _, section = url.partition('#')
+                target = (path.parent / name).resolve() if name else path
+                require(ROOT in target.parents and target.is_file(), f'{location}: missing local file {url}')
+                if section:
+                    headings = re.findall(r'^#+ (.+)$', target.read_text(encoding='utf-8'), re.M)
+                    require(section in headings, f'{location}: missing section {url}')
+            text = link.sub(r'\1', line).rstrip(' |`*')
+            require('\u3002' not in text, f'{location}: Chinese full stop in guide')
+            require(not text or not unicodedata.category(text[-1]).startswith('P'),
+                    f'{location}: trailing punctuation in guide')
+        require(not code, f'{path.name}: unclosed code block')
+    print(f'{len(documents)} guides checked for local links and punctuation')
+
+
 def compare_git(repo, revision, files):
     def git(*args):
         return subprocess.check_output(['git', '-C', repo, *args])
@@ -78,6 +108,7 @@ def main():
     check_assets(RENDERER, manifest['renderer'])
     check_windows(manifest['renderer'])
     check_assets(SCREENS, manifest['screens'])
+    check_guides()
     index = (ROOT / 'references/screens.md').read_text(encoding='utf-8')
     linked = set(re.findall(r'\(\.\./assets/studio-main/([^()]+\.png)\)', index))
     require(linked == set(manifest['screens']), f'Screen index mismatch: {sorted(linked ^ set(manifest["screens"]))}')

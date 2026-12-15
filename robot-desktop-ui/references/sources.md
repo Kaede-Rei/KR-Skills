@@ -20,7 +20,7 @@
 | 示教、回放与轨迹库 | `renderer/app.js` 的 `refreshReplayActions`、`bindReplaySource`，配合 `studio-runtime-workspaces.css`、`teach-preview-clock.js` 和 `workbench-tracks.js` |
 | 观测与独立窗口 | `renderer/studio-observation.js`、`gain-live.js`、`gain-live.css`，控制周期的快照来源查 `app.js` 的 `gainLiveSnapshot` |
 
-在技能根目录运行第一条即可离线核对清单、图片尺寸、文件摘要、图库和两个窗口的样式顺序；有包含该提交的本地仓库时，第二条还会核对完整文件树并逐字节比对原件；第三条演示如何查找回放页的模板和确认逻辑
+在技能根目录运行第一条即可离线核对清单、图片尺寸、文件摘要、图库、文档链接、中文段末和两个窗口的样式顺序；有包含该提交的本地仓库时，第二条还会核对完整文件树并逐字节比对原件；第三条演示如何查找回放页的模板和确认逻辑
 
 ```sh
 python3 scripts/verify-reference.py
