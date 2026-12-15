@@ -6,25 +6,13 @@
 
 `main-window.css` 和 `gain-window.css` 是按两个窗口各自的 HTML 入口整理的本地导入表，未打包终端依赖的 xterm 样式；项目图标、模型图片和名称只用于核对原界面
 
-## SerialArm-Core main 画面对照
-
-当前画面来自提交 `6b36ad7462cffc10ee899f110559ca683c4a486c` 的 Studio renderer，使用离线测试数据与模型。当前实现源码和取样方式见 [基准与复现](references/sources.md) 与 [资产说明](assets/studio-main/README.md)，源项目的 [GNU GPL v3 许可](assets/studio-v0.6.3/LICENSE) 和现有字体与图标声明同样适用于对应资源
-
-## SerialArm-Core v0.6.3
-
-Kaede-Rei 的 [v0.6.3 发布](https://github.com/Kaede-Rei/SerialArm-Core/tree/v0.6.3) 对应提交 `0658e38697faf4bc868e7379dd191a49ea4006a6`
-
-`assets/studio-v0.6.3` 收录该提交的主窗口样式、增益子窗样式与动效源码，保持上游原文，`main-window.css` 是本包按主窗口入口顺序生成的导入表，省略仅供终端使用的外部 xterm 样式 [GNU GPL v3 原文](assets/studio-v0.6.3/LICENSE)
-
-图库中的六张 `launcher-*.png` 为该提交的原始产品图片，两张 `parameters-mapping-*.png` 由同一发布的 renderer 使用上游离线夹具生成 [复现说明](references/sources.md)
-
-Studio 随附的主题与图标声明见 [Kudu](assets/studio-v0.6.3/licenses/kudu.txt) 和 [Lucide / Feather](assets/studio-v0.6.3/licenses/lucide.txt)
+`assets/studio-main` 中的[实窗图](references/screens.md)使用同一版本的渲染器和离线夹具，具体状态见[基准与复现](references/sources.md)中的取样记录
 
 ## Maple Mono
 
 Copyright 2022 The Maple Mono Project Authors
 
-包内三份 WOFF2 是该发布完整的 Regular Italic、Medium Italic 和 SemiBold Italic，字形及内部名称保持原样 [原字体与转换说明](https://github.com/Kaede-Rei/SerialArm-Core/tree/0658e38697faf4bc868e7379dd191a49ea4006a6/apps/launcher/renderer/fonts) · [SIL Open Font License 1.1](assets/studio-v0.6.3/fonts/OFL.txt)
+包内三份 WOFF2 是 Maple Mono CN 的 Regular Italic、Medium Italic 和 SemiBold Italic，字形及内部名称保持原样，按 [SIL Open Font License 1.1](assets/renderer/fonts/OFL.txt) 随包保留许可原文
 
 ## oil-oil / oil-ui 与 Emil Kowalski / skills
 

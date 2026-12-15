@@ -1,4 +1,5 @@
 interface:
   display_name: "Robot Desktop UI"
-  short_description: "以 SerialArm Studio 当前界面和 spring 设计机器人桌面工作区"
-  default_prompt: "使用 $robot-desktop-ui，对照当前 SerialArm-Core 基准的真实页面、控件和 spring 完成这次机器人桌面界面任务"
+  short_description: "按 SerialArm Studio 的实窗与动效设计、实现和评审机器人桌面界面"
+  brand_color: "#965A70"
+  default_prompt: "使用 $robot-desktop-ui，按 SerialArm Studio 同类页面的布局、双主题和交互完成这次机器人桌面界面任务，分别核对画面与操作结果"
