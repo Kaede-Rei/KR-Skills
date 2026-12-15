@@ -1,5 +1,7 @@
 {
-  "commit": "f869357e3608697331429ebb245a7bc4bd4d1326",
+  "repository": "https://github.com/Kaede-Rei/SerialArm-Core.git",
+  "ref": "refs/heads/main",
+  "snapshot_commit": "f869357e3608697331429ebb245a7bc4bd4d1326",
   "renderer": {
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "app.js": "3c7d72dc270f427a3bd37d884128e67b308854c4f8c7916dc4df12100b549662",
