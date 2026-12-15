@@ -1,32 +1,51 @@
-# 遥测、模型与工程图形
+# 模型、工程图形与实时观测
 
-让画面回答当前任务的问题。运动预览比较目标草稿和当前姿态，响应分析显示参考在哪一层发生变化，设备诊断交代最近的有效数据来自哪个会话。图例、数据表、模型与操作对象共用设备和链标识
+同一画面里，实测姿态、参考叠影和目标草稿可能完全不同；先把设备、控制链、关节、数据来源和时间对齐，再比较画面上的差异
 
-## 响应曲线怎么读
+## 专页与任务对照
 
-关节响应分析在同一时间轴上叠加四条信号。用颜色、线型和末端标记辨别靠得很近的轨迹
-
-| 来源 | 主题变量 | 线型与末端标记 |
+| 画面 | 先看什么 | 工具放在哪里 |
 | --- | --- | --- |
-| 名义参考 `nominal` | `--viz-reference` | 短虚线、菱形 |
-| 虚拟参考 `virtual` | `--viz-estimated` | 长短相间、三角 |
-| 受约束后接纳的目标 `accepted` | `--viz-target` | 长虚线、方形 |
-| 实测位置 `pos` | `--viz-measured` | 实线、圆点 |
+| [模型专页](../assets/studio-main/model-view.png) | 模型占中央，选中对象、视角和单位围绕视口 | 顶部切视角与显示层，视口内放空间轴、TCP 标记和设备名；树与检查器按需开合，摘要先于详细属性 |
+| [右侧对照](../assets/studio-main/joint-motion.png) | 与左侧任务同一关节、同一姿态来源 | 视口下方依次是当前来源与固定参考、逐轴读数、TCP 三轴坐标、当前轴输入与滑条、姿态库和应用动作 |
+| [下方对照](../assets/studio-main/bottom-dock.png) | 模型与编辑区并排，不重复画一份任务标题 | 下方空间按内容分配，控制区自己滚动；窄轴条通常每列至少 44 px，容器不超过 261 px 且有六轴以上时改三列 |
+| [几何标定](../assets/studio-main/geometry.png) | 几何示意、采集位置、参数与计算结果相互对应 | 二维示意与读数放在同一任务区，三维对照独立停靠，展开原始数据时保留当前选择 |
 
-实时观测用主绿画当前选中信号、轴文字色画位置参考，游标读取同一时刻的值。图旁标明轴名、单位与时间窗。按实际单调时间排点，只有样本序号时标「样本」。缺测和无效处断线，无有效样本时给等待提示，离线快照标采样时间与连接状态。切 Profile、会话或关节时核对来源，切主题时同步更新画布、网格、文字和曲线，按设备像素比绘制 [响应分析实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/app.js) [实时观测实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/studio-observation.js) [CSP 响应界面](../assets/studio-main/csp-response.png)
+查 [模型工具](../assets/renderer/workbench-model.js)、[对照区](../assets/renderer/workbench-reference.js)和 [TCP 操作](../assets/renderer/model-tcp-gimbal.mjs)；拖动前说明会修改预览还是目标草稿，达到预览边界时就地提示往回拖，不能让鼠标松开变成真机执行
 
-## 模型、参考叠影与干涉
+## 三维图层与干涉
 
-- 保留模型材质。Visual、碰撞线框、Link 坐标架、关节轴、质心和惯性椭球分层。受控轴用橙色，局部坐标 X／Y／Z 用红绿蓝。质心图中原值用粉色，总质心用青绿色，并结合标识或图例 [三维视口参考](../assets/studio-main/model-view.png)
-- 当前模型与有效参考姿态共享坐标空间。参考叠影用 `--viz-reference`，由视觉网格生成 .16 不透明填面和 .9 不透明的虚线轮廓，轮廓跳过拾取。候选重力和质心对照带专属图例。相机、图层与目标草稿的变化只影响预览
-- 「模型查看」的「组合树」或单设备的「控制链树」仅过滤当前视口，按设备聚合控制链，隐藏某链时保留仍被可见链使用的共用链接。其他页面的「模型对照」使用组合中全部设备，各设备的多条链在同一模型实例上更新
-- 干涉结果分别标「当前场景」「目标姿态」，链接对显示设备名和 Link 名。画面标明离线姿态、未确认安装位姿、缺少碰撞几何或未检查配对。只有覆盖完整、待检查配对已检查且无接触时显示「未检测到干涉」
-- 确认有意接触时使用与 URDF 同名的 `.srdf`，校验机器人名和 Link 对。没有同名文件时可采用能唯一匹配的 MoveIt SRDF。`disable_collisions` 只作用于同一模型实例中的合法配对，跨设备配对仍进入干涉检查。无效同名 SRDF 直接报模型配置错误 [场景检查实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/backend/workspace_scene.py) [模型显示过滤和干涉结果](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/station-workbench.js)
+- 三维底色 `--viz-canvas` 为浅色 `#fffbf7`、深色 `#2b1d20`，网格取 `--viz-grid`；保留模型材质，视觉网格、碰撞线框、Link 坐标架、关节轴、质心和惯性椭球可独立辨认
+- X / Y / Z 分别为 `#ef4444`、`#22c55e`、`#3b82f6`，受控关节轴 `#ff9f1a`，Link 原始质心 `#ff4f87`，总质心 `#22d3a6`；切换 Link 原始与 Core 约简数据时同步更新图例，不能只替换点的位置
+- 参考叠影与实体共用坐标，沿用 `--viz-reference`；从视觉网格生成不透明度 0.16 的双面填充和 0.9 的虚线轮廓，线段长 0.012、间隔 0.016，轮廓不参与拾取；固定参考与当前测量各有标签
+- 组合树或控制链树只过滤专页，隐藏一条链时保留其他可见链仍在用的 Link；任务对照保留组合内各设备，多条链更新同一设备实例，不能因隐藏图层漏掉干涉检查
+- 分列「当前场景」与「目标姿态」，分别标出设备和 Link 对；缺少安装位姿、碰撞几何、有效姿态或未查完配对就写清缺项，覆盖完整且无接触时才写「未检测到干涉」
 
-## 预加载与视口寿命
+按 [model-view.js](../assets/renderer/model-view.js) 和上游 `station-workbench.js`、`backend/workspace_scene.py` 核对；有意接触的排除只适用于同一模型实例的有效 SRDF 配对，不跨设备；同名 SRDF 无效时显示配置错误，缺少同名文件时才考虑能唯一匹配的 MoveIt SRDF
 
-进入可用 Profile 时就预备模型与三维资源，首屏需要等待时显示真实进度或当前加载阶段。同一模型来源的模型页、对照面板和停靠位置共用资源，分别保留视口状态和姿态样本。离开时暂停绘制并把画布交回保留容器，重新挂载后按实际容器尺寸恢复
+同一模型来源复用已加载的网格与资源，保留各视口的选择、相机和姿态样本；离开时暂停绘制，重新挂载按实际容器恢复；异步完成后检查配置、链、资源和宿主身份，避免旧结果盖到新设备；失效时保留可用的树与读数，给出重载入口
 
-相同身份的加载请求可合并。异步完成时核对 Profile、链、模型资源和宿主，过期结果丢弃。资源身份变化、显存上下文丢失和模型资源错误分别处理。失效视口给对象、原因与恢复入口，保留可用的模型树和文字数据
+## 三种曲线不能混用
 
-先检查是否反复解码建树、隐藏时仍绘制、旧回包进入新视口，再处理性能。按情况用 `verify-model-lifecycle.cjs`、`verify-model-ghost.cjs` 和 `verify_workspace_scene.py` 复查预加载、切页复用、全场景显示及同实例配对规则 [视口实现](https://github.com/Kaede-Rei/SerialArm-Core/blob/6b36ad7462cffc10ee899f110559ca683c4a486c/apps/launcher/renderer/model-view.js)
+**响应分析** 在[响应任务](../assets/studio-main/csp-response.png)中按实际记录经过时间比较四层信号；以下是 `app.js` 绘图分支的规则，等待采样的空图不造线；曲线宽 2 px，在最后一个有效点画形状，有释放时刻时加 `[4,4]` 竖向虚线
+
+| 信号 | 变量 | 浅色 / 深色 | 虚线序列与末端 |
+| --- | --- | --- | --- |
+| 名义参考 `nominal` | `--viz-reference` | `#8154a8` / `#d4adff` | `[3,4]`，菱形 |
+| 虚拟参考 `virtual` | `--viz-estimated` | `#4d9085` / `#8acebf` | `[6,3,2,3]`，三角 |
+| 接纳目标 `accepted` | `--viz-target` | `#ad7c30` / `#e4bc74` | `[8,4]`，方形 |
+| 实测位置 `pos` | `--viz-measured` | `#5a8eb6` / `#8cbce4` | 实线，圆点 |
+
+**实时观测** 按 [studio-observation.js](../assets/renderer/studio-observation.js) 画[监视页](../assets/studio-main/monitor.png)；当前信号取 `--brand-foreground` 的 2 px 实线，位置参考取 `--muted` 的 1.3 px `[5,4]` 虚线，游标为 1 px `[3,3]` 虚线和半径 4 px 的取样点；用五条水平网格和三位小数刻度，按设备像素比重绘
+
+取有效的单调时间画横轴，只有序号时写 `#1` 等样本号；缺测断线，整段无数据时保留等待提示；游标贴近真实采样时刻，旧点滑出时间窗后撤销锁定，不悄悄换成另一帧历史姿态
+
+**已存轨迹** 走 [workbench-tracks.js](../assets/renderer/workbench-tracks.js) 和 [曲线样式](../assets/renderer/workbench-tracks.css)；按轴依次循环 `#ad5077`、`#3f86c4`、`#359779`、`#bd722e`、`#8965c6`、`#957751`、`#338e9d`，轴按钮含色点和选中描边；只叠同单位信号，切单位清空原组，当前组至少留一条
+
+曲线区高度 `clamp(195px,31vh,385px)`，标出抽样数与原始点数；拖图或滑杆都就近取实际样本，时间显示到毫秒，无时长时按样本序号；只有模型关节顺序匹配才联动预览，浏览不会载入设备执行会话
+
+## 独立读数窗
+
+[实时执行增益](../assets/studio-main/gain-live.png)使用[子窗级联](../assets/renderer/gain-window.css)；页头给反馈来源和连接状态，中间一行列用途、阶段与反馈年龄，下方是独立滚动的七列表，底部留任务标识和只读说明
+
+按 [gain-live.js](../assets/renderer/gain-live.js) 显示关节、Kp、Kd、实际、参考、参考减实际、PD 力矩；三位小数，缺测为 `—`，行名不变时只更新变化的单元格；每 250 ms 重算反馈年龄，只有已连接、反馈有效且总年龄不超过 250 ms 才标为实时，否则区分断开和过期并保留最后快照
