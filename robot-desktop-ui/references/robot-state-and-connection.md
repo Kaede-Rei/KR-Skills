@@ -1,6 +1,6 @@
 # 设备、接入与会话回执
 
-同一台机械臂可以「已配置」「有上次验收记录」「当前未连接」；三条信息同时成立，各放回它能解释的地方，别压成一个绿色的「就绪」
+同一台机械臂可能已经配好，留有上次验收记录，眼下却没连上；让配置页、接入记录和连接栏各自说明事实，只看一个绿色状态点分不清这三件事
 
 ## 先确定当前对象
 
@@ -42,4 +42,6 @@
 
 用后端采样年龄加上前端持有时间判断新鲜度，各页面按自己的有效期处理；断开后清掉运行目标和实时参考，保留明确标注的历史快照、已写入的参数与验收记录；[实时增益](visualization-theme.md)里的 250 ms 只用于该子窗
 
-在[终端](../assets/studio-main/terminal.png)分开看会话概要、输出与配置来源，长路径可展开；故障先给对象和可操作原因，原始日志留给展开和复制；对照 `studio-stations.js`、`studio-commissioning-feedback.js`、`studio-task-details.js` 和 `app.js` 的 `recordGravityOperatorPermission`，按[源码索引](sources.md)查同版文件
+在[终端](../assets/studio-main/terminal.png)分开看会话概要、输出与配置来源，长路径可展开；故障先给对象和可操作原因，原始日志留给展开和复制；切主题按 `terminalTheme()` 重新取色，底色用 `--viz-canvas`，光标用 `--brand-solid`，选区用 `--selection-bg`，蓝、品红、青分别沿用实测、参考与估计信号的颜色
+
+核实接入与许可时，对照 `studio-stations.js`、`studio-commissioning-feedback.js`、`studio-task-details.js` 和 `app.js` 的 `recordGravityOperatorPermission`，按[源码索引](sources.md)查同版文件
