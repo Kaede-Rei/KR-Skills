@@ -6,7 +6,9 @@
 
 先在[实窗图](screens.md)中找相同任务和状态，按[主窗口导入表](../assets/renderer/main-window.css)或[只读子窗导入表](../assets/renderer/gain-window.css)追到实际覆盖层；在渲染器检查主题类、容器宽度、状态属性与计算样式，不能只取第一个同名变量
 
-`assets/renderer` 中的原件供查阅，依赖原工程的 DOM、运行时和部分外部模块；导入表按两个 HTML 入口生成，主窗口不含外部 xterm 样式，整包不是独立启动器
+`assets/renderer` 收录该提交在渲染器目录跟踪的全部 65 份文件，另有三份许可与两份本地样式导入表；从[主窗 HTML](../assets/renderer/index.html)和[子窗 HTML](../assets/renderer/gain-live.html)看实际加载顺序，按函数名在 [app.js](../assets/renderer/app.js) 查页面模板，不必通读整份文件
+
+这里只查界面如何绘制和响应，不在技能目录启动应用；Electron 预加载桥、后端、Three.js 和 xterm 等依赖仍由上游工程提供，主窗导入表不含外部 xterm 样式
 
 | 要核对的行为 | `apps/launcher` 下对应的源文件 |
 | --- | --- |
@@ -18,12 +20,12 @@
 | 示教、回放与轨迹库 | `renderer/app.js` 的 `refreshReplayActions`、`bindReplaySource`，配合 `studio-runtime-workspaces.css`、`teach-preview-clock.js` 和 `workbench-tracks.js` |
 | 观测与独立窗口 | `renderer/studio-observation.js`、`gain-live.js`、`gain-live.css`，控制周期的快照来源查 `app.js` 的 `gainLiveSnapshot` |
 
-在技能根目录运行第一条即可离线核对清单、图片尺寸、文件摘要与图库覆盖；另有包含该对象的本地仓库时，第二条会逐字节核对原件和两个窗口的样式顺序，第三条可查看未随包收录的页面模板
+在技能根目录运行第一条即可离线核对清单、图片尺寸、文件摘要、图库和两个窗口的样式顺序；有包含该提交的本地仓库时，第二条还会核对完整文件树并逐字节比对原件；第三条演示如何查找回放页的模板和确认逻辑
 
 ```sh
 python3 scripts/verify-reference.py
 python3 scripts/verify-reference.py "$SERIALARM_REPO"
-git -C "$SERIALARM_REPO" show f869357:apps/launcher/renderer/app.js
+rg -n 'function (teachReplayPanelHtml|refreshReplayActions|refreshTeachConfirmation)\(' assets/renderer/app.js
 ```
 
 ## 实窗取样

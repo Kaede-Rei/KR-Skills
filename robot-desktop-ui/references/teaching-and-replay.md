@@ -8,7 +8,7 @@
 
 | 位置 | 内容与主次 |
 | --- | --- |
-| 来源栏 | 左侧在拖拽示教与姿态组合间切换，右侧只放与来源有关的录制、保存或编辑副本；没选轨迹时突出「开始示教」，录制中显示点数、时长、标记当前路点和「结束记录」 |
+| 来源栏 | 左侧在拖拽示教与姿态组合间切换，右侧只放与来源有关的录制、保存或编辑副本；没选轨迹时突出「开始示教」，录制中显示点数和时长，操作者可以标记当前路点或结束记录 |
 | 当前轨迹首行 | 左边是名称、状态、原始时长和点数，右边放回放主操作；名称 18 px、字重 600，状态 12 px，说明 13 px；按钮最小高 38 px，左右各 18 px，实心三角 16 px，图文间距 7 px |
 | 计划区 | 方向在前，倍率滑杆与数值框相邻，下方一排预设值；预计用时用 14 px 加重，运动、驻留等分项用 13 px 次级色；有路点与停顿可编辑时在这行给入口 |
 | 模型时间轴 | 次级「模型预览」、可拖时间轴与等宽时钟分三列，间距 14 px；按钮最小高 34 px，时间轴高 28 px；只有预览在播放时才点亮预览开关 |
@@ -63,4 +63,4 @@
 
 独立[轨迹库](../assets/renderer/workbench-tracks.js)在容器不超过 680 px 时把表格改成可换行的记录行，名称先占一行，操作靠右；[轨迹曲线](visualization-theme.md)只读已有样本，编辑时回到回放页选择对应记录
 
-追上游 `app.js` 时从 `teachReplayPanelHtml` 看排列，从 `refreshReplayActions`、`replayStartProblem` 和 `refreshTeachConfirmation` 看各状态，再查 `bindReplaySource` 与 `submitReplay` 的请求归属；用[离线场景](../TEST_CASES.md)核对预览、重算、载入和执行请求是否分开
+在 [app.js](../assets/renderer/app.js) 里从 `teachReplayPanelHtml` 看排列，从 `refreshReplayActions`、`replayStartProblem` 和 `refreshTeachConfirmation` 看各状态，再查 `bindReplaySource` 与 `submitReplay` 的请求归属；用[离线场景](../TEST_CASES.md)核对预览、重算、载入和执行请求是否分开

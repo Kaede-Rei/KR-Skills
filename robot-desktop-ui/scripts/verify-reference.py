@@ -36,23 +36,34 @@ def check_assets(directory, inventory):
         require(actual == expected, f'Asset mismatch: {name}')
 
 
+def check_windows(files):
+    for name, entry in WINDOWS.items():
+        html = (RENDERER / entry).read_text(encoding='utf-8')
+        css = re.findall(r'<link rel="stylesheet" href="([^/"]+\.css)">', html)
+        require(css and all(sheet in files for sheet in css), f'Missing stylesheets: {name}')
+        expected = ''.join(f'@import url("{sheet}");\n' for sheet in css).encode()
+        require((RENDERER / name).read_bytes() == expected, f'Stylesheet order mismatch: {entry}')
+
+
 def compare_git(repo, revision, files):
-    def blob(name):
-        return subprocess.check_output(['git', '-C', repo, 'show', f'{revision}:{name}'])
+    def git(*args):
+        return subprocess.check_output(['git', '-C', repo, *args])
+
+    tree = git('ls-tree', '-r', '--name-only', f'{revision}:{UPSTREAM.rstrip("/")}').decode().splitlines()
+    missing = set(tree).difference(files)
+    require(not missing, f'Missing Studio sources: {sorted(missing)}')
 
     for name in files:
         if name in WINDOWS:
-            html = blob(UPSTREAM + WINDOWS[name]).decode()
-            css = re.findall(r'<link rel="stylesheet" href="([^/"]+\.css)">', html)
-            require(css and all(sheet in files for sheet in css), f'Missing stylesheets: {name}')
-            expected = ''.join(f'@import url("{sheet}");\n' for sheet in css).encode()
-        elif name == 'LICENSE':
-            expected = blob(name)
+            continue
+        source = UPSTREAM + name
+        if name == 'LICENSE':
+            source = name
         elif name.startswith('licenses/'):
-            expected = blob('packaging/linux/' + name)
-        else:
-            expected = blob(UPSTREAM + name)
+            source = 'packaging/linux/' + name
+        expected = git('show', f'{revision}:{source}')
         require((RENDERER / name).read_bytes() == expected, f'Studio source mismatch: {name}')
+    print(f'{len(tree)} tracked renderer files and additional licenses match Git')
 
 
 def main():
@@ -65,14 +76,14 @@ def main():
     require(revision in (ROOT / 'references/sources.md').read_text(encoding='utf-8'), 'Source revision mismatch')
     require(revision[:7] in (ROOT / 'SKILL.md').read_text(encoding='utf-8'), 'Skill revision mismatch')
     check_assets(RENDERER, manifest['renderer'])
+    check_windows(manifest['renderer'])
     check_assets(SCREENS, manifest['screens'])
     index = (ROOT / 'references/screens.md').read_text(encoding='utf-8')
     linked = set(re.findall(r'\(\.\./assets/studio-main/([^()]+\.png)\)', index))
     require(linked == set(manifest['screens']), f'Screen index mismatch: {sorted(linked ^ set(manifest["screens"]))}')
-    print(f'{revision}: {len(manifest["renderer"])} renderer files, {len(linked)} indexed screenshots verified')
+    print(f'{revision}: {len(manifest["renderer"])} reference files, both CSS cascades and {len(linked)} indexed screenshots verified')
     if args.repo:
         compare_git(args.repo, revision, manifest['renderer'])
-        print('Git sources and both stylesheet cascades match')
 
 
 if __name__ == '__main__':
