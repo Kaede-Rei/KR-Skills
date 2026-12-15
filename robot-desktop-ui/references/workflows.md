@@ -38,6 +38,8 @@ Web 与 Electron 查计算样式、真实边界、事件顺序和焦点；Qt 等
 
 先查本次导出的 `scripts` 目录，确认下面的入口和断言仍适用；在与本次 `main` SHA 一致的干净工程里，从 `apps/launcher` 使用项目准备好的依赖和隔离夹具运行相关检查；涉及真机的连接、写入与运动不在这组检查内
 
+脚本只导出启动器；单独复跑交互检查时，先查 `scripts/studio-ui-fixture.cjs` 用到的模型文件，按工程目录结构补齐同一提交下的 `src/robot_supports/robots/dm_arm/description`，避免误读工作区正在编辑的模型
+
 | 改动 | 对应入口与观察点 |
 | --- | --- |
 | 按压、选中、分段与快速反向 | Electron 运行 `scripts/verify-local-motion.cjs`，观察同一底板的连续位置、焦点和最终对齐；脚本会显示测试窗口 |

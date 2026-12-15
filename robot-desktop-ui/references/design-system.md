@@ -1,10 +1,12 @@
 # 主题、字形与视觉层级
 
+先按[最新 main](sources.md)核对 `renderer/index.html` 与 `renderer/gain-live.html`，分别追到主窗和增益子窗最后生效的样式；下表是随包样本的取值，主题或覆盖顺序有变时从本次源码重新取色
+
 把[浅色设置](../assets/studio-main/settings.png)和[深色设置](../assets/studio-main/settings-dark.png)放在一起看，先认出贯穿整个窗口的底色，再分辨面板边界、可点击区域和选中项；如果去掉标题后只剩几排同样重的卡片，先减掉多余的底色与边框
 
 ## 查清最后生效的值
 
-主窗按[实际顺序](../assets/renderer/main-window.css)加载样式；`styles.css` 给出基础角色，`studio.css` 和各页样式定义组件，最后依次叠加 `workbench`、`tasks`、`parameters`、`reference`、`model` 和 `tracks` 六份工作台样式；[增益子窗](../assets/renderer/gain-window.css)有独立入口
+主窗按 `index.html` 中的顺序加载样式；`styles.css` 给出基础角色，`studio.css` 和各页样式定义组件，最后依次叠加 `workbench`、`tasks`、`parameters`、`reference`、`model` 和 `tracks` 六份工作台样式；增益子窗 `gain-live.html` 有独立入口
 
 根节点的 `light` 或 `dark` 类要与 `data-theme` 同步；切换时连同已打开的菜单、对话框、图表和模型一起检查，保留输入、选择与相机位置
 
@@ -26,7 +28,7 @@
 ## 从底到面
 
 1. 窗口底图固定在 `body::before`，不随内容滚动；140° 线性渐变从页面色过渡到 52% 处的中段色，再回到页面色
-2. 左上玫瑰椭圆中心在 18% / 18%，半径 65% / 74%；右下杏色椭圆中心在 88% / 77%，半径 72% / 86%；沿用 [workbench.css](../assets/renderer/workbench.css) 的多段衰减，避免每块面板都重新画一次光晕
+2. 左上玫瑰椭圆中心在 18% / 18%，半径 65% / 74%；右下杏色椭圆中心在 88% / 77%，半径 72% / 86%；沿用 `workbench.css` 的多段衰减，避免每块面板都重新画一次光晕
 3. 外壳和页面让底图透出来，标题栏混入 17% 实底；任务区用留白和细线分段，确实需要围合的对象才用纸面和 `--card-shadow` 的内高光与浅外缘
 4. 普通输入底混入 45% 实底，弹窗内的卡片和输入改用实底；浮动菜单、提示用 `--float` 和 `--pop-shadow` 与下层分开，模态对话框用 `--surface`
 
@@ -34,7 +36,7 @@
 
 ## 字形与数字
 
-从 [studio.css](../assets/renderer/studio.css) 的 `@font-face` 取 `SerialArm Maple Italic`；三份 Maple Mono CN 原生斜体分别覆盖字重 100–449、450–549、550–900，声明 `font-style: normal` 并关闭字体合成，不再额外倾斜；连字按显示设置切换
+从 `studio.css` 的 `@font-face` 取 `SerialArm Maple Italic`；三份 Maple Mono CN 原生斜体分别覆盖字重 100–449、450–549、550–900，声明 `font-style: normal` 并关闭字体合成，不再额外倾斜；连字按显示设置切换
 
 | 位置 | 基准与用途 |
 | --- | --- |
@@ -45,4 +47,4 @@
 
 用含中文、拉丁字母、负值和单位的真实行检查字面，例如 `J3  −0.018 rad/s`；先等字体就绪再量宽度，检查长名称截断后还能否辨认对象，数值刷新时相邻列是否移动
 
-图标沿用 [workbench-icons.js](../assets/renderer/workbench-icons.js) 的 Lucide 轮廓与 `currentColor`；标题栏和路径栏常用 17 px、线宽 1.7，树箭头 14 px，回放按钮另用 16 px 实心三角；移植时保留目标产品的名称和标识，图标按钮给出可读操作名
+图标沿用 `workbench-icons.js` 的 Lucide 轮廓与 `currentColor`；标题栏和路径栏常用 17 px、线宽 1.7，树箭头 14 px，回放按钮另用 16 px 实心三角；移植时保留目标产品的名称和标识，图标按钮给出可读操作名

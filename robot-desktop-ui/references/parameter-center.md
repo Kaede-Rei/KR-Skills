@@ -1,5 +1,7 @@
 # 参数配置、逐轴编辑与保存
 
+按[本次 main](sources.md)的 `renderer/workbench-parameters.js`、`workbench-parameters.css` 和 `app.js` 核对切换条件与写入范围，尤其要看窄窗是否仍能保留同一份草稿
+
 打开[宽窗参数页](../assets/studio-main/parameters-mapping-wide.png)，沿着「找分组 → 选关节 → 改字段 → 审阅改动」走一遍；再打开[窄窗](../assets/studio-main/parameters-mapping-narrow.png)，确认同一项改动仍能找到，同一个输入框还保留刚才的值
 
 ## 从工具栏到字段
@@ -29,7 +31,7 @@
 | 非当前行 | 未修改、合法且未聚焦的普通输入在指针离开时隐去边框与底色；悬停、编辑、错误和禁用各保留相应外观，不能把整表画成同样重的输入框阵列 |
 | [单轴 J3](../assets/studio-main/parameter-single.png) | 顶部保留可滚动轴条，按钮至少 42 × 34 px，改动或错误用右上 5 px 圆点提示；下方只显示所选行，按最小 195 px 自适应分列，行列间距 20 / 24 px，原列名移到值上方 |
 
-沿用 [workbench-parameters.js](../assets/renderer/workbench-parameters.js) 和 [逐轴样式](../assets/renderer/workbench-parameters.css) 的办法，每个字段只挂一个真实输入；切换时由 `resizeContent` 重测表格与轴条总高，焦点、草稿和错误留在原字段；表格、轴条与模型对照共用关节名，换轴时只把选中项滚到可见范围
+沿用 `workbench-parameters.js` 和 `workbench-parameters.css` 的办法，每个字段只挂一个真实输入；切换时由 `resizeContent` 重测表格与轴条总高，焦点、草稿和错误留在原字段；表格、轴条与模型对照共用关节名，换轴时只把选中项滚到可见范围
 
 ## 审阅、定位与部分保存
 
@@ -40,4 +42,4 @@
 3. 保存只提交勾选项，按回包刷新磁盘快照；其余草稿和字段错误留下，全部处理完再显示「没有未保存的改动」；正在运行的会话若沿用已加载参数，就在会话一栏写明
 4. 达妙执行器的 `motor_id` 与 `master_id` 允许十进制和十六进制；`0x11` 始终按十六进制读，无前缀按当前进制读；换进制前先按原模式解析，错误原文不能丢，审阅按显示进制，保存仍用整数
 
-核对上游 `app.js` 的 `profileSetupPage`、`profileReviewHtml`、`saveProfileSelected`、`focusSetupTarget` 和 `switchActuatorIdRadix`；[模型运行许可](robot-state-and-connection.md)另写接入记录，不并入普通参数差异
+核对 `app.js` 的 `profileSetupPage`、`profileReviewHtml`、`saveProfileSelected`、`focusSetupTarget` 和 `switchActuatorIdRadix`；[模型运行许可](robot-state-and-connection.md)另写接入记录，不并入普通参数差异

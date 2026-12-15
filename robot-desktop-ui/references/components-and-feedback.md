@@ -1,5 +1,7 @@
 # 控件、输入与反馈
 
+从[最新 main](sources.md)的 `renderer` 查具体控件的状态选择器和事件绑定；尺寸看最终样式，等待与清除时机看实际回调，下面的时长只对应随包样本
+
 先区分「现在在哪」「能做什么」「设备做到了哪一步」；分别用选中底板、动作按钮和带文字的状态表示，三者不会因为点了一下就同时改变
 
 ## 在原位置操作
@@ -21,7 +23,7 @@
 
 ## 下拉、查找和对话框
 
-以 [studio-motion.js](../assets/renderer/studio-motion.js) 的 `enhanceSelects` 和 `anchorPopover` 为准；保留原生 `select` 作为选值来源，触发器反映当前值与禁用状态，展开后用 `aria-selected` 标明已选项
+以 `studio-motion.js` 的 `enhanceSelects` 和 `anchorPopover` 为准；保留原生 `select` 作为选值来源，触发器反映当前值与禁用状态，展开后用 `aria-selected` 标明已选项
 
 - 在触发器按上下键打开；名单中用方向键、Home 和 End 浏览，跳过禁用或隐藏项；移动焦点不改值，确认新值后才派发 `input` 和 `change`，Escape 放弃并返回触发器
 - 菜单至少取触发器宽度与 250 px 中较大者，最多为视口宽减 16 px；离触发器 5 px，离屏边至少 8 px，高度上限 360 px；下方放不下时比较上下空间，长列表只滚内部

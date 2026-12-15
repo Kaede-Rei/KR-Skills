@@ -1,10 +1,12 @@
 # 示教、姿态组合与回放
 
+先在[最新 main](sources.md)的 `renderer/app.js` 核对从选中、载入、核对到执行的状态变化，再看 `studio-runtime-workspaces.css` 如何安排可见控件；下面九张图只展示取样时的状态
+
 把[已载入](../assets/studio-main/replay-saved.png)、[确认](../assets/studio-main/replay-confirm.png)和[运行中](../assets/studio-main/replay-playing.png)连起来看；操作者先在轨迹名旁找到回放，确认时核对计划，运行后在同一位置找到「停止并保持」；模型预览始终留在时间轴旁，不占用真机操作的位置
 
 ## 当前轨迹放在最前面
 
-按 [studio-runtime-workspaces.css](../assets/renderer/studio-runtime-workspaces.css) 的 `.teach-replay-panel` 从上往下排；区块之间留 14 px，当前轨迹、回放设置和轨迹库分别用纸面、细边和 `clamp(12px,1.4vw,20px)` 内边距，内部用分隔线划分层次
+按 `studio-runtime-workspaces.css` 的 `.teach-replay-panel` 从上往下排；区块之间留 14 px，当前轨迹、回放设置和轨迹库分别用纸面、细边和 `clamp(12px,1.4vw,20px)` 内边距，内部用分隔线划分层次
 
 | 位置 | 内容与主次 |
 | --- | --- |
@@ -20,7 +22,7 @@
 ## 选中、载入与预览是三件事
 
 - [本次新录制](../assets/studio-main/replay-unsaved.png)可以在条件满足时直接进入回放确认，保存仍是独立操作；选择库内另一条记录不自动覆盖未保存录制，确需替换时从回放设置显式载入
-- 已保存且兼容的记录，若不会覆盖当前未保存内容，可从主按钮连续完成载入和打开确认窗；载入前写明下一步，不能把选中行或载入成功显示成已经开始执行
+- 已保存且兼容的记录，若不会覆盖当前未保存内容，点一次主按钮就能载入并进入确认；核对期间保留当前轨迹卡，防止重复点击，等本次计划和对应姿态都准备好再打开确认窗；选中、载入和打开确认都不会发出执行请求
 - 不匹配当前模型时解释原因，只保留允许的离线查看；待处理、未连接、上一段移动未稳定、还在拖拽或起点不符时，就地指出这一项阻碍，别再弹一份相同错误
 - 位于终点且符合返回条件时提供「沿轨迹返回」；需要调整起点且反馈有效时才给「去对齐起点」，后者填入控制页目标草稿，由操作者另行预览和提交
 
@@ -57,10 +59,16 @@
 5. 真机运行时原位换成「停止并保持」，隐藏预览时间轴，锁住来源、方向、倍率和路点编辑；`wall_s` 给已运行秒数，保留一位小数，`completed` 与 `total_passes` 给已完成单程，不用预计时间倒推实际进度
 6. 停止请求和实际停止分开显示；回到可操作状态以最新回执为准，遇到跟踪滞后、故障或未知结果时保留原因和下一步，不自动重试
 
-## 预览时钟与记录浏览
+共用确认窗时，打开后才绑定一次性的 `beforetoggle`；取消只撤销本轮未提交的计划，立刻重开也不能让上次排队的 `close` 事件清掉新确认
 
-[TeachPreviewClock](../assets/renderer/teach-preview-clock.js) 按真实经过时间和计划时长求进度，拖动时暂停播放，正在处理的采样可画完，只保留最新待采样位置；暂停、跳转或换记录让旧请求失效，采样与绘制后都检查版本；先画末帧再停下或循环，预览循环次数与真机往返次数分开
+## 模型工具、预览时钟与记录浏览
 
-独立[轨迹库](../assets/renderer/workbench-tracks.js)在容器不超过 680 px 时把表格改成可换行的记录行，名称先占一行，操作靠右；[轨迹曲线](visualization-theme.md)只读已有样本，编辑时回到回放页选择对应记录
+「相机视角与操作」和「生成校核数值」的按钮留在模型工具区，各自打开锚定在工具区的浮层，不挤压视口或撑长滚动区；按 `.teach-tool-popover` 比较上下空间，宽度取工具区宽与 460 px 中较小者，高度不超过 380 px 和视口高度的 44%，内边距 14 × 16 px
 
-在 [app.js](../assets/renderer/app.js) 里从 `teachReplayPanelHtml` 看排列，从 `refreshReplayActions`、`replayStartProblem` 和 `refreshTeachConfirmation` 看各状态，再查 `bindReplaySource` 与 `submitReplay` 的请求归属；用[离线场景](../TEST_CASES.md)核对预览、重算、载入和执行请求是否分开
+只有当前画面显示已生成的轨迹且有对应计划时，才给出校核入口；计划失效时收起浮层并隐藏按钮，换计划时按新编号更新校核数值和参数来源，滚回浮层顶部
+
+`teach-preview-clock.js` 中的 `TeachPreviewClock` 按真实经过时间和计划时长求进度，拖动时暂停播放，正在处理的采样可画完，只保留最新待采样位置；暂停、跳转或换记录让旧请求失效，采样与绘制后都检查版本；先画末帧再停下或循环，预览循环次数与真机往返次数分开
+
+独立轨迹库按 `workbench-tracks.js` 和 `workbench-tracks.css` 排版，容器不超过 680 px 时把表格改成可换行的记录行，名称先占一行，操作靠右；[轨迹曲线](visualization-theme.md)只读已有样本，编辑时回到回放页选择对应记录
+
+在 `app.js` 里从 `teachReplayPanelHtml` 看排列，从 `refreshReplayActions` 看可用操作；沿 `reviewTeachSelection`、`loadTeachSelection` 和 `teachSafetyConfirm` 核对确认窗何时出现，再查 `bindReplaySource` 与 `submitReplay` 的请求归属；用[离线场景](../TEST_CASES.md)核对预览、重算、载入和执行请求是否分开

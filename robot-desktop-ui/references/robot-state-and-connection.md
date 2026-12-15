@@ -1,5 +1,7 @@
 # 设备、接入与会话回执
 
+从[本次 main](sources.md)导出的 `renderer` 与 `backend` 同时核对界面状态和实际回包；历史截图能帮助找位置，不能用来判定新版本的许可、连接或执行条件
+
 同一台机械臂可能已经配好，留有上次验收记录，眼下却没连上；让配置页、接入记录和连接栏各自说明事实，只看一个绿色状态点分不清这三件事
 
 ## 先确定当前对象
@@ -44,4 +46,4 @@
 
 在[终端](../assets/studio-main/terminal.png)分开看会话概要、输出与配置来源，长路径可展开；故障先给对象和可操作原因，原始日志留给展开和复制；切主题按 `terminalTheme()` 重新取色，底色用 `--viz-canvas`，光标用 `--brand-solid`，选区用 `--selection-bg`，蓝、品红、青分别沿用实测、参考与估计信号的颜色
 
-核实接入与许可时，对照 `studio-stations.js`、`studio-commissioning-feedback.js`、`studio-task-details.js` 和 `app.js` 的 `recordGravityOperatorPermission`，按[源码索引](sources.md)查同版文件
+核实接入与许可时，对照 `studio-stations.js`、`studio-commissioning-feedback.js`、`studio-task-details.js` 和 `app.js` 的 `recordGravityOperatorPermission`，检查界面显示与接入记录是否一致

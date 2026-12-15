@@ -1,17 +1,19 @@
 # 动效、打断与滚动
 
+用[最新 main](sources.md)导出的 `renderer` 核对各条运动通道；下面的曲线和阈值来自随包样本，若源码变化，连同触发条件、收敛阈值和减弱动效分支一起重读
+
 点到第三个选项时，选值、可用操作和读屏状态立即指向第三项；还在路上的底板从当前位置改道，不必先跑完第二项；设备读数、故障与停止回执直接更新，不跟着底板缓动
 
 ## 先选运动方式
 
 | 变化 | 查哪一层 | 适用范围 |
 | --- | --- | --- |
-| 颜色、边线、阴影 | [studio.css](../assets/renderer/studio.css) 的 `--motion-ease` | 普通反馈与状态切换基准均为 180 ms，局部控件另有时长 |
-| 箭头、局部滑块等短动作 | [workbench.css](../assets/renderer/workbench.css) 的 `--spring` | 允许轻微越过终点，限指定部件，不给整页、读数或目标位置加回弹 |
-| 需要中途反向的控件与布局 | [studio-motion.js](../assets/renderer/studio-motion.js) 的 `move`、`springGeometry` | 快速响应管按压、选中和淡入，面板响应管高度、占宽、移位与滚动 |
-| 拖动和键盘调宽 | [studio-layout.js](../assets/renderer/studio-layout.js) 的分隔条处理 | 跟随实际输入，改变布局的同一帧更新可用空间，不追着指针缓动 |
-| 预设视角与缩放 | [相机切换](../assets/renderer/model-camera-transition.mjs) 与 [滚轮缩放](../assets/renderer/model-camera-zoom.mjs) | 另用过阻尼相机模型，直接操控可以接管 |
-| 轨迹预览与真机状态 | [预览时钟](../assets/renderer/teach-preview-clock.js) 与上游 `app.js` | 一条按预览时间采样，另一条按设备时间戳显示，不能互相代替 |
+| 颜色、边线、阴影 | `studio.css` 的 `--motion-ease` | 普通反馈与状态切换基准均为 180 ms，局部控件另有时长 |
+| 箭头、局部滑块等短动作 | `workbench.css` 的 `--spring` | 允许轻微越过终点，限指定部件，不给整页、读数或目标位置加回弹 |
+| 需要中途反向的控件与布局 | `studio-motion.js` 的 `move`、`springGeometry` | 快速响应管按压、选中和淡入，面板响应管高度、占宽、移位与滚动 |
+| 拖动和键盘调宽 | `studio-layout.js` 的分隔条处理 | 跟随实际输入，改变布局的同一帧更新可用空间，不追着指针缓动 |
+| 预设视角与缩放 | `model-camera-transition.mjs` 与 `model-camera-zoom.mjs` | 另用过阻尼相机模型，直接操控可以接管 |
+| 轨迹预览与真机状态 | `teach-preview-clock.js` 与 `app.js` | 一条按预览时间采样，另一条按设备时间戳显示，不能互相代替 |
 
 移植到原生端时按下列采样点还原两条 CSS 曲线；第一条单调接近终点，第二条在 36% 处达到 1.13，二者都不等同于脚本里的临界阻尼响应
 
@@ -75,9 +77,9 @@ nextVelocity = (velocity - omega * carry * dt) * decay
 
 ## 模型与相机
 
-按 [workbench-model.css](../assets/renderer/workbench-model.css) 区分动的是面板、工具还是视角；面板开合才让网格列宽过渡 260 ms，树从左、检查器从右各移 14 px，位移 245 ms、透明度 180 ms，退场立即停止命中；拖分隔条或分隔条持有焦点时不做列宽追赶
+按 `workbench-model.css` 区分动的是面板、工具还是视角；面板开合才让网格列宽过渡 260 ms，树从左、检查器从右各移 14 px，位移 245 ms、透明度 180 ms，退场立即停止命中；拖分隔条或分隔条持有焦点时不做列宽追赶
 
-模型工具开关滑块用 185 ms，浮动工具从上方 5 px 进入，位移 185 ms、透明度 160 ms；可拖点的外环阴影用 220 ms；通用滑杆拇指悬停放大到 1.12、按下缩至 0.94，缩放 230 ms、底色与阴影 180 ms；对照区另查 [workbench-reference.css](../assets/renderer/workbench-reference.css) 的局部滑杆规则
+模型工具开关滑块用 185 ms，浮动工具从上方 5 px 进入，位移 185 ms、透明度 160 ms；可拖点的外环阴影用 220 ms；通用滑杆拇指悬停放大到 1.12、按下缩至 0.94，缩放 230 ms、底色与阴影 180 ms；对照区另查 `workbench-reference.css` 的局部滑杆规则
 
 相机使用刚度 480、阻尼 44、质量 1 的过阻尼解，两个根为 −20 与 −24；方位角走最短弧，极角、对数距离和目标点三轴一起接续各自速度；滚轮按行折算 16 px、按页取视口高度，单次限制在 ±150 px，每像素改变 `0.0025 × zoomSpeed` 的对数距离，按控件范围限幅；拖动和缩放能中断预设转场，不改设备目标
 
