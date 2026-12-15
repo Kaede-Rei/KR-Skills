@@ -26,6 +26,8 @@
 
 ## 示教与回放
 
+沿着[回放操作顺序](teaching-and-replay.md)比较同一位置在规划、确认与运行时分别显示什么
+
 | 实窗 | 看哪里 |
 | --- | --- |
 | [未保存](../assets/studio-main/replay-unsaved.png) · [已载入](../assets/studio-main/replay-saved.png) · [深色](../assets/studio-main/replay-dark.png) | 对照来源、回放主按钮、倍率和模型预览的层次 |

@@ -555,7 +555,7 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 技能包自带两套窗口的样式导入表、Maple Mono CN 字体、交互源码和离线实窗图；可单独校验文件，也可与本地基准提交逐项比对
 
-[Skill 入口](robot-desktop-ui/SKILL.md) · [实窗图集](robot-desktop-ui/references/screens.md) · [主窗口样式](robot-desktop-ui/assets/renderer/main-window.css) · [来源与复现](robot-desktop-ui/references/sources.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
+[Skill 入口](robot-desktop-ui/SKILL.md) · [实窗图集](robot-desktop-ui/references/screens.md) · [示教与回放](robot-desktop-ui/references/teaching-and-replay.md) · [主窗口样式](robot-desktop-ui/assets/renderer/main-window.css) · [来源与复现](robot-desktop-ui/references/sources.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
 
 ## 安装与使用
 
@@ -629,6 +629,7 @@ KR-Skills/
         ├── layout-recipes.md
         ├── components-and-feedback.md
         ├── robot-state-and-connection.md
+        ├── teaching-and-replay.md
         ├── visualization-theme.md
         ├── motion-and-scroll.md
         ├── workflows.md

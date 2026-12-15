@@ -19,7 +19,7 @@ description: 以 SerialArm Studio 为模板，设计、实现或评审机器人�
 | 多设备、连接、接入、许可、执行与回执 | [设备与会话](references/robot-state-and-connection.md) |
 | 参数目录、逐轴表、单轴输入、审阅与保存 | [参数中心](references/parameter-center.md) |
 | 模型专页、任务对照、标定、曲线和只读监视 | [模型与观测](references/visualization-theme.md) |
-| 示教、姿态组合、倍率超限、回放确认与停止 | [回放实窗](references/screens.md#示教与回放) |
+| 示教、姿态组合、倍率超限、回放确认与停止 | [示教与回放](references/teaching-and-replay.md) · [九种实窗状态](references/screens.md#示教与回放) |
 | 局部修改、整页实现、只读评审与回归 | [实施与复核](references/workflows.md) · [行为场景](TEST_CASES.md) |
 
 ## 把模板用到当前产品
