@@ -14,7 +14,7 @@
 - 已经知道要做什么时，把任务压缩成尽可能少且可验证的实施步骤，再交给 Codex 或其他 Agent 执行
 - 面对复杂英文技术论文时，先用更容易理解的英语保持原始技术含义，再用中文确认和深化理解
 - 向导师汇报或请教时，把口语草稿整理成礼貌自然的消息，同时保留真实进度、不确定性和个人时间边界
-- 设计机器人桌面软件时，以 SerialArm-Core `f869357` 的同类页面确定工作区层级、控件和动效
+- 设计机器人桌面软件时，每次按 SerialArm-Core `main` 的最新提交核对工作区层级、控件和动效
 
 ---
 
@@ -26,7 +26,7 @@
 | `mini-step-plan` | 目标已经明确，需要工程实施计划 | `按这个方案给我步骤.md` `给 Codex 一个执行计划` | 先确认能复用什么，再给出含验证方式的最少实施步骤 | [mini-step-plan](#mini-step-plan) |
 | `paper-deep-read` | 英文技术论文难读，需要真正理解而不是只做翻译 | `精读这篇论文` `这段 Method 看不懂` `这个术语是什么意思` | Paper English → Plain English → 中文深解，并区分论文结论与迁移推断 | [paper-deep-read](#paper-deep-read) |
 | `advisor-message` | 给导师发消息时，希望礼貌清楚地表达原意 | `这段发老师怎么说` `给导师汇报进度` `帮我礼貌地问一下` | 可直接发送的消息或邮件，保留事实、研究不确定性和个人边界 | [advisor-message](#advisor-message) |
-| `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 对照 SerialArm Studio 同一提交的实窗、样式和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
+| `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 跟踪 SerialArm-Core 最新 `main`，按 Studio 的实际布局和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
 
 ## 推荐工作流
 
@@ -551,11 +551,11 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 ## robot-desktop-ui
 
-视觉与动效统一取自 SerialArm-Core `f869357`，先找操作状态一致的画面，再核对控件、容器和动画；例如回放前看当前轨迹与倍率，运行中看停止入口和实际进度
+每次使用都以 SerialArm-Core `main` 分支的最新提交为准；先比较本地与远端的提交关系，本地领先时保留尚未推送的优化，远端领先时读取远端版本；不跟随其他检出分支，也不读取未提交的工作区改动
 
-技能包自带两套窗口的样式导入表、Maple Mono CN 字体、交互源码和离线实窗图；可单独校验文件，也可与本地基准提交逐项比对
+在技能目录运行 `python3 scripts/verify-reference.py` 查看本次采用的提交与渲染器差异；仓库不在默认位置时用 `SERIALARM_REPO` 指定路径；随包源码和实窗图只记录取样时的状态，更新 Studio 不必先改技能里的版本号
 
-[Skill 入口](robot-desktop-ui/SKILL.md) · [实窗图集](robot-desktop-ui/references/screens.md) · [示教与回放](robot-desktop-ui/references/teaching-and-replay.md) · [主窗口样式](robot-desktop-ui/assets/renderer/main-window.css) · [来源与复现](robot-desktop-ui/references/sources.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
+[Skill 入口](robot-desktop-ui/SKILL.md) · [跟踪 main 与复现](robot-desktop-ui/references/sources.md) · [实窗样本](robot-desktop-ui/references/screens.md) · [示教与回放](robot-desktop-ui/references/teaching-and-replay.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
 
 ## 安装与使用
 

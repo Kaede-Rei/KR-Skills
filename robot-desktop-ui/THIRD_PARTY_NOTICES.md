@@ -2,7 +2,9 @@
 
 ## SerialArm Studio 渲染资源
 
-`assets/renderer` 取自 Kaede-Rei 的 SerialArm-Core 提交 `f869357e3608697331429ebb245a7bc4bd4d1326`，保留[项目许可](assets/renderer/LICENSE)、[Kudu 声明](assets/renderer/licenses/kudu.txt)、[Lucide 与 Feather 声明](assets/renderer/licenses/lucide.txt)及[工作台图标声明](assets/renderer/fonts/workbench-notices.txt)的原文
+本技能跟踪 Kaede-Rei 的 SerialArm-Core `main` 分支；随包 `assets/renderer` 与实窗图的实际取样提交见[资产清单](assets/reference.json)中的 `snapshot_commit`，该字段只标明来源，不指定下一次任务使用的版本
+
+随包保留[项目许可](assets/renderer/LICENSE)、[Kudu 声明](assets/renderer/licenses/kudu.txt)、[Lucide 与 Feather 声明](assets/renderer/licenses/lucide.txt)及[工作台图标声明](assets/renderer/fonts/workbench-notices.txt)的原文
 
 `main-window.css` 和 `gain-window.css` 是按两个窗口各自的 HTML 入口整理的本地导入表，未打包终端依赖的 xterm 样式；项目图标、模型图片和名称只用于核对原界面
 

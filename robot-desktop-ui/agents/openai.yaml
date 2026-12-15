@@ -1,5 +1,5 @@
 interface:
   display_name: "Robot Desktop UI"
-  short_description: "按 SerialArm Studio 的实窗与动效设计、实现和评审机器人桌面界面"
+  short_description: "跟踪 SerialArm-Core 最新 main，按 Studio 设计、实现和评审机器人桌面界面"
   brand_color: "#965A70"
-  default_prompt: "使用 $robot-desktop-ui，按 SerialArm Studio 同类页面的布局、双主题和交互完成这次机器人桌面界面任务，分别核对画面与操作结果"
+  default_prompt: "使用 $robot-desktop-ui，先查询 SerialArm-Core main 分支的最新提交，再按该版 Studio 的布局、双主题和动效完成这次机器人桌面界面任务，分别核对画面与操作结果"
