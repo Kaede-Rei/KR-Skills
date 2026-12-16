@@ -4,6 +4,8 @@
 
 ## 行为检查
 
+配音测试从技能根目录运行 `python -B scripts/test_voice.py -v`，依赖见[语音环境](references/voice.md)。测试使用合成的测试信号。另用选定原声及 `voice-trial.json` 复算 6.6 秒试镜时，48 kHz 母带应有 316800 个样本，24 kHz 口型轨应有 158400 个样本。
+
 | 输入 | 预期 |
 |---|---|
 | 「Atlas 这张图是 StarPortX 画的吗」 | 区分 Pixiv 第 4 张、上游存档与首页预览。StarPortX 经 lmy414 的三视图与壁纸分支重绘，指出哪些结构为推定 |
