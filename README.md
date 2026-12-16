@@ -8,13 +8,14 @@
 
 </div>
 
-当前仓库优先解决五个高频问题
+当前仓库优先解决六个高频问题
 
 - 不知道该怎么描述仓库分析需求时，先让 Agent 看仓库，再帮助把真正的问题想清楚
 - 已经知道要做什么时，把任务压缩成尽可能少且可验证的实施步骤，再交给 Codex 或其他 Agent 执行
 - 面对复杂英文技术论文时，先用更容易理解的英语保持原始技术含义，再用中文确认和深化理解
 - 向导师汇报或请教时，把口语草稿整理成礼貌自然的消息，同时保留真实进度、不确定性和个人时间边界
 - 设计机器人桌面软件时，每次按 SerialArm-Core `main` 的最新提交核对工作区层级、控件和动效
+- 做技术视频时，让 GPT 白龙娘把视线引向实验，在观众需要看清读数、轨迹或推导时让出画面
 
 ---
 
@@ -27,6 +28,7 @@
 | `paper-deep-read` | 英文技术论文难读，需要真正理解而不是只做翻译 | `精读这篇论文` `这段 Method 看不懂` `这个术语是什么意思` | Paper English → Plain English → 中文深解，并区分论文结论与迁移推断 | [paper-deep-read](#paper-deep-read) |
 | `advisor-message` | 给导师发消息时，希望礼貌清楚地表达原意 | `这段发老师怎么说` `给导师汇报进度` `帮我礼貌地问一下` | 可直接发送的消息或邮件，保留事实、研究不确定性和个人边界 | [advisor-message](#advisor-message) |
 | `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 跟踪 SerialArm-Core 最新 `main`，按 Studio 的实际布局和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
+| `gpt-chan` | 白龙娘如何配合技术演示出镜 | `用白龙娘讲解两组逆解` `校准白龙娘的口型` | 角色版本核对、口型与透视、Remotion 表演时间轴 | [gpt-chan](#gpt-chan) |
 
 ## 推荐工作流
 
@@ -557,6 +559,16 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 [Skill 入口](robot-desktop-ui/SKILL.md) · [跟踪 main 与复现](robot-desktop-ui/references/sources.md) · [实窗样本](robot-desktop-ui/references/screens.md) · [示教与回放](robot-desktop-ui/references/teaching-and-replay.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
 
+## gpt-chan
+
+把技术笔记里的现象拿给观众看。白龙娘负责提问、引导视线和解释结果，关键实验保留完整画面。用字幕编号指定出镜区间，可选独立人声或带时间戳的口型数据
+
+例如「用 `$gpt-chan` 讲同一个目标点的两组逆解，让观众先找肘部的位置，再看夹爪的朝向」
+
+口型参考收录了用户确认的七格和十六帧，附试镜用的嘴部投影代码。参考图为署名的个人非商业试镜裁片，角色原画、模型、语音合成器和配音单独提供
+
+[Skill 入口](gpt-chan/SKILL.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
+
 ## 安装与使用
 
 每个 Skill 目录都是独立单元
@@ -612,6 +624,24 @@ KR-Skills/
 │   ├── TEST_CASES.md
 │   └── agents/
 │       └── openai.yaml
+├── gpt-chan/
+│   ├── SKILL.md
+│   ├── TEST_CASES.md
+│   ├── agents/openai.yaml
+│   ├── assets/
+│   │   ├── Presenter.tsx
+│   │   └── ProfileMouth.ts
+│   ├── scripts/
+│   │   ├── track.py
+│   │   └── test_track.py
+│   └── references/
+│       ├── sources.md
+│       ├── direction.md
+│       ├── mouth.md
+│       ├── mouth/
+│       │   ├── approved-07.png
+│       │   └── approved-16.png
+│       └── timeline.md
 └── robot-desktop-ui/
     ├── SKILL.md
     ├── TEST_CASES.md
