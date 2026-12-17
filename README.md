@@ -8,14 +8,15 @@
 
 </div>
 
-当前仓库优先解决六个高频问题
+当前仓库优先解决七个高频问题
 
 - 不知道该怎么描述仓库分析需求时，先让 Agent 看仓库，再帮助把真正的问题想清楚
 - 已经知道要做什么时，把任务压缩成尽可能少且可验证的实施步骤，再交给 Codex 或其他 Agent 执行
 - 面对复杂英文技术论文时，先用更容易理解的英语保持原始技术含义，再用中文确认和深化理解
 - 向导师汇报或请教时，把口语草稿整理成礼貌自然的消息，同时保留真实进度、不确定性和个人时间边界
 - 设计机器人桌面软件时，每次按 SerialArm-Core `main` 的最新提交核对工作区层级、控件和动效
-- 做技术视频时，让 GPT 白龙娘把视线引向实验，在观众需要看清读数、轨迹或推导时让出画面
+- 写裸机或 RTOS 固件时，理清谁来装配设备、谁来调度任务、哪些代码可以跨产品复用
+- 做技术视频时，让 GPT 白龙娘沿用同一声线讲解，用眼神和动作引导观众看实验，在读数和推导出现时让出画面
 
 ---
 
@@ -28,7 +29,8 @@
 | `paper-deep-read` | 英文技术论文难读，需要真正理解而不是只做翻译 | `精读这篇论文` `这段 Method 看不懂` `这个术语是什么意思` | Paper English → Plain English → 中文深解，并区分论文结论与迁移推断 | [paper-deep-read](#paper-deep-read) |
 | `advisor-message` | 给导师发消息时，希望礼貌清楚地表达原意 | `这段发老师怎么说` `给导师汇报进度` `帮我礼貌地问一下` | 可直接发送的消息或邮件，保留事实、研究不确定性和个人边界 | [advisor-message](#advisor-message) |
 | `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 跟踪 SerialArm-Core 最新 `main`，按 Studio 的实际布局和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
-| `gpt-chan` | 白龙娘如何配合技术演示出镜 | `用白龙娘讲解两组逆解` `校准白龙娘的口型` | 角色版本核对、口型与透视、Remotion 表演时间轴 | [gpt-chan](#gpt-chan) |
+| `mcu-c-architecture` | 划分 MCU 固件的产品逻辑、设备接口与平台适配 | `评审这套电机驱动的分层` `给同一设备族接入第二种驱动` | 模块职责、装配关系、接口设计与 C 文件模板 | [mcu-c-architecture](#mcu-c-architecture) |
+| `gpt-chan` | 让白龙娘用固定声线配合技术演示 | `用 04 试读两句` `让白龙娘讲两组逆解` | 中文配音、口型与透视校准、Remotion 表演时间轴 | [gpt-chan](#gpt-chan) |
 
 ## 推荐工作流
 
@@ -559,15 +561,44 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 [Skill 入口](robot-desktop-ui/SKILL.md) · [跟踪 main 与复现](robot-desktop-ui/references/sources.md) · [实窗样本](robot-desktop-ui/references/screens.md) · [示教与回放](robot-desktop-ui/references/teaching-and-replay.md) · [第三方声明](robot-desktop-ui/THIRD_PARTY_NOTICES.md)
 
+## mcu-c-architecture
+
+同一块板子要接两家厂商的电机，哪些代码需要跟着变？用 `$mcu-c-architecture` 检查从任务调度到设备通信的调用路径，区分产品选择、设备能力和板级适配
+
+- `product/app` 安排调用时机与跨服务的数据流，`product/assemble` 选择驱动、绑定依赖，`product/service` 实现具体任务
+- `components/device` 定义设备族的公共接口和所需端口，`platform` 提供与 MCU、SDK、板卡相关的实现
+- 新增模块时，按现有工程选择文件结构，使用随附的 C 代码片段生成文件骨架
+
+[Skill 入口](mcu-c-architecture/SKILL.md) · [C 代码片段](mcu-c-architecture/assets/c.json)
+
 ## gpt-chan
 
-把技术笔记里的现象拿给观众看。白龙娘负责提问、引导视线和解释结果，关键实验保留完整画面。用字幕编号指定出镜区间，可选独立人声或带时间戳的口型数据
+从一段技术笔记开始，先挑出观众能在画面里验证的现象。比如两根针尖已经碰到一起，换个姿态再碰一次，模型为什么算出了另一个位置？白龙娘在开头提出问题，等针尖和误差曲线出现，就把画面留给实验
 
-例如「用 `$gpt-chan` 讲同一个目标点的两组逆解，让观众先找肘部的位置，再看夹爪的朝向」
+### 先试两句
 
-口型参考收录了用户确认的七格和十六帧，附试镜用的嘴部投影代码。参考图为署名的个人非商业试镜裁片，角色原画和模型单独提供。中文配音默认沿用 `default-voice`（04），文档包含首次生成和日常复用步骤，权重、推理引擎和声音文件均保存在仓库外
+```text
+用 $gpt-chan 和 default-voice 试读下面两句，先给我听干声
 
-[Skill 入口](gpt-chan/SKILL.md) · [04 声线生成与复用](gpt-chan/references/voice.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
+针尖的位置算准了，重力补偿就一定准吗？
+连杆水平静止时，重力矩是一点九六二牛米
+```
+
+这两句分别用来听问句的停顿和小数的读法。默认声线 `default-voice` 来自试听 04。按手头的文件选择下表中的步骤，具体命令见 [04 声线生成与复用](gpt-chan/references/voice.md)
+
+| 手头有什么 | 从哪里开始 |
+|---|---|
+| 已经能运行 `GPT-Sound` | 按「日常配音」直接试读。没有本地辅助脚本时，用第 4 节的命令行示例 |
+| 换了电脑，保留了原始参考音 | 一起迁移 `default-voice/` 下的 `reference.wav` 和 `reference.txt`，完成第 1、2 节后跳到第 4 节，用 Base 配音 |
+| 没有原始参考音 | 按第 1 至 4 节用 VoiceDesign 生成候选音，试听确认后再录整段。同样的提示词和种子也可能生成有差异的音色 |
+
+### 从配音到画面
+
+按实际录音的停顿排字幕，用字幕编号选择出镜区间。已有干声时用 `track.py --voice` 估算开合，有逐音素时间和唇形时用 `--events`。两种输入选一种，最后再混入音乐和音效
+
+随附的[七格](gpt-chan/references/mouth/approved-07.png)用来核对嘴唇与鼻尖的相对位置，[十六帧](gpt-chan/references/mouth/approved-16.png)用来检查转头、眨眼和收口。这些署名的个人非商业试镜裁片仅供对照。角色原画与模型另行准备，推理引擎、权重、参考音和项目录音保存在仓库外
+
+[Skill 入口](gpt-chan/SKILL.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
 
 ## 安装与使用
 
@@ -579,8 +610,8 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 - `SKILL.md` 定义行为
 - `agents/openai.yaml` 提供 Skill 元数据
-- 模板文件约束计划输出结构
-- `TEST_CASES.md` 用于检查重要行为是否回归
+- 按目录保留随附的 `references/`、`assets/`、`scripts/` 和模板，确保文档链接和脚本能找到所需文件
+- 有 `TEST_CASES.md` 时，按其中的用例检查重要行为是否回归
 
 ## 仓库约定
 
@@ -624,6 +655,10 @@ KR-Skills/
 │   ├── TEST_CASES.md
 │   └── agents/
 │       └── openai.yaml
+├── mcu-c-architecture/
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   └── assets/c.json
 ├── gpt-chan/
 │   ├── SKILL.md
 │   ├── TEST_CASES.md
