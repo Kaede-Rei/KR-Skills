@@ -565,9 +565,9 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 例如「用 `$gpt-chan` 讲同一个目标点的两组逆解，让观众先找肘部的位置，再看夹爪的朝向」
 
-口型参考收录了用户确认的七格和十六帧，附试镜用的嘴部投影代码。参考图为署名的个人非商业试镜裁片，角色原画、模型、语音合成器和配音单独提供
+口型参考收录了用户确认的七格和十六帧，附试镜用的嘴部投影代码。参考图为署名的个人非商业试镜裁片，角色原画和模型单独提供。中文配音默认沿用 `default-voice`（04），文档包含首次生成和日常复用步骤，权重、推理引擎和声音文件均保存在仓库外
 
-[Skill 入口](gpt-chan/SKILL.md) · [配音与净音](gpt-chan/references/voice.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
+[Skill 入口](gpt-chan/SKILL.md) · [04 声线生成与复用](gpt-chan/references/voice.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
 
 ## 安装与使用
 
@@ -633,16 +633,12 @@ KR-Skills/
 │   │   └── ProfileMouth.ts
 │   ├── scripts/
 │   │   ├── track.py
-│   │   ├── voice.py
-│   │   ├── voice_fx.py
-│   │   ├── test_voice.py
 │   │   └── test_track.py
 │   └── references/
 │       ├── sources.md
 │       ├── direction.md
 │       ├── mouth.md
 │       ├── voice.md
-│       ├── voice-trial.json
 │       ├── mouth/
 │       │   ├── approved-07.png
 │       │   └── approved-16.png
