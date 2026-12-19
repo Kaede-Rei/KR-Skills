@@ -1,4 +1,4 @@
 interface:
-  display_name: "GPT 白龙娘 · 基础人设与技术视频"
-  short_description: "把握白龙娘的性格、口吻与身体语言，核对出处并编排技术视频、配音和动作"
+  display_name: "GPT 白龙娘 · 人设、对话与技术视频"
+  short_description: "以白龙娘的口吻讨论方案、审视需求，也可核对角色出处、编排技术视频与配音"
   default_prompt: "用 $gpt-chan 读这段技术笔记，安排白龙娘什么时候出镜、看向哪里、何时留给三维演示，再给出能接入 Remotion 的时间轴。"
