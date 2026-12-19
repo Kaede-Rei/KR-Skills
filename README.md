@@ -8,12 +8,13 @@
 
 </div>
 
-当前仓库优先解决七个高频问题
+当前仓库优先解决八个高频问题
 
 - 不知道该怎么描述仓库分析需求时，先让 Agent 看仓库，再帮助把真正的问题想清楚
 - 已经知道要做什么时，把任务压缩成尽可能少且可验证的实施步骤，再交给 Codex 或其他 Agent 执行
 - 面对复杂英文技术论文时，先用更容易理解的英语保持原始技术含义，再用中文确认和深化理解
 - 向导师汇报或请教时，把口语草稿整理成礼貌自然的消息，同时保留真实进度、不确定性和个人时间边界
+- 派工前查清已有交付，开会时聚焦未决问题，会后按项目更新日志，下次从尚未解决的事项接着跟进
 - 设计机器人桌面软件时，每次按 SerialArm-Core `main` 的最新提交核对工作区层级、控件和动效
 - 写裸机或 RTOS 固件时，理清谁来装配设备、谁来调度任务、哪些代码可以跨产品复用
 - 做技术视频时，让 GPT 白龙娘沿用同一声线讲解，用眼神和动作引导观众看实验，在读数和推导出现时让出画面
@@ -28,6 +29,7 @@
 | `mini-step-plan` | 目标已经明确，需要工程实施计划 | `按这个方案给我步骤.md` `给 Codex 一个执行计划` | 先确认能复用什么，再给出含验证方式的最少实施步骤 | [mini-step-plan](#mini-step-plan) |
 | `paper-deep-read` | 英文技术论文难读，需要真正理解而不是只做翻译 | `精读这篇论文` `这段 Method 看不懂` `这个术语是什么意思` | Paper English → Plain English → 中文深解，并区分论文结论与迁移推断 | [paper-deep-read](#paper-deep-read) |
 | `advisor-message` | 给导师发消息时，希望礼貌清楚地表达原意 | `这段发老师怎么说` `给导师汇报进度` `帮我礼貌地问一下` | 可直接发送的消息或邮件，保留事实、研究不确定性和个人边界 | [advisor-message](#advisor-message) |
+| `project-management` | 派工、组会或大会前需要核实项目现状 | `谁还在等我` `会后更新项目日志` | 已核实的进展、待决问题、主持提纲与日志变更 | [project-management](#project-management) |
 | `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 跟踪 SerialArm-Core 最新 `main`，按 Studio 的实际布局和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
 | `mcu-c-architecture` | 划分 MCU 固件的产品逻辑、设备接口与平台适配 | `评审这套电机驱动的分层` `给同一设备族接入第二种驱动` | 模块职责、装配关系、接口设计与 C 文件模板 | [mcu-c-architecture](#mcu-c-architecture) |
 | `gpt-chan` | 让白龙娘用固定声线配合技术演示 | `用 04 试读两句` `让白龙娘讲两组逆解` | 中文配音、口型与透视校准、Remotion 表演时间轴 | [gpt-chan](#gpt-chan) |
@@ -600,6 +602,14 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 [Skill 入口](gpt-chan/SKILL.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
 
+## project-management
+
+从项目分工、日志、近期聊天和实际交付中核实当前情况。组会按上次安排逐项追问，大会分别准备主持人提纲与公开内容。会后按授权维护当前情况和倒序历史，核对用户自己的承诺与待决策事项
+
+可以直接问「上次组会安排的事，今天哪些还值得问」「把这次会议整理成项目日志草稿，先别写入」。真实项目入口和账号配置留在各自的工作区
+
+[技能入口](project-management/SKILL.md) · [会议辅助](project-management/references/meeting.md) · [日志维护](project-management/references/project-log.md) · [试用场景](project-management/TEST_CASES.md)
+
 ## 安装与使用
 
 每个 Skill 目录都是独立单元
@@ -655,6 +665,16 @@ KR-Skills/
 │   ├── TEST_CASES.md
 │   └── agents/
 │       └── openai.yaml
+├── project-management/
+│   ├── SKILL.md
+│   ├── TEST_CASES.md
+│   ├── agents/openai.yaml
+│   └── references/
+│       ├── context.md
+│       ├── dispatch-check.md
+│       ├── meeting.md
+│       ├── project-log.md
+│       └── personal-followup.md
 ├── mcu-c-architecture/
 │   ├── SKILL.md
 │   ├── agents/openai.yaml

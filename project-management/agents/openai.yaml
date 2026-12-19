@@ -1,0 +1,4 @@
+interface:
+  display_name: "项目管理 · 派工与会议"
+  short_description: "核实进展和分工，准备组会与大会，会后按项目更新日志、跟进承诺和决策"
+  default_prompt: "用 $project-management 准备这次组会，核对上次安排和最新交付，列出会上要追问的事和等我决定的问题。"
