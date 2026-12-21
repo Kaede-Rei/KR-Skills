@@ -10,7 +10,8 @@ from pathlib import Path
 
 STAMP = r"\d{2,}:[0-5]\d:[0-5]\d[,.]\d{3}"
 TIMES = re.compile(rf"({STAMP})\s*-->\s*({STAMP})(?:\s+.*)?")
-KEYS = {"first", "last", "side", "lookCue", "nodCue", "mood"}
+KEYS = {"first", "last", "side", "pose", "focus", "lookCue", "mood"}
+DEFAULT_POSE = "01-present"
 
 
 def check(condition, why):
@@ -56,10 +57,11 @@ def plan(cues, beats):
     shots = []
     end = 0
     for i, row in enumerate(beats, 1):
+        check("nodCue" not in row, f"第 {i} 段请移除 nodCue，固定立绘只驱动眼睛和嘴巴")
         check(not row.keys() - KEYS, f"第 {i} 段有未知字段 {row.keys() - KEYS}")
         first = row.get("first")
         last = row.get("last", first)
-        for key in (first, last, *(row[k] for k in ("lookCue", "nodCue") if k in row)):
+        for key in (first, last, row.get("lookCue", first)):
             check(type(key) is int and key in cues, f"第 {i} 段字幕编号无效 {key}")
         a, b = cues[first][0], cues[last][1]
         check(end <= a < b, f"第 {i} 段出镜倒序或重叠")
@@ -67,14 +69,29 @@ def plan(cues, beats):
         mood = row.get("mood", "neutral")
         check(side in ("left", "right"), f"第 {i} 段需指定 left 或 right")
         check(mood in ("neutral", "curious", "warm"), f"第 {i} 段表情无效")
-        shot = dict(first=first, last=last, start=a, end=b, side=side, mood=mood)
-        for field, out in (("lookCue", "look"), ("nodCue", "nod")):
-            if field in row:
-                f = cues[row[field]][0]
-                check(a <= f < b, f"第 {i} 段 {field} 超出镜头范围")
-                shot[out] = f
+        pose = row.get("pose", DEFAULT_POSE)
+        check(isinstance(pose, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", pose),
+              f"第 {i} 段 pose 应为立绘编号，不含目录和扩展名")
+        if shots and a == end:
+            prev = shots[-1]
+            check((prev["pose"], prev["side"]) == (pose, side) and "focus" not in prev,
+                  f"第 {i} 段前需留出无人物的讲解镜头，不能直接换立绘或站位")
+        shot = dict(first=first, last=last, start=a, end=b, side=side, mood=mood, pose=pose)
+        if "lookCue" in row:
+            look = cues[row["lookCue"]][0]
+            check(a <= look < b, f"第 {i} 段 lookCue 超出镜头范围")
+            shot["look"] = look
+        if "focus" in row:
+            focus = row["focus"]
+            check(isinstance(focus, list) and len(focus) == 3
+                  and all(type(v) in (int, float) and math.isfinite(v) for v in focus)
+                  and 0 <= focus[0] <= 1 and 0 <= focus[1] <= 1 and focus[2] > 1,
+                  f"第 {i} 段 focus 需要 [横坐标比例, 纵坐标比例, 放大倍数]，坐标在 0 到 1 之间，倍数大于 1")
+            shot["focus"] = focus
         shots.append(shot)
         end = b
+    if shots and "focus" in shots[-1]:
+        check(end < max(b for _, b in cues.values()), "末段 focus 后需留出讲解时间")
     return shots
 
 

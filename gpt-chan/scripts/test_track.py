@@ -43,6 +43,30 @@ class TrackTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 self.track(rows)
 
+    def test_cutaway(self):
+        a = dict(self.beat, pose="01-present", focus=[0.72, 0.45, 1.6])
+        b = dict(first=9, side="left", pose="02-think")
+        shots = self.track([a, b])["shots"]
+        self.assertEqual(shots[0]["focus"], a["focus"])
+        self.assertEqual(shots[0]["end"], 30)
+        self.assertEqual(shots[1]["start"], 40)
+        self.assertEqual([s["pose"] for s in shots], ["01-present", "02-think"])
+        self.assertEqual(self.track([self.beat])["shots"][0]["pose"], "01-present")
+        for invalid in [dict(a, pose="../old"), dict(a, nodCue=6), dict(a, focus=[0, 1, 0]),
+                        dict(a, focus=[-1, 0, 2]), dict(a, focus=[0, 1]), dict(b, focus=a["focus"])]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.track([invalid])
+
+    def test_no_visible_swap(self):
+        self.srt.write_text(self.srt.read_text(encoding="utf-8-sig").replace("01,333", "01,000"),
+                            encoding="utf-8")
+        b = dict(first=9, side="left")
+        self.assertEqual(len(self.track([self.beat, b])["shots"]), 2)
+        for pair in ([self.beat, dict(b, pose="03-point")], [self.beat, dict(b, side="right")],
+                     [dict(self.beat, focus=[0.4, 0.4, 1.6]), b]):
+            with self.subTest(pair=pair), self.assertRaisesRegex(ValueError, "无人物"):
+                self.track(pair)
+
     def test_mouth(self):
         beats = [self.beat, dict(first=9, side="right")]
         event = {"startMs": 800, "endMs": 1500, "open": 0.7, "round": 0.5}
