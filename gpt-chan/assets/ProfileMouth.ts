@@ -80,16 +80,35 @@ export function faceFrame(live:FaceMesh,view:FaceView) {
 // Draw in surface coordinates. Each point of every contour is projected separately:
 // the receding lip is shorter, the near corner rolls around the cheek, the jaw stays fixed.
 export function lips(g:CanvasRenderingContext2D,live:FaceMesh,view:FaceView,debug=false){
-  const {cx,cy,span,depth,cos,sin,yaw,pitch,nose,chin}=faceFrame(live,view);
+  const frame=faceFrame(live,view);
+  g.clearRect(0,0,g.canvas.width,g.canvas.height);
+  if(debug){
+    const {nose,chin}=frame;
+    g.save();
+    g.strokeStyle='#4869b9bb';g.lineWidth=1.3;g.beginPath();g.moveTo(...nose);g.lineTo(...chin);g.stroke();
+    for(const p of [nose,chin]){g.fillStyle='#4869b9';g.beginPath();g.arc(p[0],p[1],2,0,Math.PI*2);g.fill()}
+    g.restore();
+  }
+  paintLips(g,frame,view,'mesh');
+}
+
+// The caller owns the transparent overlay. The same projection also works with
+// the five fixed drawings, which have measured lip anchors and softer linework.
+type Anchor = Pick<ReturnType<typeof faceFrame>, 'cx'|'cy'|'span'|'depth'|'angle'|'yaw'|'pitch'>;
+export function paintLips(g:CanvasRenderingContext2D,anchor:Anchor,
+  view:Pick<FaceView,'aperture'|'round'|'smile'>,source:'mesh'|'portrait') {
+  const {cx,cy,span,depth,angle,yaw,pitch}=anchor;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const still=source==='portrait';
   const open=clamp(view.aperture),round=clamp(view.round),smile=view.smile;
   const onset=ease(open,.02,.185);
-  const r=span*(.0485+.004*smile+.024*ease(open,0,.38)+.022*open-.023*round);
-  const h=(.008+.183*open+.016*round)*depth*ease(open,.016,.16);
-  const w=span*.0093;
+  const r=span*(still ? .063+.002*smile+.017*ease(open,0,.38)+.018*open-.015*round*onset
+    : .0485+.004*smile+.024*ease(open,0,.38)+.022*open-.023*round);
+  const h=(still ? .006+.166*open+.014*round : .008+.183*open+.016*round)*depth*ease(open,.016,.16);
+  const w=span*(still ? .0105 : .0093);
   const rho=span*.25;
   const ct=Math.cos(yaw),st=Math.sin(yaw);
   const cp=Math.cos(pitch),sp=Math.sin(pitch);
-  g.clearRect(0,0,g.canvas.width,g.canvas.height);
   const point=(x:number,y:number,layer=0):P=>{
     const phi=x*r/rho;
     const q=layer*span*.0023;
@@ -113,18 +132,17 @@ export function lips(g:CanvasRenderingContext2D,live:FaceMesh,view:FaceView,debu
     }
   };
   g.save();g.lineCap='round';g.lineJoin='round';
-  if(debug){
-    g.strokeStyle='#4869b9bb';g.lineWidth=1.3;g.beginPath();g.moveTo(...nose);g.lineTo(...chin);g.stroke();
-    for(const p of [nose,chin]){g.fillStyle='#4869b9';g.beginPath();g.arc(p[0],p[1],2,0,Math.PI*2);g.fill()}
-  }
+  if(still) g.globalAlpha*=.67+.22*onset;
   const aperture=()=>{
     g.beginPath();trace(-1,1,top);trace(1,-1,bot,0,false);g.closePath();
   };
-  const outline='#552537e9';
+  const outline=still ? '#5a3144db' : '#552537e9';
   if(h>.26){
     aperture();g.save();g.clip();
     const body=g.createLinearGradient(...point(0,top(0)),...point(0,bot(0)));
-    body.addColorStop(0,'#613746');body.addColorStop(.60,'#a65769');body.addColorStop(1,'#c47a86');
+    body.addColorStop(0,still ? '#7b4559' : '#613746');
+    body.addColorStop(.60,still ? '#b96f7c' : '#a65769');
+    body.addColorStop(1,still ? '#d5828b' : '#c47a86');
     g.fillStyle=body;g.fill();
     // Dorsum of the tongue: visible through the aperture from below.
     g.beginPath();trace(-1,1,u=>h*(.072+.20*u*u+.055*round),-.55);
@@ -133,7 +151,7 @@ export function lips(g:CanvasRenderingContext2D,live:FaceMesh,view:FaceView,debu
     tint.addColorStop(0,'#c8808d');tint.addColorStop(1,'#e79ea6');
     g.fillStyle=tint;g.fill();g.lineWidth=w*.56;g.strokeStyle='#7c3e4d99';g.stroke();
     if(open>.19){
-      g.globalAlpha=ease(open,.19,.41)*(1-.80*round);
+      g.globalAlpha=(still ? .78*g.globalAlpha : 1)*ease(open,.19,.41)*(1-.80*round);
       const tooth=Math.min(h*.235,span*.0168);
       g.beginPath();trace(-1,1,()=>-h,0);
       trace(1,-1,u=>top(0)+tooth*(1-.35*u*u),0,false);g.closePath();
@@ -159,6 +177,6 @@ export function lips(g:CanvasRenderingContext2D,live:FaceMesh,view:FaceView,debu
     }
   }
   g.beginPath();trace(-.5,-.18,x=>bot(0)+w*1.8-w*(x+.3)**2,1);
-  g.strokeStyle='#ffffffcc';g.lineWidth=w*.85;g.stroke();
+  g.strokeStyle=still ? '#ffffff50' : '#ffffffcc';g.lineWidth=w*.85;g.stroke();
   g.restore();
 }
