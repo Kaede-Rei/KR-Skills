@@ -17,7 +17,7 @@
 - 派工前查清已有交付，开会时聚焦未决问题，会后按项目更新日志，下次从尚未解决的事项接着跟进
 - 设计机器人桌面软件时，每次按 SerialArm-Core `main` 的最新提交核对工作区层级、控件和动效
 - 写裸机或 RTOS 固件时，理清谁来装配设备、谁来调度任务、哪些代码可以跨产品复用
-- 做技术视频时，让 GPT 白龙娘沿用同一声线讲解，用眼神和动作引导观众看实验，在读数和推导出现时让出画面
+- 做技术视频时，让 GPT 白龙娘沿用同一声线和固定立绘，关键读数和推导交给特写，回到人物时再换姿势
 
 ---
 
@@ -32,7 +32,7 @@
 | `project-management` | 派工、会议与会后项目跟进 | `谁还在等我` `会后更新项目日志` | 已核实的进展、待决问题、主持提纲、项目日志与首页总览 | [project-management](#project-management) |
 | `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 跟踪 SerialArm-Core 最新 `main`，按 Studio 的实际布局和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
 | `mcu-c-architecture` | 划分 MCU 固件的产品逻辑、设备接口与平台适配 | `评审这套电机驱动的分层` `给同一设备族接入第二种驱动` | 模块职责、装配关系、接口设计与 C 文件模板 | [mcu-c-architecture](#mcu-c-architecture) |
-| `gpt-chan` | 让白龙娘用固定声线配合技术演示 | `用 04 试读两句` `让白龙娘讲两组逆解` | 中文配音、口型与透视校准、Remotion 表演时间轴 | [gpt-chan](#gpt-chan) |
+| `gpt-chan` | 让白龙娘用固定声线配合技术演示 | `用 04 试读两句` `让白龙娘讲两组逆解` | 中文配音、立绘眼口定位、Remotion 出镜与特写时间轴 | [gpt-chan](#gpt-chan) |
 
 ## 推荐工作流
 
@@ -598,7 +598,9 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 按实际录音的停顿排字幕，用字幕编号选择出镜区间。已有干声时用 `track.py --voice` 估算开合，有逐音素时间和唇形时用 `--events`。两种输入选一种，最后再混入音乐和音效
 
-随附的[七格](gpt-chan/references/mouth/approved-07.png)用来核对嘴唇与鼻尖的相对位置，[十六帧](gpt-chan/references/mouth/approved-16.png)用来检查转头、眨眼和收口。这些署名的个人非商业试镜裁片仅供对照。角色原画与模型另行准备，推理引擎、权重、参考音和项目录音保存在仓库外
+同一段出镜用一张立绘，人物只动眼睛和嘴巴。比如开头用托掌引出问题，人物消失后推近针尖，让观众看清两次测量差在哪里。镜头恢复原构图时再换托颏立绘，接着问误差从哪儿来
+
+[固定立绘组件](gpt-chan/assets/StillPortrait.tsx)保存了五张定稿各自的眼口配置，PNG 由视频工程提供。随附的[七格](gpt-chan/references/mouth/approved-07.png)用来核对嘴唇与鼻尖的相对位置，[十六帧](gpt-chan/references/mouth/approved-16.png)用来检查眨眼、元音和收口。这些署名的个人非商业试镜裁片仅供对照。角色原画、推理引擎、权重、参考音和项目录音保存在仓库外
 
 [Skill 入口](gpt-chan/SKILL.md) · [口型与透视](gpt-chan/references/mouth.md) · [角色出处](gpt-chan/references/sources.md) · [分镜示例](gpt-chan/references/direction.md) · [Remotion 接入](gpt-chan/references/timeline.md) · [测试](gpt-chan/TEST_CASES.md)
 
@@ -685,10 +687,13 @@ KR-Skills/
 │   ├── agents/openai.yaml
 │   ├── assets/
 │   │   ├── Presenter.tsx
-│   │   └── ProfileMouth.ts
+│   │   ├── ProfileMouth.ts
+│   │   └── StillPortrait.tsx
 │   ├── scripts/
 │   │   ├── track.py
-│   │   └── test_track.py
+│   │   ├── test_track.py
+│   │   ├── test_presenter.ts
+│   │   └── test_portrait.ts
 │   └── references/
 │       ├── sources.md
 │       ├── direction.md
