@@ -33,12 +33,31 @@
 
 ## Remotion 参数检查
 
-使用 [时间轴示例](references/timeline.md) 的字段。假设第 6 条从 24.200 s 开始，第 7 条从 27.700 s 开始、到 30.800 s 结束。只选这两条，30 fps。
+使用 [时间轴示例](references/timeline.md) 的字段。假设第 6 条从 24.200 s 开始，第 7 条从 27.700 s 开始、到 30.800 s 结束。单测这两条时去掉 `focus`，添加 `lookCue: 7`，使用 30 fps
 
 - 预期出镜 `[726, 924)`，共 198 帧。单独试跑时使用 198 帧的短合成，将 `offset={726}` 传给组件，源镜头与声音从相同时间点裁入。原始绝对时间轴保留。
-- 取 `samplePresenter(track, frame, 30)`。725 和 924 均返回 `null`，726 为局部帧 0。831 开始转看演示，眼球先于头部。左右两种站位的凝视方向相反。没有人声时嘴部开合保持 0。
-- 倒序与随机读取相同帧，参数应与顺序读取一致。误用 25 fps 应明确报错。若上层渲染器带有物理状态，还要单独比对画面。
+- 取 `samplePresenter(track, frame, 30)`。725 和 924 均返回 `null`，726 为局部帧 0。831 帧开始给出视线参数，左右站位符号相反。平面立绘保留原眼神，不跟着移动头部。没有人声时嘴部开合保持 0
+- 按完整示例在第 8、9 条插入讲解特写。上一个人物段结束后逐帧检查，`samplePresenter` 应为 `null`。第 10 条首帧返回托颏立绘，`sampleContentFocus` 应为 `null`。直接换姿、换边或使用 `nodCue` 应报错
+- 倒序与随机读取相同帧，参数应与顺序读取一致。误用 25 fps 应明确报错
 - 实际出镜时检查表情、字幕和遮挡。只测参数时据实写「未渲染」，不把字幕总长度或遍历帧数当作已生成片长。
+
+## 眼口图层与切镜
+
+在已有 TypeScript、React、Remotion 的项目中建临时目录，按本技能的相对路径放入 `assets/` 与 `scripts/test_presenter.ts`、`scripts/test_portrait.ts`。不需要下载角色或录音。使用项目已有的 TypeScript 编译器
+
+```sh
+tsc --strict --skipLibCheck --module commonjs --target es2022 --jsx react-jsx --moduleResolution node --esModuleInterop --outDir build scripts/test_presenter.ts scripts/test_portrait.ts
+node build/scripts/test_presenter.js
+```
+
+[时间轴测试](scripts/test_presenter.ts) 在 24、30、60 fps 检查图层互斥、口型、眨眼、跳帧和定位稳定性。[像素测试](scripts/test_portrait.ts) 需要浏览器 Canvas 2D。在项目的浏览器测试入口导入并调用以下函数，失败会抛出异常
+
+```ts
+import {checkExpressionMasks} from './scripts/test_portrait';
+checkExpressionMasks();
+```
+
+逐张检查五种状态，透明图层中只有对应眼口区域可以出现像素。静音且不眨眼时整层透明。测试范围限于覆盖层，实际项目还要核对原稿尺寸、对位和最终构图
 
 ## 原试镜的口型复查
 
