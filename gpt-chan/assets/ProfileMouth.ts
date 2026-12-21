@@ -1,5 +1,5 @@
 // Atlas / LangCore ai-gpt, calibrated on the approved 6.6 s dialogue.
-// Draw on a dedicated 2D canvas immediately after rendering this frame's rig.
+// Use the same fixed neutral face mesh for the entire shot, with the jaw disabled.
 // See references/mouth.md for the reference angles and canvas transform.
 export interface FaceMesh {
   getPartPositions(id: string): {base: Float32Array; deformed: Float32Array} | null;
@@ -68,8 +68,8 @@ export function faceFrame(live:FaceMesh,view:FaceView) {
   // Fit to user-supplied art: left/right pupils (276.27,397.80), (377.74,367.92),
   // nose (316.75,418.56), chin (342.6,480), lip centre (331.0,444.0).
   // Solve M = N + a(C-N) + b(R-L). The local eye basis locates the lateral offset.
-  // Lower jaw motion should not pull the upper lip down with it.
-  const seam=.431-.009*view.aperture-.008*Math.sin(pitch);
+  // Opening changes the lip outlines, never the facial landmarks or the seam anchor.
+  const seam=.431-.008*Math.sin(pitch);
   const side=span*(.0302-.019*Math.sin(yaw+.093));
   const cx=mix(nose[0],chin[0],seam)+side*Math.cos(headRoll);
   const cy=mix(nose[1],chin[1],seam)+side*Math.sin(headRoll);
@@ -78,7 +78,7 @@ export function faceFrame(live:FaceMesh,view:FaceView) {
 }
 
 // Draw in surface coordinates. Each point of every contour is projected separately:
-// the receding lip is shorter, the near corner rolls around the cheek, the lower lip follows the jaw.
+// the receding lip is shorter, the near corner rolls around the cheek, the jaw stays fixed.
 export function lips(g:CanvasRenderingContext2D,live:FaceMesh,view:FaceView,debug=false){
   const {cx,cy,span,depth,cos,sin,yaw,pitch,nose,chin}=faceFrame(live,view);
   const open=clamp(view.aperture),round=clamp(view.round),smile=view.smile;
