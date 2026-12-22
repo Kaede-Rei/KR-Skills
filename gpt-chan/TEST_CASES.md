@@ -41,6 +41,14 @@
 - 倒序与随机读取相同帧，参数应与顺序读取一致。误用 25 fps 应明确报错
 - 实际出镜时检查表情、字幕和遮挡。只测参数时据实写「未渲染」，不把字幕总长度或遍历帧数当作已生成片长。
 
+## 随附立绘
+
+在没有试镜工程的新项目中，按[接入说明](references/timeline.md#接入)放好五张 PNG 和署名文件。对照[预览](assets/body-poses/poses-review.png)和[动作表](references/direction.md#出镜时选一张)，每次只渲染一个姿势
+
+- 省略 `pose` 时是托掌。预览第 03 格用 `02-think`，第 05 格用 `03-point`。五张单图都应能独立载入，尺寸均为 1086 × 1448
+- 原图、静音和开口三种状态下检查唇缝。收手保持闭眼，转身侧看保留原眼神，托颏开口时不要盖住指尖
+- 预览图和口型裁片不放进项目的 `public/` 也应能渲染。分享时核对[随图署名与使用范围](assets/body-poses/NOTICE.md)
+
 ## 眼口图层与切镜
 
 在已有 TypeScript、React、Remotion 的项目中建临时目录，按本技能的相对路径放入 `assets/` 与 `scripts/test_presenter.ts`、`scripts/test_portrait.ts`。不需要下载角色或录音。使用项目已有的 TypeScript 编译器

@@ -50,7 +50,9 @@ python -B scripts/track.py narration.srt beats.json aligned.json --fps 30 --even
 
 ## 接入
 
-把 [Presenter.tsx](../assets/Presenter.tsx)、[StillPortrait.tsx](../assets/StillPortrait.tsx)、[ProfileMouth.ts](../assets/ProfileMouth.ts) 和生成的 `track.json` 放在同一源码目录。五张原尺寸 PNG 由本地工程的 `public/body-poses/` 提供。保留原文件名和画幅。组件不会下载素材或启动视频生成模型
+1. 把 [Presenter.tsx](../assets/Presenter.tsx)、[StillPortrait.tsx](../assets/StillPortrait.tsx)、[ProfileMouth.ts](../assets/ProfileMouth.ts) 和生成的 `track.json` 放在同一源码目录
+2. 从 [assets/body-poses/](../assets/body-poses/) 复制本片用到的单张 PNG 和 [NOTICE.md](../assets/body-poses/NOTICE.md) 到 Remotion 工程的 `public/body-poses/`。自定义了公共资源目录时，在该目录下建 `body-poses/`。保留文件名、1086 × 1448 画幅和原有背景，避免眼口错位
+3. 按[动作对照表](direction.md#出镜时选一张)检查每个 `pose`。例如 `02-think` 对应 `staticFile('body-poses/02-think.png')`。未填 `pose` 时要备好 `01-present.png`。组件只读取本地文件，`poses-review.png` 不参与渲染
 
 ```tsx
 import type {ReactNode} from 'react';
