@@ -1,6 +1,14 @@
 # 白龙娘版本与出处
 
-取样于 2026-12-17。来源会更新，以下用固定提交说明这次核对的版本。若作品或用途变动，回到作者声明逐项确认。
+社区目录取样于 2026-12-17，解说立绘的使用范围于 2026-12-23 复核。若作品或用途变动，回到作者声明逐项确认
+
+## 随附的解说动作组
+
+[五张全身立绘和预览图](../assets/body-poses/NOTICE.md)以 ZipZipPipe 的 GPT 白龙娘为参考，逐张用 AI 重绘。托颏先定站位，托掌和指向沿用这个画幅，收手与转身侧看分别参考相邻两张定稿。预览图按同一比例排列了五张图
+
+按[作者的分享与二创说明](https://www.bilibili.com/video/BV1bARXBYEZz/)和 [Pixiv 作品说明](https://www.pixiv.net/artworks/148186519)，分享时标注 ZipZipPipe，仅限非商业使用。发布时可直接采用[随图署名示例](../assets/body-poses/NOTICE.md#分享与使用)。涉及广告、付费素材或平台激励时，另核对用途与授权
+
+角色原图和 LangCore 拆件没有随动作组分发。[两张口型对照图](mouth.md)是另一组试镜裁片，使用时另保留 LangCore 署名
 
 ## 截图中的常规立绘
 
@@ -12,7 +20,7 @@
 | [HABAI182/ai-girls-atlas](https://github.com/HABAI182/ai-girls-atlas/blob/d966e13f8415a366289b4d0391c2c0e2b0b4a406/data/assets.json) | `zipzippipe-pixiv-148186519-p03` 的 supplier 指向上一行，原图 9,828,690 字节 | [首页](https://github.com/HABAI182/ai-girls-atlas)点进 [GPT 页](https://github.com/HABAI182/ai-girls-atlas/blob/d966e13f8415a366289b4d0391c2c0e2b0b4a406/characters/gpt/README.md)，缩略图另有文件 |
 | [逐件声明](https://github.com/HABAI182/ai-girls-atlas/blob/d966e13f8415a366289b4d0391c2c0e2b0b4a406/THIRD_PARTY_NOTICES.md) | 两份目录记录的原图 SHA-256 均为 `c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157` | 此处比对清单字段。要认定本地文件相同，另算该文件的散列，截图、压缩预览不会匹配 |
 
-[作者关于分享与二创的说明](https://www.bilibili.com/video/BV1bARXBYEZz/)见视频简介。后面的 CC BY-NC-SA 声明明确提到鲸鱼娘。GPT 条目按 Atlas 的 `author_sharing_statement` 记录，不能由此推定明确的商业授权。画师、资料整理者、视频讨论者分开署名。
+Atlas 为 GPT 条目标注 `author_sharing_statement`。作者在同一组图中另行说明的 CC BY-NC-SA 4.0 针对 DeepSeek 鲸鱼娘，不能套用到 GPT 白龙娘
 
 ## StarPortX 的实际来源
 
