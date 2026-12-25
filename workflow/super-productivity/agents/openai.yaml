@@ -1,0 +1,3 @@
+interface:
+  display_name: "Super Productivity"
+  short_description: "通过桌面端本地接口查询、创建和维护个人任务、子任务与排期"
