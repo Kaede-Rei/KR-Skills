@@ -4,7 +4,7 @@
 
 ## 七格看位置
 
-![七格，保留原十二格图的编号](mouth/approved-07.png)
+![七格，保留原十二格图的编号](../../assets/expressions/mouth/approved-07.png)
 
 按原图从左到右、从上到下计数。图下的数字是原格号，两位数字都保留。每格 400 × 334。
 
@@ -16,7 +16,7 @@
 
 ## 十六帧看发音与闭口
 
-![6.6 秒中文试镜中确认的十六帧，按时间从左到右排列](mouth/approved-16.png)
+![6.6 秒中文试镜中确认的十六帧，按时间从左到右排列](../../assets/expressions/mouth/approved-16.png)
 
 每格 330 × 290。下表对应图片的四行，使用 `DragonDialogue` 局部帧号，第一帧为 0。原字幕时间轴偏移为 726 帧。表中的转头、点头和拉远只描述原试镜，后续出镜不用这些动作和时间点
 
@@ -31,7 +31,7 @@
 
 用角度接近的闭口帧核实嘴的位置，再核对开口宽度与圆唇。两组样本只供对照，不能按表循环播放。新对白按干声重新选取闭唇、开口、圆唇和停顿帧
 
-[固定立绘组件](../assets/StillPortrait.tsx) 在[随附的单张立绘](direction.md#出镜时选一张)上叠一层透明画布。两层使用同一尺寸和缩放。每张定稿各自记录唇缝中心、倾角、朝向和嘴周肤色。开口时只遮住原来的唇线，停顿时撤掉口型图层，露出原画。托颏时检查遮罩下缘有没有擦到指尖
+[固定立绘组件](../../assets/remotion/StillPortrait.tsx) 在[随附的单张立绘](direction.md#出镜时选一张)上叠一层透明画布。两层使用同一尺寸和缩放。每张定稿各自记录唇缝中心、倾角、朝向和嘴周肤色。开口时只遮住原来的唇线，停顿时撤掉口型图层，露出原画。托颏时检查遮罩下缘有没有擦到指尖
 
 - 托掌、托颏、指向各有独立的眼睑定位，指向的远侧眼单独画。收手沿用原稿的闭眼，侧看保留原眼神。眨眼不移动眉毛、眼眶或脸颊
 - 画面里的人物要放大或裁成胸像时，在构图阶段对两层一起裁切，整段保持同一取景。不要单独裁人物文件或逐帧重算头部大小
@@ -40,7 +40,7 @@
 
 ## 已有 LangCore 绑定的工程
 
-保留原有 `ai-gpt` 绑定时，可复用 [ProfileMouth.ts](../assets/ProfileMouth.ts)。在角色运行时副本里隐藏 `mouth_` 图层，禁用下颌与整脸联动，保留 `face_base` 和 `nose` 的中性网格。记录一次 `getPartPositions(id)` 的 `base`、`deformed` 数组副本，整段固定。模型中取鼻尖深色点 (560.695, 270.782)
+保留原有 `ai-gpt` 绑定时，可复用 [ProfileMouth.ts](../../assets/remotion/ProfileMouth.ts)。在角色运行时副本里隐藏 `mouth_` 图层，禁用下颌与整脸联动，保留 `face_base` 和 `nose` 的中性网格。记录一次 `getPartPositions(id)` 的 `base`、`deformed` 数组副本，整段固定。模型中取鼻尖深色点 (560.695, 270.782)
 
 ```ts
 import {lips} from './ProfileMouth';
@@ -55,4 +55,4 @@ lips(ink, frozenMesh, {
 
 `ink` 是独立透明口型层。`x, y` 表示模型点 (576, 39) 在画布上的像素坐标，`z` 为固定绘制比例。投影前确保眼距至少 75 像素、鼻尖到下巴至少 39 像素。调试时把第四个参数设为 `true` 查看鼻尖和下巴，导出前关闭。使用固定立绘组件时不要再叠加这套绑定
 
-两张图均为本地试镜渲染的脸部裁片。原画与人设为 [ZipZipPipe](https://www.pixiv.net/artworks/148186519)，角色拆件来自 [LangCore](https://github.com/Misakago/langcore-live2d-studio/blob/eb433788158fd100ab014bb8f872af3085455424/public/characters/ai-gpt/LICENSE.md)。仅用于署名的个人非商业试镜与对照，使用范围见[素材来源](sources.md)。
+两张图均为本地试镜渲染的脸部裁片。原画与人设为 [ZipZipPipe](https://www.pixiv.net/artworks/148186519)，角色拆件来自 [LangCore](https://github.com/Misakago/langcore-live2d-studio/blob/eb433788158fd100ab014bb8f872af3085455424/public/characters/ai-gpt/LICENSE.md)。仅用于署名的个人非商业试镜与对照，使用范围见[素材来源](../identity/sources.md)。

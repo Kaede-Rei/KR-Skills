@@ -1,10 +1,13 @@
-"""Small, offline smoke tests. Run python -B scripts/test_track.py."""
+"""Small, offline smoke tests. Run python -B tests/test_track.py."""
 import json
 import tempfile
 import unittest
 import wave
 from pathlib import Path
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "animation"))
 from track import compile_track
 
 

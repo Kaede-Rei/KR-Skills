@@ -1,5 +1,5 @@
 // Run in a browser with Canvas 2D. The transparent overlay needs no source images.
-import {drawExpression} from '../assets/StillPortrait';
+import {drawExpression} from '../assets/remotion/StillPortrait';
 
 type Bounds = [left: number, top: number, right: number, bottom: number];
 const regions: Record<string, {mouth: Bounds; eyes: Bounds[]}> = {

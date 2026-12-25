@@ -18,7 +18,7 @@
 ## 几种搭配
 
 - **仓库分析与实施**　目标模糊时从 `repo-analysis-intake` 开始。已明确要写计划时直接使用 `mini-step-plan`，复用适用于当前版本的上游证据。只做分析或规划时保持原工程不变
-- **项目协作**　`project-management` 核对日志、分工、群聊和交付。代用户传达时按 `gpt-chan` 的[传达口径](gpt-chan/references/dispatch.md)拟稿，由对应平台工具在授权范围内发送
+- **项目协作**　`project-management` 核对日志、分工、群聊和交付。代用户传达时按 `gpt-chan` 的[传达口径](gpt-chan/references/interaction/dispatch.md)拟稿，由对应平台工具在授权范围内发送
 - **机器人桌面软件**　按[版本选择](engineering/robotics/robot-desktop-ui/references/sources.md)获取设计标准。修改 Studio 本身时按新需求演进，其他工作台优先复用 Studio 的布局、控件和动效
 
 ## 白龙娘出镜与彩漫
@@ -27,8 +27,8 @@
 
 五张立绘基于 ZipZipPipe《AI 娘化》原画重绘，使用时标注原作者，仅供非商业使用。见[素材声明与署名示例](gpt-chan/assets/body-poses/NOTICE.md)
 
-- **技术讲解**　[04 声线](gpt-chan/references/voice.md) · [出镜调度](gpt-chan/references/direction.md) · [眼口与时间轴](gpt-chan/references/timeline.md) · [回归检查](gpt-chan/TEST_CASES.md)
-- **剧情彩漫**　[角色版本](gpt-chan/references/character-views.md) · [《帮我占的？》画风手册](gpt-chan/references/art-direction.md) · [分镜与剪辑](gpt-chan/references/comic-direction.md)
+- **技术讲解**　[04 声线](gpt-chan/references/voice/voice.md) · [出镜调度](gpt-chan/references/presentation/direction.md) · [眼口与时间轴](gpt-chan/references/presentation/timeline.md) · [回归检查](gpt-chan/TEST_CASES.md)
+- **剧情彩漫**　[角色版本](gpt-chan/references/comic/character-views.md) · [《帮我占的？》画风手册](gpt-chan/references/comic/art-direction.md) · [分镜与剪辑](gpt-chan/references/comic/comic-direction.md)
 
 ## 使用与维护
 

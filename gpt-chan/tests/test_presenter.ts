@@ -1,6 +1,6 @@
 // Run alongside the assets with TypeScript, React and Remotion from the target project.
-import {sampleContentFocus, samplePresenter, type PresenterTrack} from '../assets/Presenter';
-import {faceFrame, type FaceMesh} from '../assets/ProfileMouth';
+import {sampleContentFocus, samplePresenter, type PresenterTrack} from '../assets/remotion/Presenter';
+import {faceFrame, type FaceMesh} from '../assets/remotion/ProfileMouth';
 
 function check(ok: boolean, label: string) {
   if (!ok) throw new Error(label);

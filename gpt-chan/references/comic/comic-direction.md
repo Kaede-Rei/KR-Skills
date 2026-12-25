@@ -35,7 +35,7 @@
 | 书架 | 花册、笔 | 红皮书、杯、花瓶 | 过道 | 窗边桌椅 | ← 日光 |
 | 书架 | 机位 B ↑ | ↑ 从桌前看 | 过道 | 前排桌椅 | 窗 |
 
-从[大小姐肩后](art-direction/film/01-aisle-final.webp)看，窗在画面左，白龙娘在右。切到[桌前全景](art-direction/film/C01-aisle.webp)，窗和书架的画面位置换边。白龙娘始终坐在书架那排，旁边是空椅，过道对面才是窗边桌。用一次能看清桌椅的全景交代这个方向变化。若机位不清，可以在中间接[空椅与书杯](art-direction/film/C02-seat.webp)的视线落点。
+从[大小姐肩后](../../assets/comic/art-direction/film/01-aisle-final.webp)看，窗在画面左，白龙娘在右。切到[桌前全景](../../assets/comic/art-direction/film/C01-aisle.webp)，窗和书架的画面位置换边。白龙娘始终坐在书架那排，旁边是空椅，过道对面才是窗边桌。用一次能看清桌椅的全景交代这个方向变化。若机位不清，可以在中间接[空椅与书杯](../../assets/comic/art-direction/film/C02-seat.webp)的视线落点。
 
 画下一格前，写下三件事。
 
@@ -62,7 +62,7 @@
 
 > 午后图书馆，照 G40 留住人物脸上的柔光。接 C06，大小姐已把红皮书抱到身前，手臂搭在空椅背上。镜头沿用她俯身看向白龙娘的方向，前景留一小段椅背。她刚说完「诶～」，现在上眼睑落一点，嘴闭起来，嘴角轻轻上扬，等对方先开口。把书、缎带和肘的位置留下。画面左侧给两个小气泡留空。两声笑哼很轻，第二声落下后再等一拍，切双人镜。
 
-对照[上一格 C06](art-direction/film/C06-smile.webp) → [本格 HM](art-direction/film/HM.webp) → [下一格 LA 左上](art-direction/film/LA.webp)。如果这一格看起来像在生气，先对比眉心、瞳孔露出的面积与嘴角，保留原来的动作和机位。
+对照[上一格 C06](../../assets/comic/art-direction/film/C06-smile.webp) → [本格 HM](../../assets/comic/art-direction/film/HM.webp) → [下一格 LA 左上](../../assets/comic/art-direction/film/LA.webp)。如果这一格看起来像在生气，先对比眉心、瞳孔露出的面积与嘴角，保留原来的动作和机位。
 
 <a name="timing"></a>
 
@@ -72,20 +72,20 @@
 
 | 帧号 · 秒 | 画面 | 声音和观众此刻该看见的事 |
 |---|---|---|
-| 0 · 0.000 | [进馆](art-direction/film/00-entrance.webp) | 大小姐找座位，先不露白龙娘，左上只写「图书馆」 |
-| 48 · 2.000 | [背后走近](art-direction/film/01-aisle-final.webp) | 脚步跨过切点。先辨认出白龙娘和空椅，再看桌上的东西 |
-| 96 · 4.000 → 126 · 5.250 | [桌前](art-direction/film/C01-aisle.webp) → [空位插格](art-direction/film/C02-seat.webp) | 交代座位和两位的版本，观众看清是谁准备了书和咖啡 |
-| 148 · 6.167 → 183 · 7.625 | [俯身问](art-direction/film/C03-ask.webp) → [抬眼](art-direction/film/C04-look.webp) | 6.333–7.583「帮我占的？」接 7.667–8.292「嗯。」 |
-| 194 · 8.083 | [拿书插格](art-direction/film/C05-lift.webp) | 回应还没结束，手先去拿书。到下一次切画面留了 31 帧 |
-| 225 · 9.375 | [抱书](art-direction/film/C06-smile.webp) | 9.417–10.333「诶～」。看她的眼神先从书回到人 |
-| 252 · 10.500 | [眯眼轻笑](art-direction/film/HM.webp) | 10.708–11.458「哼哼～」。留出约 0.46 秒让笑意停住 |
-| 286 · 11.917 | [双人镜](art-direction/film/LA.webp) | 白龙娘这时才说「不过……」。观众已知道她为什么会想多 |
+| 0 · 0.000 | [进馆](../../assets/comic/art-direction/film/00-entrance.webp) | 大小姐找座位，先不露白龙娘，左上只写「图书馆」 |
+| 48 · 2.000 | [背后走近](../../assets/comic/art-direction/film/01-aisle-final.webp) | 脚步跨过切点。先辨认出白龙娘和空椅，再看桌上的东西 |
+| 96 · 4.000 → 126 · 5.250 | [桌前](../../assets/comic/art-direction/film/C01-aisle.webp) → [空位插格](../../assets/comic/art-direction/film/C02-seat.webp) | 交代座位和两位的版本，观众看清是谁准备了书和咖啡 |
+| 148 · 6.167 → 183 · 7.625 | [俯身问](../../assets/comic/art-direction/film/C03-ask.webp) → [抬眼](../../assets/comic/art-direction/film/C04-look.webp) | 6.333–7.583「帮我占的？」接 7.667–8.292「嗯。」 |
+| 194 · 8.083 | [拿书插格](../../assets/comic/art-direction/film/C05-lift.webp) | 回应还没结束，手先去拿书。到下一次切画面留了 31 帧 |
+| 225 · 9.375 | [抱书](../../assets/comic/art-direction/film/C06-smile.webp) | 9.417–10.333「诶～」。看她的眼神先从书回到人 |
+| 252 · 10.500 | [眯眼轻笑](../../assets/comic/art-direction/film/HM.webp) | 10.708–11.458「哼哼～」。留出约 0.46 秒让笑意停住 |
+| 286 · 11.917 | [双人镜](../../assets/comic/art-direction/film/LA.webp) | 白龙娘这时才说「不过……」。观众已知道她为什么会想多 |
 
 这 12 秒可以拿来检查节奏。静音看，能否明白她拿的是哪本书、在等谁回答。只听人声，能否听见从试探、轻笑到抢先解释的转折。觉得赶，先找被挤掉的动作或反应，再调局部时长。新故事按表演重定时间。
 
 ### 另一处停顿 · 从第一笔到第三十七次
 
-[合书后拿出书签](art-direction/film/LD.webp) → [书签底图](art-direction/film/Bookmark.webp)叠[执笔手](art-direction/film/Claude-pen.webp) → [次日全景](art-direction/film/LE.webp) → [窗外换季](art-direction/film/SE.webp)。
+[合书后拿出书签](../../assets/comic/art-direction/film/LD.webp) → [书签底图](../../assets/comic/art-direction/film/Bookmark.webp)叠[执笔手](../../assets/comic/art-direction/film/Claude-pen.webp) → [次日全景](../../assets/comic/art-direction/film/LE.webp) → [窗外换季](../../assets/comic/art-direction/film/SE.webp)。
 
 第一笔在 52.208 秒切入，写完、抬笔，让横画留在纸上。53.625 秒才切「次日」，到 55.625 秒再换下一格。观众先弄懂她在计数，再看到七个「正」另加两笔，才知道为什么是三十七次。
 

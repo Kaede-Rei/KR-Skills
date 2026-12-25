@@ -13,21 +13,21 @@
 
 ### GPT · 成年白龙娘
 
-- **线上。** [GPT 娘设定图](https://aigengtu.com/GPT%E5%A8%98#chr-designs) · [角色出处](https://aigengtu.com/GPT%E5%A8%98#chr-origins) · [ZipZipPipe 的龙娘三视图](https://www.bilibili.com/opus/1238613841710940181)。原帖第 1 张是 GPT，后两张是 Image 2 和 Codex。常规立绘见 [B 站原帖第 7 张](https://www.bilibili.com/opus/1233069202138464289)和 [Pixiv《AI 娘化》](https://www.pixiv.net/artworks/148186519)。张次、存档与其他衍生版本见[溯源记录](sources.md)。
-- **正面。** 对照[五姿势预览](../assets/body-poses/poses-review.png)看头身、白紫立领长裙、长垂袖、腕饰、腰间双结与银链。头顶是向上弯的白色分节龙角，银白长发有浅紫层次，尖耳、淡紫瞳、结饰和细坠彼此分开。
-- **侧面。** 看[抬眼的 C04](art-direction/film/C04-look.webp)和[近景 WF](art-direction/film/WF.webp)。先放好额头、鼻尖与下巴，再缩短远眼和唇线。角根、耳根与发际要跟着头转，身体朝向可以暂时不变。
-- **背面。** 看[从过道走近](art-direction/film/01-aisle-final.webp)。用两只角和肩线定头颈方向。白紫翼骨从肩背伸出，浅紫翼膜折在身后，长发顺背垂落。落座时核对翼根、发束和椅背谁挡住谁。白鳞长尾可以被桌椅挡住，尾根不会从裙侧或椅背冒出。
+- **线上。** [GPT 娘设定图](https://aigengtu.com/GPT%E5%A8%98#chr-designs) · [角色出处](https://aigengtu.com/GPT%E5%A8%98#chr-origins) · [ZipZipPipe 的龙娘三视图](https://www.bilibili.com/opus/1238613841710940181)。原帖第 1 张是 GPT，后两张是 Image 2 和 Codex。常规立绘见 [B 站原帖第 7 张](https://www.bilibili.com/opus/1233069202138464289)和 [Pixiv《AI 娘化》](https://www.pixiv.net/artworks/148186519)。张次、存档与其他衍生版本见[溯源记录](../identity/sources.md)。
+- **正面。** 对照[五姿势预览](../../assets/body-poses/poses-review.png)看头身、白紫立领长裙、长垂袖、腕饰、腰间双结与银链。头顶是向上弯的白色分节龙角，银白长发有浅紫层次，尖耳、淡紫瞳、结饰和细坠彼此分开。
+- **侧面。** 看[抬眼的 C04](../../assets/comic/art-direction/film/C04-look.webp)和[近景 WF](../../assets/comic/art-direction/film/WF.webp)。先放好额头、鼻尖与下巴，再缩短远眼和唇线。角根、耳根与发际要跟着头转，身体朝向可以暂时不变。
+- **背面。** 看[从过道走近](../../assets/comic/art-direction/film/01-aisle-final.webp)。用两只角和肩线定头颈方向。白紫翼骨从肩背伸出，浅紫翼膜折在身后，长发顺背垂落。落座时核对翼根、发束和椅背谁挡住谁。白鳞长尾可以被桌椅挡住，尾根不会从裙侧或椅背冒出。
 
 ### Claude · 大小姐
 
 - **线上。** [Claude 娘设定图](https://aigengtu.com/Claude%E5%A8%98#chr-designs) · [角色出处](https://aigengtu.com/Claude%E5%A8%98#chr-origins)。这部片沿用 ZipZipPipe 的橘发太阳花形象。检索时也可用「克劳德娘」「Anthropic Claude」。
-- **正面。** [G37 全身](art-direction/good/37-ClaudeTea.webp)定披肩、深色长裙、金链、裙摆与深色金花鞋。[修订后的 G38](art-direction/good/38-ClaudeCount.webp)定肩胸与腰线。暖白衬衣在门襟两侧留松量，布褶到腰封才收紧。不要把白龙娘的白色结饰鞋移过来。
-- **侧面。** 看[抱书 C06](art-direction/film/C06-smile.webp)和[抿嘴轻笑 HM](art-direction/film/HM.webp)。杏橘长发、琥珀瞳、太阳花发饰、深色蝴蝶结、浅色缎带和金色流苏耳坠共同决定轮廓。先看眉眼和耳朵的相对位置，再让发束遮掉远侧细节。
-- **背面。** 用[进馆](art-direction/film/00-entrance.webp)与[越肩](art-direction/film/01-aisle-final.webp)核对头发长度、发花、披肩太阳纹和缎带。花和蝴蝶结固定在人物自己的同一侧。正拍与背拍时它们在画面中的位置会变，别把整张脸连同发饰水平翻转。
+- **正面。** [G37 全身](../../assets/comic/art-direction/good/37-ClaudeTea.webp)定披肩、深色长裙、金链、裙摆与深色金花鞋。[修订后的 G38](../../assets/comic/art-direction/good/38-ClaudeCount.webp)定肩胸与腰线。暖白衬衣在门襟两侧留松量，布褶到腰封才收紧。不要把白龙娘的白色结饰鞋移过来。
+- **侧面。** 看[抱书 C06](../../assets/comic/art-direction/film/C06-smile.webp)和[抿嘴轻笑 HM](../../assets/comic/art-direction/film/HM.webp)。杏橘长发、琥珀瞳、太阳花发饰、深色蝴蝶结、浅色缎带和金色流苏耳坠共同决定轮廓。先看眉眼和耳朵的相对位置，再让发束遮掉远侧细节。
+- **背面。** 用[进馆](../../assets/comic/art-direction/film/00-entrance.webp)与[越肩](../../assets/comic/art-direction/film/01-aisle-final.webp)核对头发长度、发花、披肩太阳纹和缎带。花和蝴蝶结固定在人物自己的同一侧。正拍与背拍时它们在画面中的位置会变，别把整张脸连同发饰水平翻转。
 
 ## 从正面换到背面
 
-对照[走近时的背影](art-direction/film/01-aisle-final.webp)与[桌前的双人全景](art-direction/film/C01-aisle.webp)。先在纸上标出「书架、白龙娘、空椅、过道、另一排桌、窗」的相邻关系。机位转到桌前，窗由画面左边换到右边，白龙娘仍坐在书架一侧。把座位当作房间中的点，把结饰当作头上的点。只有前者固定在房间里，后者要跟着头一起转。
+对照[走近时的背影](../../assets/comic/art-direction/film/01-aisle-final.webp)与[桌前的双人全景](../../assets/comic/art-direction/film/C01-aisle.webp)。先在纸上标出「书架、白龙娘、空椅、过道、另一排桌、窗」的相邻关系。机位转到桌前，窗由画面左边换到右边，白龙娘仍坐在书架一侧。把座位当作房间中的点，把结饰当作头上的点。只有前者固定在房间里，后者要跟着头一起转。
 
 画第三位角色时也先做一张简短的记录。示例中明确区分可见的事实、补画的推断与画面选择。
 
@@ -53,4 +53,4 @@
 
 - **锚点变了。** 去掉网址末尾的 `#chr-designs` 或 `#chr-origins`，在角色页找「设定图」「三视图」「形象创作者」。单页改名时退回角色百科查产品名和别名。
 - **整站打不开。** 可检索「梗鲸 AI 娘化角色百科」「ZipZipPipe 龙娘三视图 1238613841710940181」「ZipZipPipe AI 娘化 148186519」。本片人物按上面两张角色记录和[本地画风手册](art-direction.md)续画。其他人物若只剩正面图，先记录可见部分，未确认的背面保留推定标记。
-- **要分发素材。** 站上能看到一张图，只能证明它被收录。把创作者原图、社区补图和项目自绘分开记，按[使用范围与署名](sources.md)逐件核对。这里保留页面索引与项目内的例图，未打包网站图片。
+- **要分发素材。** 站上能看到一张图，只能证明它被收录。把创作者原图、社区补图和项目自绘分开记，按[使用范围与署名](../identity/sources.md)逐件核对。这里保留页面索引与项目内的例图，未打包网站图片。

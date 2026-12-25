@@ -7,9 +7,9 @@
 从 Skill 根目录运行。使用 Python 3.10+ 标准库。输出使用新文件名，保留已有轨道。
 
 ```sh
-python -B scripts/track.py narration.srt beats.json track.json --fps 30
-python -B scripts/track.py narration.srt beats.json with-voice.json --fps 30 --voice narration.wav
-python -B scripts/track.py narration.srt beats.json aligned.json --fps 30 --events lips.json
+python -B scripts/animation/track.py narration.srt beats.json track.json --fps 30
+python -B scripts/animation/track.py narration.srt beats.json with-voice.json --fps 30 --voice narration.wav
+python -B scripts/animation/track.py narration.srt beats.json aligned.json --fps 30 --events lips.json
 ```
 
 选择其中一种。输入 `beats.json` 例子如下。
@@ -50,8 +50,8 @@ python -B scripts/track.py narration.srt beats.json aligned.json --fps 30 --even
 
 ## 接入
 
-1. 把 [Presenter.tsx](../assets/Presenter.tsx)、[StillPortrait.tsx](../assets/StillPortrait.tsx)、[ProfileMouth.ts](../assets/ProfileMouth.ts) 和生成的 `track.json` 放在同一源码目录
-2. 从 [assets/body-poses/](../assets/body-poses/) 复制本片用到的单张 PNG 和 [NOTICE.md](../assets/body-poses/NOTICE.md) 到 Remotion 工程的 `public/body-poses/`。自定义了公共资源目录时，在该目录下建 `body-poses/`。保留文件名、1086 × 1448 画幅和原有背景，避免眼口错位
+1. 把 [Presenter.tsx](../../assets/remotion/Presenter.tsx)、[StillPortrait.tsx](../../assets/remotion/StillPortrait.tsx)、[ProfileMouth.ts](../../assets/remotion/ProfileMouth.ts) 和生成的 `track.json` 放在同一源码目录
+2. 从 [assets/body-poses/](../../assets/body-poses/) 复制本片用到的单张 PNG 和 [NOTICE.md](../../assets/body-poses/NOTICE.md) 到 Remotion 工程的 `public/body-poses/`。自定义了公共资源目录时，在该目录下建 `body-poses/`。保留文件名、1086 × 1448 画幅和原有背景，避免眼口错位
 3. 按[动作对照表](direction.md#出镜时选一张)检查每个 `pose`。例如 `02-think` 对应 `staticFile('body-poses/02-think.png')`。未填 `pose` 时要备好 `01-present.png`。组件只读取本地文件，`poses-review.png` 不参与渲染
 
 ```tsx

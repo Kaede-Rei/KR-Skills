@@ -1,6 +1,6 @@
 // Atlas / LangCore ai-gpt, calibrated on the approved 6.6 s dialogue.
 // Use the same fixed neutral face mesh for the entire shot, with the jaw disabled.
-// See references/mouth.md for the reference angles and canvas transform.
+// See references/presentation/mouth.md for the reference angles and canvas transform.
 export interface FaceMesh {
   getPartPositions(id: string): {base: Float32Array; deformed: Float32Array} | null;
 }
