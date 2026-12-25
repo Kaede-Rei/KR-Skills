@@ -1,2 +1,3 @@
-display_name: Paper Deep Read
-short_description: Read technical papers English-first with plain-English explanations, Chinese deep reasoning, and strict claim boundaries
+interface:
+  display_name: "Paper Deep Read"
+  short_description: "Explain English papers in plain English and Chinese"

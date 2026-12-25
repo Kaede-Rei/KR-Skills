@@ -32,7 +32,7 @@ Use this skill for requests such as
 
 Do not require the user to provide a complete analysis specification before inspecting the repository
 
-## 1 Repository first
+## Repository first
 
 Before asking clarification questions inspect the directly available repository evidence
 
@@ -58,160 +58,15 @@ The purpose of this first inspection is to generate better questions
 
 If the user provided multiple repositories, branches or versions, perform only enough initial comparison to expose the meaningful differences before asking what they care about
 
-## 2 Generate candidate intentions
+## Identify the goal
 
-Based on actual repository evidence identify up to three likely analysis directions
+Infer up to three plausible goals from the evidence. If several plausible goals would lead to different work, use the [examples by intent](references/intentions.md) to narrow the choice. Skip clarification when the task is clear.
 
-Typical intent categories include
+## Resolve remaining ambiguity
 
-### Context recovery
+When a choice affects the answer, follow the [clarification examples and limits](references/clarification.md). Ask one decision at a time, grounded in the repository. Check the desired depth and scope only when unresolved. Stop once the goal is clear. Usually one or two turns suffice. After three, give the strongest supported analysis unless the remaining ambiguity poses a material risk of solving the wrong problem.
 
-Determine
-
-- what the project currently does
-- what has already been completed
-- what remains unfinished
-- what changed recently
-- where development should resume
-
-### Correctness review
-
-Determine whether the current
-
-- architecture
-- algorithm
-- control flow
-- interfaces
-- configuration
-- assumptions
-
-appear technically correct
-
-### Failure diagnosis
-
-Investigate
-
-- runtime errors
-- incorrect behavior
-- build failures
-- integration failures
-- hardware/software inconsistencies
-
-Use `systematic-debugging` when available
-
-### Architecture or integration decision
-
-Analyze questions such as
-
-- how two repositories should be integrated
-- whether an existing abstraction is appropriate
-- whether a component should be reused or replaced
-- how functionality should be migrated
-
-### Repository quality
-
-Inspect when relevant
-
-- maintainability
-- duplicated implementations
-- CI
-- tests
-- documentation
-- dependency organization
-- version management
-
-### Next-step decision
-
-Determine the smallest high-value next action based on the current state
-
-## 3 Ask one question at a time
-
-Never start with a long questionnaire
-
-Ask at most one decision question per response
-
-Prefer choices derived from repository evidence rather than generic categories
-
-A good first question has this shape
-
-```text
-我初步看下来，目前最值得继续追的是三个方向
-
-A 恢复项目状态：现在已经做到哪、哪些还没完成
-B 检查实现正确性：当前架构和关键逻辑有没有明显问题
-C 决定下一步：接下来应该优先推进什么
-D 我也不确定，你继续替我筛
-
-你现在更接近哪一个
-```
-
-Always provide an uncertainty option such as
-
-- 我也不知道
-- 你替我判断
-- 都不是
-
-If the user chooses uncertainty, inspect further and propose more concrete questions
-
-Never respond with only
-
-```text
-请详细描述你的需求
-```
-
-when repository evidence can be used to narrow the problem
-
-## 4 Determine desired action depth
-
-Once the primary question is approximately known, determine how far the user wants the task to proceed if this is not already clear
-
-Use a compact choice such as
-
-```text
-你希望我做到哪一层
-
-1 只分析并给结论
-2 分析后给出推荐方案
-3 分析后生成实施步骤
-4 能直接修改的就继续完成
-```
-
-Infer this from the user's request whenever possible
-
-Do not ask when the answer is already obvious
-
-If the user asks to modify or complete the repository directly, do not stop at a recommendation merely to ask whether to continue
-
-## 5 Ask scope only when necessary
-
-Only ask a scope question when different scopes would materially change the result
-
-Possible scopes include
-
-- entire repository
-- recent changes
-- one branch
-- one module
-- one feature
-- two branches
-- two repositories
-
-Do not ask the user to select scope when the repository link, conversation context, branch, error, file or previous work already identifies it
-
-## 6 Maximum clarification budget
-
-Default maximum
-
-- 3 clarification turns
-- 1 question per turn
-
-Most requests should require only 1 or 2
-
-Exceed this only when continuing without clarification would create a meaningful risk of solving the wrong problem
-
-If the user still cannot define the goal after the clarification budget, stop asking and provide the most useful evidence-based analysis you can, clearly separating facts, interpretations and unresolved uncertainty
-
-## 7 Analysis contract
+## Analysis contract
 
 Before deep analysis internally establish
 
@@ -225,7 +80,7 @@ If these are sufficiently clear, stop asking questions and begin analysis
 
 Do not require the user to formally approve an analysis contract unless a major ambiguity remains
 
-## 8 Compare relevant implementations on GitHub
+## Compare relevant implementations on GitHub
 
 After the initial repo inspection identifies the capability or approach in question, search GitHub before judging a technical choice or recommending a change. Check the project's own code and declared dependencies to see what is already reusable. If the goal is still too broad, narrow it first. For project status or a purely local fact, use repository evidence alone unless the user asks for external comparison. Honor an explicit offline or local-only scope
 
@@ -236,7 +91,7 @@ After the initial repo inspection identifies the capability or approach in quest
 
 Reuse already verified evidence for the same question and fill only gaps that affect the conclusion. If the search found no suitable match, state the decisive mismatch or scope checked. If access was limited, state the gap and continue with the repository evidence
 
-## 9 Analysis output
+## Analysis output
 
 Open with the answer to the user's question. Follow with the few findings that explain it, placing file, commit, runtime or GitHub evidence next to the claim it supports. Mark interpretations and unresolved uncertainty where they affect the answer
 
@@ -244,7 +99,7 @@ When GitHub evidence informs the decision, name the best upstream fit and the pa
 
 If the user requested execution and the modification is sufficiently clear, continue to implementation
 
-## 10 Handoff rules
+## Handoff rules
 
 Use `systematic-debugging` when the primary goal becomes failure diagnosis
 

@@ -41,26 +41,7 @@ For a bug or unexpected behavior, first apply the root-cause investigation from 
 
 ### Research each key technical decision on GitHub
 
-Before choosing a path or size, identify the decisions that affect implementation or verification, including failure handling, ownership and integration. Check what the project, standard library, platform and installed dependencies already provide
-
-Skip GitHub for a fixed edit only when all of the following hold. Cite the local evidence and omit upstream fields in that case, regardless of task size
-
-- The user specified the exact change and did not request research
-- Local sources establish the entry point and a check that distinguishes the intended result from the old behavior
-- No technical choice remains, including external behavior, versions, compatibility and failure handling
-
-Search GitHub separately for each key decision, including when the local reading suggests custom work. Look beyond current dependencies when an independent implementation could fill a gap. Honor an explicit offline or local-only scope and identify any resulting evidence gap
-
-- Search separately by capability, failure mode and dependency version using GitHub search, `gh search`, or web search scoped to GitHub. Use public terms for private project contexts. Start with the official project, framework or standard maintainer, or original authors. When the natural upstream covers only part of a decision, search for maintained implementations of the uncovered part
-- Open the relevant source, tests, documentation or release and check actual behavior, version and API compatibility, integration and maintenance cost, and license when adding a dependency or copying code. Use repository ownership and first-party evidence to establish authority
-- Decide what to reuse as-is, what needs a thin adapter, what is useful as a reference, and what remains local. Prefer the closest sufficient implementation. Propose new local code only for a concrete mismatch with a checked option or a project-specific responsibility the upstream leaves to its caller
-- Cover all key decisions before selecting steps. One repo can support several decisions when specific evidence covers each one. If a step introduces an uncovered material decision, check it first and update the basis before returning the plan
-
-Carry each decision into the draft with its inspected evidence, reuse boundary, local gap and implementing step. Keep this correspondence in the plan itself, using matching decision names or links rather than a second tracking document. A local symptom, search-result title or list of repository links is not a substitute for a checked upstream behavior. Cite only what the inspected source supports and label the project's proposed extension separately
-
-Carry forward verified evidence from `repo-analysis-intake` or the conversation for the same decision and compatible version. Search again to fill coverage gaps or recheck outdated evidence. If you did not find a usable match, name the strongest options or meaningful search scope and the disqualifying gap. If access failed, report the affected decision and treat the reuse conclusion as provisional
-
-Complete this search while preparing the plan. If a concrete uncertainty still blocks implementation, apply the investigation step gate
+Apply the [reuse and evidence checks](references/upstream.md) before choosing a path. Carry forward compatible evidence from intake. Check each uncovered choice, including integration and failure behavior. Record the upstream behavior, local gap and owning step. Honor offline scope and identify evidence gaps. Omit external research for a fixed edit only when the user specified the exact change without asking for research, local evidence identifies the entry point and distinguishing check, and no technical decision remains.
 
 ### Resolve competing approaches
 
@@ -82,7 +63,7 @@ Show the size, its full name and one concrete reason near the top of every plan,
 
 Treat already completed capabilities as baseline evidence. When revising a plan with execution history, preserve completed items and size only remaining work
 
-Use [COMPACT_TEMPLATE.md](COMPACT_TEMPLATE.md) for Compact and [STEP_TEMPLATE.md](STEP_TEMPLATE.md) for Full. Honor an explicit user format
+Use [COMPACT_TEMPLATE.md](assets/COMPACT_TEMPLATE.md) for Compact and [STEP_TEMPLATE.md](assets/STEP_TEMPLATE.md) for Full. Honor an explicit user format
 
 ## Step deletion test
 
@@ -94,111 +75,17 @@ If yes, remove it from the main plan or move it to Later Optional
 
 Do not create separate main steps for routine build, documentation, commit, formatting, inspection, reporting, code reading, architecture understanding, or locating modification points when they can be part of the relevant implementation step
 
-## Investigation step gate
+## Unresolved questions
 
-A standalone investigation step is allowed only when all are true
+For a blocking uncertainty, use the [investigation, evidence and experiment criteria](references/investigation.md). Exhaust existing evidence first. A separate step needs a concrete question, an observable result and an implementation decision that depends on that result.
 
-- a concrete uncertainty blocks implementation
-- normal inspection inside the implementation step is insufficient
-- the investigation has a specific question to answer
-- the investigation has an explicit exit condition
-- resolving it will directly determine the next implementation action
+## Revising a plan
 
-Do not create vague steps such as
+When updating existing work, apply the [plan change budget](references/revision.md). Preserve completed work, change only the blocked portion and keep optional discoveries outside the current progress count.
 
-- analyze the project
-- understand the code
-- design the solution
-- inspect the architecture
+## Write the plan
 
-unless one of them satisfies the gate above
-
-## Minimum evidence ladder
-
-Use the lowest-cost evidence that can directly establish the current completion criterion
-
-Default ladder
-
-1. static inspection or configuration validation
-2. existing unit or component tests
-3. build, lint or compile checks
-4. simulation, replay, recorded dataset, CSV or rosbag
-5. bench or subsystem hardware test
-6. full real-machine test
-
-Do not move to a more expensive evidence level when a lower level already proves the required criterion
-
-A higher level is justified only when the completion criterion depends on behavior that the lower level cannot establish
-
-Reuse one valid dataset or experiment for multiple checks whenever technically sound
-
-Plan verification with existing checks, direct commands or disposable probes. When a short command and expected result establish the criterion, put those next to the change. Keep existing test assets in place. The final change must contain no new test files, fixtures, harnesses or `tests/` directory, including tests written outside that directory. Use inline or temporary probes for gaps and clean up any temporary files created for verification before delivery
-
-## Experiment gate
-
-Default to zero or one hardware experiment per capability
-
-Add another experiment only when all are true
-
-- existing tests, static checks, simulation, recorded data, CSV or rosbag cannot establish the result
-- the experiment directly proves a current completion criterion
-- the experiment is not merely useful for future research or optimization
-
-## Plan change budget
-
-During execution, new findings must not automatically cause a full plan rewrite
-
-For every newly discovered item ask
-
-> Does this block the current goal or invalidate the current plan
-
-If no
-
-- move it to Later Optional
-- do not change current progress counting
-
-If yes
-
-- record the evidence
-- make the smallest incremental plan change required
-- preserve completed steps
-- preserve still-valid future steps
-- add, split, or revise only the minimum blocked portion
-
-A plan may grow from S to M or M to L when evidence requires it, but it must not be replaced by a new large plan merely because new optional work was discovered
-
-## Execution prompt contract
-
-Write each step as a task-specific instruction that can serve as its Codex prompt. Name the change, the actual file or interface when established, and the check that proves the result. Include the chosen upstream reference in the step when the executor needs it
-
-### Make each step implementable
-
-For each unfinished step, explain the observable capability delivered and enough of the change that the executor does not have to choose a new architecture before starting
-
-- Locate the responsible existing files, functions, interfaces or configuration. Describe what stays in use and which checked upstream behavior is reused, adapted or only referenced. Mark new names or interfaces as proposed, rather than implying they already exist
-- State how the behavior changes. Include the relevant algorithm or data transformation, producer/consumer connection, state transition, persistence or compatibility rule, and failure handling when that behavior is part of the task. Select the details this step actually needs, not a fixed inventory for every change
-- Split coordinated changes into concrete subitems under the same capability when this makes the implementation clear. A single sentence such as “add interlocks”, “improve replay” or “tighten requests” is insufficient when several entry points or distinct behaviors must change
-- Pair the change with a concrete input or fault, an existing check or executable verification method, and an observable expected result. A command alone, “run regression” or “verify it works” is insufficient. Use established tolerances or identify a material threshold still to be supplied; do not invent acceptance numbers
-- Name the prerequisite interface or output, relevant constraints and any unresolved blocker the executor needs. Show how the next step uses the result. Preserve existing contracts unless the task requires changing them
-
-Choose Compact or Full to control presentation length, not completeness. Compact can combine these details into one item and its check; Full should preserve useful implementation detail in subitems. Do not shorten an already useful plan merely to reduce the number of lines. A request for a complete plan covers the whole requested capability even if the first implementation batch is smaller
-
-For `步骤.md` and agent execution plans, put one shared execution note at the end. The handoff consists of the chosen step and this note. Keep each required input, check and expected outcome in the step, even if a separate acceptance section summarizes the combined result. Give the common instructions below once and use separate copyable blocks only on request. A chat recommendation can end after the verifiable steps
-
-- Execute the selected step and read its directly relevant code, tests and configuration before editing. Reuse current interfaces and follow local naming, code, comment, logging and error-handling conventions
-- Make the smallest change that fully satisfies the selected step and preserves existing behavior. Start with project code, the standard library, platform features or current dependencies. Expand only for a concrete gap in a supported flow. Keep refactors and documentation outside the edit unless required by the task. Create or switch branches, commit or push only when explicitly requested
-- Use existing checks or one-off commands. Remove temporary verification artifacts created by the work before delivery and leave no new test files, fixtures, harnesses or `tests/` directory. Report changed files, actual commands and results, and any unverified criteria. Mark completion or PASS only with fresh evidence
-- In natural-language explanations, new Markdown and reports, use no Chinese full stops anywhere and put no punctuation at the end of any paragraph. Preserve code, commands, configuration and existing comment syntax
-- During authorized execution, use `requesting-code-review` for important changes and `verification-before-completion` before claiming completion when available and within scope
-- Keep optional discoveries outside current progress. Preserve completed work and revise only the steps affected by evidence that blocks the plan
-
-## Plan presentation
-
-Start with a single title named for the task. In the opening give the recommended approach and intended result, followed by the decisive local evidence and any applicable GitHub evidence. Keep links with the claim they support. Put implementation steps immediately after this context and place each verification with its change
-
-In `方案依据`, give each key decision its own entry showing the checked upstream, the part that can be reused or adapted, the exact work the project still owns and the step that implements the decision. For every proposed upstream reuse, give the GitHub owner and repository name, what the project does, the version, branch or commit checked, a repository link and a link to the evidence for the reusable capability. Include license or maintenance when they affect adoption. If a candidate is only a reference, say what is transferable. When selecting a local solution over upstream alternatives, explain the mismatch or missing evidence. A short plan can cover a single decision in one bullet
-
-Compact uses a short list of steps. Full uses the same reading order and adds technical details, dependencies or cross-step acceptance only where those details help execution. Track a step's status in its own checklist item when needed. Omit empty sections, duplicate progress tables and repeated summaries. Add later work only when there is something concrete worth tracking
+Apply the [execution prompt and presentation rules](references/delivery.md) to the selected template. Lead with the recommendation and its evidence. Each step must name the actual change, what it reuses, where to make it, the check and its expected outcome. Put shared instructions once at the end of a written execution plan. Return a chat recommendation directly when that is all the user asked for.
 
 ## Check the actual draft before delivery
 
