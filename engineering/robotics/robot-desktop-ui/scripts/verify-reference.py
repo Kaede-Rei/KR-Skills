@@ -1,4 +1,4 @@
-"""Resolve SerialArm-Core main and check the provenance of the bundled Studio samples."""
+"""Read the latest SerialArm-Core main independently of the bundled snapshot."""
 
 import argparse
 import hashlib
@@ -6,19 +6,16 @@ import io
 import json
 import os
 from pathlib import Path
-import re
-import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
-import unicodedata
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'assets'
-RENDERER = ASSETS / 'renderer'
-SCREENS = ASSETS / 'studio-main'
+UPSTREAM = 'https://github.com/Kaede-Rei/SerialArm-Core.git'
+MAIN = 'refs/heads/main'
+MANIFEST = ROOT / 'assets/serialarm-studio/reference.json'
 LAUNCHER = 'apps/launcher'
 WINDOWS = {'main-window.css': 'index.html', 'gain-window.css': 'gain-live.html'}
 LICENSES = {'LICENSE': 'LICENSE', 'licenses/kudu.txt': 'packaging/linux/licenses/kudu.txt',
@@ -28,58 +25,6 @@ LICENSES = {'LICENSE': 'LICENSE', 'licenses/kudu.txt': 'packaging/linux/licenses
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
-
-
-def check_assets(directory, inventory):
-    files = {path.relative_to(directory).as_posix() for path in directory.rglob('*') if path.is_file()}
-    difference = files.symmetric_difference(inventory)
-    require(not difference, f'{directory.name}: unexpected or missing files: {sorted(difference)}')
-    for name, expected in inventory.items():
-        data = (directory / name).read_bytes()
-        actual = hashlib.sha256(data).hexdigest()
-        if directory == SCREENS:
-            require(len(data) >= 24 and data[:16] == b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR', f'Invalid PNG: {name}')
-            width, height = struct.unpack('>II', data[16:24])
-            actual = f'{width}x{height} {actual}'
-        require(actual == expected, f'Asset mismatch: {name}')
-
-
-def check_windows(files):
-    for name, entry in WINDOWS.items():
-        html = (RENDERER / entry).read_text(encoding='utf-8')
-        css = re.findall(r'<link rel="stylesheet" href="([^/"]+\.css)">', html)
-        require(css and all(sheet in files for sheet in css), f'Missing stylesheets: {name}')
-        expected = ''.join(f'@import url("{sheet}");\n' for sheet in css).encode()
-        require((RENDERER / name).read_bytes() == expected, f'Stylesheet order mismatch: {entry}')
-
-
-def check_guides():
-    documents = sorted(ROOT.glob('*.md')) + sorted((ROOT / 'references').glob('*.md'))
-    link = re.compile(r'\[([^\]]+)\]\(([^)]+)\)')
-    for path in documents:
-        code = False
-        for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
-            if line.lstrip().startswith('```'):
-                code = not code
-                continue
-            if code or re.fullmatch(r'[ |:\-]*', line):
-                continue
-            location = f'{path.relative_to(ROOT)}:{number}'
-            for _, url in link.findall(line):
-                if '://' in url:
-                    continue
-                name, _, section = url.partition('#')
-                target = (path.parent / name).resolve() if name else path
-                require(ROOT in target.parents and target.is_file(), f'{location}: missing local file {url}')
-                if section:
-                    headings = re.findall(r'^#+ (.+)$', target.read_text(encoding='utf-8'), re.M)
-                    require(section in headings, f'{location}: missing section {url}')
-            text = link.sub(r'\1', line).rstrip(' |`*')
-            require('\u3002' not in text, f'{location}: Chinese full stop in guide')
-            require(not text or not unicodedata.category(text[-1]).startswith('P'),
-                    f'{location}: trailing punctuation in guide')
-        require(not code, f'{path.name}: unclosed code block')
-    print(f'{len(documents)} guides checked for local links and punctuation')
 
 
 def git(repo, *args, timeout=90):
@@ -98,8 +43,8 @@ def find_repo(requested):
     return default if (default / '.git').exists() else None
 
 
-def resolve_main(manifest, repo, local_only, temporary):
-    ref = manifest['ref']
+def resolve_main(repo, local_only, temporary):
+    ref = MAIN
     remote_repo = temporary / 'upstream.git'
 
     def read_main(directory):
@@ -113,7 +58,7 @@ def resolve_main(manifest, repo, local_only, temporary):
 
     if not repo:
         require(not local_only, 'No local SerialArm-Core checkout; set SERIALARM_REPO')
-        return remote_repo, clone_main(manifest['repository']), 'upstream main'
+        return remote_repo, clone_main(UPSTREAM), 'upstream main'
 
     check_remote = not local_only and b'origin' in git(repo, 'remote').splitlines()
     try:
@@ -152,7 +97,7 @@ def resolve_main(manifest, repo, local_only, temporary):
                      'check for divergence or shallow history before choosing a source')
 
 
-def check_main(manifest, repo, revision, output):
+def check_main(repo, revision, output):
     archive = git(repo, 'archive', '--format=tar', f'{revision}:{LAUNCHER}')
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:
         require(all(item.isfile() or item.isdir() for item in source), 'Unexpected link in launcher tree')
@@ -160,21 +105,33 @@ def check_main(manifest, repo, revision, output):
         source.extractall(output, filter='data')
     renderer = output / 'renderer'
     require(renderer.is_dir(), f'No renderer under {LAUNCHER} at {revision}')
+    require((renderer / 'index.html').is_file(), 'Studio main window not found')
     files = {path.relative_to(renderer).as_posix(): path for path in renderer.rglob('*') if path.is_file()}
-    bundled = set(manifest['renderer']) - WINDOWS.keys() - LICENSES.keys()
-    changes = files.keys() ^ bundled
-    for name in files.keys() & bundled:
-        if files[name].read_bytes() != (RENDERER / name).read_bytes():
+    print(f'Exported {len(files)} tracked renderer files')
+    # Historical assets are optional. Never use them to select or reject main.
+    try:
+        compare_snapshot(repo, revision, files)
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+        print(f'Snapshot comparison unavailable ({type(error).__name__}). Use main.', file=sys.stderr)
+
+
+def compare_snapshot(repo, revision, files):
+    manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
+    hashes = manifest['renderer']
+    if not isinstance(hashes, dict) or not isinstance(manifest['snapshot_commit'], str):
+        raise ValueError('Invalid snapshot manifest')
+    names = set(hashes) - WINDOWS.keys() - LICENSES.keys()
+    changes = files.keys() ^ names
+    for name in files.keys() & names:
+        if hashlib.sha256(files[name].read_bytes()).hexdigest() != hashes[name]:
             changes.add(name)
     if revision != manifest['snapshot_commit']:
-        print('Different snapshot: use main for design and motion; bundled screenshots are historical only')
-        print('Renderer differences:', ', '.join(sorted(changes)) or 'none')
-        return
-    require(not changes, f'Studio source mismatch: {sorted(changes)}')
-    for name, source in LICENSES.items():
-        require((RENDERER / name).read_bytes() == git(repo, 'show', f'{revision}:{source}'),
-                f'Studio license mismatch: {name}')
-    print(f'{len(files)} tracked renderer files and additional licenses match main')
+        print('Different snapshot: use main for design and motion. Screenshots are historical only.')
+    else:
+        for name, source in LICENSES.items():
+            if hashlib.sha256(git(repo, 'show', f'{revision}:{source}')).hexdigest() != hashes[name]:
+                changes.add(name)
+    print('Differences from snapshot manifest:', ', '.join(sorted(changes)) or 'none')
 
 
 def main():
@@ -187,26 +144,14 @@ def main():
     args = parser.parse_args()
     if args.snapshot_only and (args.repo or args.export):
         parser.error('--snapshot-only does not accept a checkout or export directory')
-    manifest = json.loads((ASSETS / 'reference.json').read_text(encoding='utf-8'))
-    require(manifest['ref'] == 'refs/heads/main', 'Studio must track main')
-    snapshot = manifest['snapshot_commit']
-    require(re.fullmatch('[a-f0-9]{40}', snapshot), 'Invalid sample provenance')
-    check_assets(RENDERER, manifest['renderer'])
-    check_windows(manifest['renderer'])
-    check_assets(SCREENS, manifest['screens'])
-    check_guides()
-    index = (ROOT / 'references/screens.md').read_text(encoding='utf-8')
-    linked = set(re.findall(r'\(\.\./assets/studio-main/([^()]+\.png)\)', index))
-    require(linked == set(manifest['screens']), f'Screen index mismatch: {sorted(linked ^ set(manifest["screens"]))}')
-    print(f'Bundled sample {snapshot}: {len(manifest["renderer"])} files, both CSS cascades and {len(linked)} screenshots verified')
     if args.snapshot_only:
-        print('Offline samples only; main has not been checked')
-        return
+        script = Path(__file__).with_name('verify-assets.py')
+        sys.exit(subprocess.call([sys.executable, '-B', str(script)]))
     with tempfile.TemporaryDirectory(prefix='studio-main-') as directory:
         temporary = Path(directory)
-        repo, revision, source = resolve_main(manifest, find_repo(args.repo), args.local, temporary)
+        repo, revision, source = resolve_main(find_repo(args.repo), args.local, temporary)
         print(f'SerialArm-Core main: {revision} ({source})')
-        check_main(manifest, repo, revision, args.export or temporary / 'launcher')
+        check_main(repo, revision, args.export or temporary / 'launcher')
         if args.export:
             print(f'Launcher from main: {args.export.resolve()}')
 

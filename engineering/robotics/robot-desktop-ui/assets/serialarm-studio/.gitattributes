@@ -1,0 +1,4 @@
+# The manifest hashes the exact upstream bytes, including line endings.
+renderer/** -text
+screenshots/*.png binary
+reference.json text eol=lf

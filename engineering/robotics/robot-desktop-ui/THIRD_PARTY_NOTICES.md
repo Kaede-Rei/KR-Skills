@@ -2,19 +2,19 @@
 
 ## SerialArm Studio 渲染资源
 
-本技能跟踪 Kaede-Rei 的 SerialArm-Core `main` 分支；随包 `assets/renderer` 与实窗图的实际取样提交见[资产清单](assets/reference.json)中的 `snapshot_commit`，该字段只标明来源，不指定下一次任务使用的版本
+本技能跟踪 Kaede-Rei 的 SerialArm-Core `main` 分支；随包 `assets/serialarm-studio/renderer` 与实窗图的实际取样提交见[资产清单](assets/serialarm-studio/reference.json)中的 `snapshot_commit`，该字段只标明来源，不指定下一次任务使用的版本
 
-随包保留[项目许可](assets/renderer/LICENSE)、[Kudu 声明](assets/renderer/licenses/kudu.txt)、[Lucide 与 Feather 声明](assets/renderer/licenses/lucide.txt)及[工作台图标声明](assets/renderer/fonts/workbench-notices.txt)的原文
+随包保留[项目许可](assets/serialarm-studio/renderer/LICENSE)、[Kudu 声明](assets/serialarm-studio/renderer/licenses/kudu.txt)、[Lucide 与 Feather 声明](assets/serialarm-studio/renderer/licenses/lucide.txt)及[工作台图标声明](assets/serialarm-studio/renderer/fonts/workbench-notices.txt)的原文
 
 `main-window.css` 和 `gain-window.css` 是按两个窗口各自的 HTML 入口整理的本地导入表，未打包终端依赖的 xterm 样式；项目图标、模型图片和名称只用于核对原界面
 
-`assets/studio-main` 中的[实窗图](references/screens.md)使用同一版本的渲染器和离线夹具，具体状态见[基准与复现](references/sources.md)中的取样记录
+`assets/serialarm-studio/screenshots` 中的[实窗图](references/source/screens.md)使用同一版本的渲染器和离线夹具，具体状态见[基准与复现](references/source/serialarm-core.md)中的取样记录
 
 ## Maple Mono
 
 Copyright 2022 The Maple Mono Project Authors
 
-包内三份 WOFF2 是 Maple Mono CN 的 Regular Italic、Medium Italic 和 SemiBold Italic，字形及内部名称保持原样，按 [SIL Open Font License 1.1](assets/renderer/fonts/OFL.txt) 随包保留许可原文
+包内三份 WOFF2 是 Maple Mono CN 的 Regular Italic、Medium Italic 和 SemiBold Italic，字形及内部名称保持原样，按 [SIL Open Font License 1.1](assets/serialarm-studio/renderer/fonts/OFL.txt) 随包保留许可原文
 
 ## oil-oil / oil-ui 与 Emil Kowalski / skills
 

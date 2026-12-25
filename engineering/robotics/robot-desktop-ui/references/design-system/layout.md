@@ -1,12 +1,12 @@
 # 窗口、目录与任务停靠
 
-对照[本次 main](sources.md)的 `desktop/main.cjs`、`renderer/studio-layout.js` 和页面样式，先分清断点测的是窗口、工作区还是控件容器，再核对下列样本中的宽度与让位顺序
+对照[本次 main](../source/serialarm-core.md)的 `desktop/main.cjs`、`renderer/studio-layout.js` 和页面样式，先分清断点测的是窗口、工作区还是控件容器，再核对下列样本中的宽度与让位顺序
 
 先选对窗口骨架；未选设备时让人找设备，进入设备后才显示任务树，模型专页把视口放在中心，任务页把模型放在操作旁边；独立读数窗只留读数和来源
 
 ## 启动与设备列表
 
-对照[启动页](../assets/studio-main/welcome.png)与[窄窗列表](../assets/studio-main/welcome-dark.png)；主窗初始 1300 × 900，最小 1000 × 720，未选设备时没有常驻导航栏
+对照[启动页](../../assets/serialarm-studio/screenshots/welcome.png)与[窄窗列表](../../assets/serialarm-studio/screenshots/welcome-dark.png)；主窗初始 1300 × 900，最小 1000 × 720，未选设备时没有常驻导航栏
 
 - 品牌标识和名称居中，设备标题、数量、查找与管理工具紧接其下；列表最大宽 1130 px，预留两侧滚动条空间，长列表滚动时中心线不动
 - 行首是设备缩略图，名称、型号、路径和当前状态共同识别对象；打开设备、展开路径、打开目录和管理操作各有自己的点击范围
@@ -14,7 +14,7 @@
 
 ## 进入工作台
 
-看[接入总览](../assets/studio-main/commissioning-overview.png)、[任务目录](../assets/studio-main/directory.png)与[全局搜索](../assets/studio-main/search.png)，用 `workbench-navigation.js` 核对路径和输入事件
+看[接入总览](../../assets/serialarm-studio/screenshots/commissioning-overview.png)、[任务目录](../../assets/serialarm-studio/screenshots/directory.png)与[全局搜索](../../assets/serialarm-studio/screenshots/search.png)，用 `workbench-navigation.js` 核对路径和输入事件
 
 | 区域 | 排列与收窄顺序 |
 | --- | --- |
@@ -39,13 +39,13 @@
 
 查找时把空格分开的词同时匹配任务名、别名和上级路径，只显示可进入的结果；每次改词回到列表顶部并选中首项，上下键循环移动，回车进入，组词中的回车不触发跳转；完全无匹配时清掉旧的高亮和动作
 
-在[应用设置](../assets/studio-main/settings.png)里，外观和三维渲染各有标题与一条细线，分区透明、无外框；`studio-rollout.css` 以 `app-settings` 自身宽度为准，达到 790 px 才分两栏，左栏至少 260 px，左右比例 0.75 : 1.6；不超过 1020 px 时，右侧渲染选项先从三列变成单列
+在[应用设置](../../assets/serialarm-studio/screenshots/settings.png)里，外观和三维渲染各有标题与一条细线，分区透明、无外框；`studio-rollout.css` 以 `app-settings` 自身宽度为准，达到 790 px 才分两栏，左栏至少 260 px，左右比例 0.75 : 1.6；不超过 1020 px 时，右侧渲染选项先从三列变成单列
 
 主题和语言用分段选择，连字与减弱动效等独立选项每行至少 44 px；渲染选项以玫瑰实底和勾号标出请求的模式，标题上方或旁边另列正在使用的模式；即使两者不同，也能看出当前画面靠哪种方式渲染
 
 ## 任务旁的模型
 
-对照[右侧停靠](../assets/studio-main/joint-motion.png)、[窄窗图标轨](../assets/studio-main/joint-motion-dark.png)和[底部停靠](../assets/studio-main/bottom-dock.png)；按 `studio-layout.js` 的工作区实测宽度决定布局，不能只按屏幕分辨率写媒体查询
+对照[右侧停靠](../../assets/serialarm-studio/screenshots/joint-motion.png)、[窄窗图标轨](../../assets/serialarm-studio/screenshots/joint-motion-dark.png)和[底部停靠](../../assets/serialarm-studio/screenshots/bottom-dock.png)；按 `studio-layout.js` 的工作区实测宽度决定布局，不能只按屏幕分辨率写媒体查询
 
 1. 先读取设备或工位与当前路由的偏好；没有记录时，窗口内宽达到 1000 px 的任务页通常展开对照，`profile_setup`、`lifecycle`、`rl` 默认收起
 2. 侧栏至少留 260 px，参数任务至少留 560 px，其他任务至少留 590 px；可用宽度小于 `max(900, 任务最小宽度 + 260 + 20)` 时临时改到底部，回宽后恢复原选择
@@ -56,6 +56,6 @@
 
 ## 以模型为主的页面
 
-[模型专页](../assets/studio-main/model-view.png)是树、视口和检查器三栏，默认左右分别 224 / 350 px，中央至少留 296 px，分隔条各 8 px；布局容器窄于 790 px 时改用覆盖面板，允许随时收回看完整模型；视口内部还有 682 / 548 px 两级让位，按工具所在区域单独判断
+[模型专页](../../assets/serialarm-studio/screenshots/model-view.png)是树、视口和检查器三栏，默认左右分别 224 / 350 px，中央至少留 296 px，分隔条各 8 px；布局容器窄于 790 px 时改用覆盖面板，允许随时收回看完整模型；视口内部还有 682 / 548 px 两级让位，按工具所在区域单独判断
 
-对照[窄窗模型](../assets/studio-main/model-dark.png)核对工具、选中对象和读数；切到独立视图时仍要辨得出所看设备，返回后恢复原视角；图层、相机和读数见[模型与观测](visualization-theme.md)
+对照[窄窗模型](../../assets/serialarm-studio/screenshots/model-dark.png)核对工具、选中对象和读数；切到独立视图时仍要辨得出所看设备，返回后恢复原视角；图层、相机和读数见[模型与观测](../patterns/visualization-theme.md)

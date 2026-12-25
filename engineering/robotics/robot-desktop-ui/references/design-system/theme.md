@@ -1,8 +1,8 @@
 # 主题、字形与视觉层级
 
-先按[最新 main](sources.md)核对 `renderer/index.html` 与 `renderer/gain-live.html`，分别追到主窗和增益子窗最后生效的样式；下表是随包样本的取值，主题或覆盖顺序有变时从本次源码重新取色
+先按[最新 main](../source/serialarm-core.md)核对 `renderer/index.html` 与 `renderer/gain-live.html`，分别追到主窗和增益子窗最后生效的样式；下表是随包样本的取值，主题或覆盖顺序有变时从本次源码重新取色
 
-把[浅色设置](../assets/studio-main/settings.png)和[深色设置](../assets/studio-main/settings-dark.png)放在一起看，先认出贯穿整个窗口的底色，再分辨面板边界、可点击区域和选中项；如果去掉标题后只剩几排同样重的卡片，先减掉多余的底色与边框
+把[浅色设置](../../assets/serialarm-studio/screenshots/settings.png)和[深色设置](../../assets/serialarm-studio/screenshots/settings-dark.png)放在一起看，先认出贯穿整个窗口的底色，再分辨面板边界、可点击区域和选中项；如果去掉标题后只剩几排同样重的卡片，先减掉多余的底色与边框
 
 ## 查清最后生效的值
 
@@ -32,7 +32,7 @@
 3. 外壳和页面让底图透出来，标题栏混入 17% 实底；任务区用留白和细线分段，确实需要围合的对象才用纸面和 `--card-shadow` 的内高光与浅外缘
 4. 普通输入底混入 45% 实底，弹窗内的卡片和输入改用实底；浮动菜单、提示用 `--float` 和 `--pop-shadow` 与下层分开，模态对话框用 `--surface`
 
-玫瑰实色指向当前操作，淡玫瑰标记当前位置；成功绿只表示已经取得的结果，红色留给故障或危险动作；曲线与坐标沿用[观测配色](visualization-theme.md)，不跟主按钮一起换色
+玫瑰实色指向当前操作，淡玫瑰标记当前位置；成功绿只表示已经取得的结果，红色留给故障或危险动作；曲线与坐标沿用[观测配色](../patterns/visualization-theme.md)，不跟主按钮一起换色
 
 ## 字形与数字
 

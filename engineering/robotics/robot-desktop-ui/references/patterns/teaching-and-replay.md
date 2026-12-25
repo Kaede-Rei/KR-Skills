@@ -1,8 +1,8 @@
 # 示教、姿态组合与回放
 
-先在[最新 main](sources.md)的 `renderer/app.js` 核对从选中、载入、核对到执行的状态变化，再看 `studio-runtime-workspaces.css` 如何安排可见控件；下面九张图只展示取样时的状态
+先在[最新 main](../source/serialarm-core.md)的 `renderer/app.js` 核对从选中、载入、核对到执行的状态变化，再看 `studio-runtime-workspaces.css` 如何安排可见控件；下面九张图只展示取样时的状态
 
-把[已载入](../assets/studio-main/replay-saved.png)、[确认](../assets/studio-main/replay-confirm.png)和[运行中](../assets/studio-main/replay-playing.png)连起来看；操作者先在轨迹名旁找到回放，确认时核对计划，运行后在同一位置找到「停止并保持」；模型预览始终留在时间轴旁，不占用真机操作的位置
+把[已载入](../../assets/serialarm-studio/screenshots/replay-saved.png)、[确认](../../assets/serialarm-studio/screenshots/replay-confirm.png)和[运行中](../../assets/serialarm-studio/screenshots/replay-playing.png)连起来看；操作者先在轨迹名旁找到回放，确认时核对计划，运行后在同一位置找到「停止并保持」；模型预览始终留在时间轴旁，不占用真机操作的位置
 
 ## 当前轨迹放在最前面
 
@@ -15,13 +15,13 @@
 | 计划区 | 方向在前，倍率滑杆与数值框相邻，下方一排预设值；预计用时用 14 px 加重，运动、驻留等分项用 13 px 次级色；有路点与停顿可编辑时在这行给入口 |
 | 模型时间轴 | 次级「模型预览」、可拖时间轴与等宽时钟分三列，间距 14 px；按钮最小高 34 px，时间轴高 28 px；只有预览在播放时才点亮预览开关 |
 | 回放设置与起点检查 | 默认折叠，展开再看交互模式、载入、到达条件、逐轴对齐和上次执行结果；不把每次都要调的方向和倍率藏在里面 |
-| 轨迹库 | 标题旁给记录数，右侧放搜索全部、刷新与导入 ZIP；行内给名称、采样数和时长，选中就地反馈；目录、导出 ZIP、重命名和删除收进[文件管理](../assets/studio-main/replay-files.png) |
+| 轨迹库 | 标题旁给记录数，右侧放搜索全部、刷新与导入 ZIP；行内给名称、采样数和时长，选中就地反馈；目录、导出 ZIP、重命名和删除收进[文件管理](../../assets/serialarm-studio/screenshots/replay-files.png) |
 
-`runtime-task` 宽度不超过 560 px 时倍率区独占一行，六个预设改成三列两行，路点操作另起一行靠右；不超过 500 px 时预览按钮与时钟同排，滑杆在下一行占满；空状态、空提示和没有可见动作的按钮组不能留白占位；[深色](../assets/studio-main/replay-dark.png)保留相同顺序
+`runtime-task` 宽度不超过 560 px 时倍率区独占一行，六个预设改成三列两行，路点操作另起一行靠右；不超过 500 px 时预览按钮与时钟同排，滑杆在下一行占满；空状态、空提示和没有可见动作的按钮组不能留白占位；[深色](../../assets/serialarm-studio/screenshots/replay-dark.png)保留相同顺序
 
 ## 选中、载入与预览是三件事
 
-- [本次新录制](../assets/studio-main/replay-unsaved.png)可以在条件满足时直接进入回放确认，保存仍是独立操作；选择库内另一条记录不自动覆盖未保存录制，确需替换时从回放设置显式载入
+- [本次新录制](../../assets/serialarm-studio/screenshots/replay-unsaved.png)可以在条件满足时直接进入回放确认，保存仍是独立操作；选择库内另一条记录不自动覆盖未保存录制，确需替换时从回放设置显式载入
 - 已保存且兼容的记录，若不会覆盖当前未保存内容，点一次主按钮就能载入并进入确认；核对期间保留当前轨迹卡，防止重复点击，等本次计划和对应姿态都准备好再打开确认窗；选中、载入和打开确认都不会发出执行请求
 - 不匹配当前模型时解释原因，只保留允许的离线查看；待处理、未连接、上一段移动未稳定、还在拖拽或起点不符时，就地指出这一项阻碍，别再弹一份相同错误
 - 位于终点且符合返回条件时提供「沿轨迹返回」；需要调整起点且反馈有效时才给「去对齐起点」，后者填入控制页目标草稿，由操作者另行预览和提交
@@ -32,7 +32,7 @@
 
 滑动或输入时同步显示倍率和选中预设，原计划失效；合法值提交后保留两位小数并重新规划；带文件时标的轨迹选择「保留文件时标」时锁定 1.00×，解释切到「重新配时」才能改速；1.00× 描述时间比例，不保证轨迹满足当前限制
 
-看[超限实窗](../assets/studio-main/replay-limit.png)的两行信息，首行点出倍率、关节和超限项，第二行给具体点位、峰值、上限与单位；将后端从零计数的点号转为从一开始，范围保留两端，只在有有效且更低的建议值、时标允许修改时给出改用按钮
+看[超限实窗](../../assets/serialarm-studio/screenshots/replay-limit.png)的两行信息，首行点出倍率、关节和超限项，第二行给具体点位、峰值、上限与单位；将后端从零计数的点号转为从一开始，范围保留两端，只在有有效且更低的建议值、时标允许修改时给出改用按钮
 
 | 离线样本中的显示 | 为什么这样排 |
 | --- | --- |
@@ -44,11 +44,11 @@
 
 ## 姿态组合与命名
 
-已保存的[姿态组合](../assets/studio-main/replay-poses.png)先按经过顺序列出名称与驻留时间，路径参数折叠到摘要下；编辑副本时才展开路径类型、过点方式和时间规划，需要圆角时再给半径和单位；每个路点保留停稳、驻留、上移、下移、复制和移除，首尾不能越界移动，固定停稳项不可改
+已保存的[姿态组合](../../assets/serialarm-studio/screenshots/replay-poses.png)先按经过顺序列出名称与驻留时间，路径参数折叠到摘要下；编辑副本时才展开路径类型、过点方式和时间规划，需要圆角时再给半径和单位；每个路点保留停稳、驻留、上移、下移、复制和移除，首尾不能越界移动，固定停稳项不可改
 
-路径区最大宽 900 px，首列 310 px；`teach-editor` 不超过 760 px 时路径类型独占首行，不超过 500 px 时半径另占一行，不超过 340 px 时排成单列；换序按每次访问的独立标识做[原位移动](motion-and-scroll.md)，同一姿态出现两次时，各自的驻留时间仍跟着原来的行走
+路径区最大宽 900 px，首列 310 px；`teach-editor` 不超过 760 px 时路径类型独占首行，不超过 500 px 时半径另占一行，不超过 340 px 时排成单列；换序按每次访问的独立标识做[原位移动](../interaction/motion-and-scroll.md)，同一姿态出现两次时，各自的驻留时间仍跟着原来的行走
 
-组合草稿只供预览；可以紧接着载入时写「保存并载入」，否则写「保存组合」；[命名弹窗](../assets/studio-main/replay-save.png)宽度取 440 px 与窗宽减 40 px 中较小者，标签、输入、目录说明各占一行，间距 8 px；输入最小高 36 px，最多 80 字符，重命名时选中原名；全空白、原名未变或中文组词尚未结束时不提交，提交后立即防重
+组合草稿只供预览；可以紧接着载入时写「保存并载入」，否则写「保存组合」；[命名弹窗](../../assets/serialarm-studio/screenshots/replay-save.png)宽度取 440 px 与窗宽减 40 px 中较小者，标签、输入、目录说明各占一行，间距 8 px；输入最小高 36 px，最多 80 字符，重命名时选中原名；全空白、原名未变或中文组词尚未结束时不提交，提交后立即防重
 
 ## 从确认到停止
 
@@ -71,4 +71,4 @@
 
 独立轨迹库按 `workbench-tracks.js` 和 `workbench-tracks.css` 排版，容器不超过 680 px 时把表格改成可换行的记录行，名称先占一行，操作靠右；[轨迹曲线](visualization-theme.md)只读已有样本，编辑时回到回放页选择对应记录
 
-在 `app.js` 里从 `teachReplayPanelHtml` 看排列，从 `refreshReplayActions` 看可用操作；沿 `reviewTeachSelection`、`loadTeachSelection` 和 `teachSafetyConfirm` 核对确认窗何时出现，再查 `bindReplaySource` 与 `submitReplay` 的请求归属；用[离线场景](../TEST_CASES.md)核对预览、重算、载入和执行请求是否分开
+在 `app.js` 里从 `teachReplayPanelHtml` 看排列，从 `refreshReplayActions` 看可用操作；沿 `reviewTeachSelection`、`loadTeachSelection` 和 `teachSafetyConfirm` 核对确认窗何时出现，再查 `bindReplaySource` 与 `submitReplay` 的请求归属；用[离线场景](../../tests/cases.md)核对预览、重算、载入和执行请求是否分开

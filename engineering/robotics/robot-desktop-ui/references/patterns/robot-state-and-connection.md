@@ -1,6 +1,6 @@
 # 设备、接入与会话回执
 
-从[本次 main](sources.md)导出的 `renderer` 与 `backend` 同时核对界面状态和实际回包；历史截图能帮助找位置，不能用来判定新版本的许可、连接或执行条件
+从[本次 main](../source/serialarm-core.md)导出的 `renderer` 与 `backend` 同时核对界面状态和实际回包；历史截图能帮助找位置，不能用来判定新版本的许可、连接或执行条件
 
 同一台机械臂可能已经配好，留有上次验收记录，眼下却没连上；让配置页、接入记录和连接栏各自说明事实，只看一个绿色状态点分不清这三件事
 
@@ -13,22 +13,22 @@
 | 控制链 | 设备下的链选择、关节表、反馈与记录 | 一台设备的多条链共用模型实例，目标、反馈和记录分别归属对应控制链 |
 | 当前会话 | 连接栏、任务状态、实时窗口 | 对照设备、链、会话和请求版本后再接受回包；旧会话的目标、叠影和延迟回包不能进入新会话 |
 
-在[驱动与总线](../assets/studio-main/hardware.png)先看所选来源，再看接口和逐轴映射；单总线不额外占一列，多总线才显示总线选择；扫描只更新候选，保留用户显式选择与 Profile 默认值的区别；串口、模拟与真机用文字交代来源，连接成功等会话确认
+在[驱动与总线](../../assets/serialarm-studio/screenshots/hardware.png)先看所选来源，再看接口和逐轴映射；单总线不额外占一列，多总线才显示总线选择；扫描只更新候选，保留用户显式选择与 Profile 默认值的区别；串口、模拟与真机用文字交代来源，连接成功等会话确认
 
 ## 接入流程怎样排
 
-[总览](../assets/studio-main/commissioning-overview.png)让人找到下一步，[映射检查](../assets/studio-main/commissioning.png)让人核对证据；左边给阶段、完成数和当前项，右边给检查对象、每一项条件、可修复入口与本步操作；窄窗先把阶段列移到任务上方，保留当前阶段和返回路径
+[总览](../../assets/serialarm-studio/screenshots/commissioning-overview.png)让人找到下一步，[映射检查](../../assets/serialarm-studio/screenshots/commissioning.png)让人核对证据；左边给阶段、完成数和当前项，右边给检查对象、每一项条件、可修复入口与本步操作；窄窗先把阶段列移到任务上方，保留当前阶段和返回路径
 
 - 尚未具备条件时写具体缺项，例如缺少执行器映射，按钮直接带到对应关节和字段；不要把人送回参数首页再找一次
 - 离线时能看模型、改配置；需要保存真机反馈时说明当前会话来源与切换条件；核对当前链每个关节的在线状态、失能反馈、位置、速度、力矩和时延
 - 已采集、已保存与本次在线分别显示；拔线、重扫或临时更换串口不抹掉已保存的回执；若依赖的配置变化，列明要复查哪一步
 - 人工确认或强制完成时明确标出来源与跳过项，流程可继续不等于已经实测；继续单独显示当前反馈和执行条件
 
-在[重力模型校正](../assets/studio-main/gravity.png)分开列出校验条件、采集、候选值与结果；强制完成后，[重力模型运行许可](../assets/studio-main/gravity-permission.png)按有效凭据显示，可关掉再开启；变更写入绑定配置的接入记录，已连接会话重连后应用，不能代写 Core YAML 的实测标记
+在[重力模型校正](../../assets/serialarm-studio/screenshots/gravity.png)分开列出校验条件、采集、候选值与结果；强制完成后，[重力模型运行许可](../../assets/serialarm-studio/screenshots/gravity-permission.png)按有效凭据显示，可关掉再开启；变更写入绑定配置的接入记录，已连接会话重连后应用，不能代写 Core YAML 的实测标记
 
 ## 从目标草稿到执行回执
 
-对照[关节运动](../assets/studio-main/joint-motion.png)与[窄窗](../assets/studio-main/joint-motion-dark.png)；页头下先给连接、控制路径和行为，详情按需展开；主区是关节表、当前轴编辑和明确的执行入口，模型对照显示同一关节与同一份草稿
+对照[关节运动](../../assets/serialarm-studio/screenshots/joint-motion.png)与[窄窗](../../assets/serialarm-studio/screenshots/joint-motion-dark.png)；页头下先给连接、控制路径和行为，详情按需展开；主区是关节表、当前轴编辑和明确的执行入口，模型对照显示同一关节与同一份草稿
 
 | 时刻 | 操作者应当看到什么 |
 | --- | --- |
@@ -50,6 +50,6 @@
 
 用后端采样年龄加上前端持有时间判断新鲜度，各页面按自己的有效期处理；断开后清掉运行目标和实时参考，保留明确标注的历史快照、已写入的参数与验收记录；[实时增益](visualization-theme.md)里的 250 ms 只用于该子窗
 
-在[终端](../assets/studio-main/terminal.png)分开看会话概要、输出与配置来源，长路径可展开；故障先给对象和可操作原因，原始日志留给展开和复制；切主题按 `terminalTheme()` 重新取色，底色用 `--viz-canvas`，光标用 `--brand-solid`，选区用 `--selection-bg`，蓝、品红、青分别沿用实测、参考与估计信号的颜色
+在[终端](../../assets/serialarm-studio/screenshots/terminal.png)分开看会话概要、输出与配置来源，长路径可展开；故障先给对象和可操作原因，原始日志留给展开和复制；切主题按 `terminalTheme()` 重新取色，底色用 `--viz-canvas`，光标用 `--brand-solid`，选区用 `--selection-bg`，蓝、品红、青分别沿用实测、参考与估计信号的颜色
 
 核实接入与许可时，对照 `studio-stations.js`、`studio-commissioning-feedback.js`、`studio-task-details.js` 和 `app.js` 的 `recordGravityOperatorPermission`，检查界面显示与接入记录是否一致
