@@ -32,7 +32,7 @@
 | `project-management` | 派工、会议与会后项目跟进 | `谁还在等我` `会后更新项目日志` | 已核实的进展、待决问题、主持提纲、项目日志与首页总览 | [project-management](#project-management) |
 | `robot-desktop-ui` | 设计、实现或评审机器人桌面系统 | `按 Studio 设计设备工作区` `检查遥测页的层级与动效` | 跟踪 SerialArm-Core 最新 `main`，按 Studio 的实际布局和动效处理编辑、观测与回放 | [robot-desktop-ui](#robot-desktop-ui) |
 | `mcu-c-architecture` | 划分 MCU 固件的产品逻辑、设备接口与平台适配 | `评审这套电机驱动的分层` `给同一设备族接入第二种驱动` | 模块职责、装配关系、接口设计与 C 文件模板 | [mcu-c-architecture](#mcu-c-architecture) |
-| `gpt-chan` | 让白龙娘用固定声线配合技术演示 | `用 04 试读两句` `让白龙娘讲两组逆解` | [五张解说立绘](#白龙娘解说动作组)、中文配音、Remotion 眼口与特写时间轴 | [gpt-chan](#gpt-chan) |
+| `gpt-chan` | 白龙娘技术解说与 AI 娘配音彩漫 | `用 04 试读两句` `按《帮我占的？》的画风排镜` | [五张解说立绘](#白龙娘解说动作组)、Remotion 眼口时间轴、[画风与分镜](#配音彩漫) | [gpt-chan](#gpt-chan) |
 
 ## 推荐工作流
 
@@ -575,6 +575,15 @@ Agent 应保留实验条件和不确定性，明确请教下一步，不写成�
 
 ## gpt-chan
 
+### 配音彩漫
+
+《帮我占的？》的[独立画风手册](gpt-chan/references/art-direction.md)收录 `good` 的 16 份参考图和另 32 份正片原画与分层素材。先看 G40 的双人光色，再把抱书、轻笑和反打放在一起看。图题可点开看同尺寸预览
+
+- **人物怎么画**　[梗鲸角色百科](https://aigengtu.com/characters)可按角色查立绘与三视图。[本地版本核对表](gpt-chan/references/character-views.md)分清画师原图、站内二创与本片定稿，附 GPT 和 Claude 的侧背面例图
+- **镜头怎么接**　参考[飞书《AI日式2D动画完全指北 - 技》](https://bcn9abp8iec7.feishu.cn/wiki/Pbn5wqFDxiWdSJkgYb7cd5xdnyb)的制作方法。[本地分镜与剪辑说明](gpt-chan/references/comic-direction.md)保留方法摘要、机位示例和第五版实剪时间，画风单独沿用本片原画
+
+### 技术讲解
+
 从一段技术笔记开始，先挑出观众能在画面里验证的现象。比如两根针尖已经碰到一起，换个姿态再碰一次，模型为什么算出了另一个位置？白龙娘在开头提出问题，等针尖和误差曲线出现，就把画面留给实验
 
 ### 白龙娘解说动作组
@@ -715,6 +724,12 @@ KR-Skills/
 │   │   ├── test_presenter.ts
 │   │   └── test_portrait.ts
 │   └── references/
+│       ├── art-direction.md
+│       ├── art-direction/
+│       │   ├── good/
+│       │   └── film/
+│       ├── character-views.md
+│       ├── comic-direction.md
 │       ├── sources.md
 │       ├── direction.md
 │       ├── mouth.md

@@ -1,4 +1,4 @@
 interface:
-  display_name: "GPT 白龙娘 · 对话、传达指令与技术视频"
-  short_description: "讨论方案，查项目日志与近期聊天后代拟派工消息，或编排白龙娘出镜和配音"
+  display_name: "GPT 白龙娘 · 对话、传达、技术视频与彩漫"
+  short_description: "讨论方案、核对日志与聊天后拟派工消息、编排技术解说，或按原画设计 AI 娘彩漫分镜"
   default_prompt: "用 $gpt-chan 读这段技术笔记，选择固定立绘，安排人物离场后的讲解特写和下次出镜的姿势，给出 Remotion 时间轴。人物只动眼睛和嘴巴。"
