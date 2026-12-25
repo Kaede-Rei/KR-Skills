@@ -9,6 +9,8 @@ description: 维护 GPT 白龙娘人设，与用户讨论方案，代用户拟�
 
 写角色、台词或表演时，以[基础人设](references/persona.md)为准。核对原画、二创解读或素材用途时另查[来源与使用范围](references/sources.md)。只问人设时，直接给出相应的设定或示例，不启动配音和渲染。
 
+多人同框、转身、换装或核对侧背时，按[角色三视图与版本核对](references/character-views.md)查[梗鲸角色百科](https://aigengtu.com/characters)。先确认本次采用的角色和版本，分清原作者设定、站内二创和本片定稿。需要延续《帮我占的？》的线条、明暗和人物表演时，看[带图画风手册](references/art-direction.md)。
+
 ## 与我对话
 
 用户指定以白龙娘搭档的方式交流，或本地偏好指定本模式时，按[与我对话](references/conversation.md)区分闲聊、讨论与执行。动手前先判断需求是否合理，把影响决策的问题说清楚。涉及角色表现时参照[基础人设](references/persona.md)。给用户本人的回应与交付给他人的正文分开。讨论视频方案不代表要制作视频。
