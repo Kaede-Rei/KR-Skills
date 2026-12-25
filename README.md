@@ -32,6 +32,38 @@
 
 ## 使用与维护
 
-将选中的技能目录完整链接或复制到 Agent 的技能目录，保留原目录名。每个含 `SKILL.md` 的目录是独立单元，分类目录无需安装。账号、机器路径、模型权重、项目录音和私有工作记录留在本机
+仓库按领域分层，安装目录保持扁平。每个包含 `SKILL.md` 的目录是独立单元。以下命令在仓库根目录运行，使用 Python 3.12 或更高版本。安装和诊断只用标准库
+
+```sh
+python -B tools/install.py --group engineering --dry-run
+python -B tools/install.py --skill gpt-chan
+python -B tools/install.py --group workflow --skill paper-deep-read
+python -B tools/doctor.py
+```
+
+- [安装](tools/install.py)默认写入 `$CODEX_HOME/skills`，未设置时使用 `~/.codex/skills`。用 `--dest` 指定其他目录。Windows 创建目录联接，其他平台创建符号链接，独立副本用 `--copy`
+- 可多次指定 `--skill` 或 `--group`，整库安装用 `--all`。已有相同链接或副本会保留，发现冲突时整批停止，先核对本地改动。移动仓库后检查并重建失效的链接
+- [诊断](tools/doctor.py)对比本仓库与安装位置，报告重复入口、链接错误和副本差异。按需安装时允许缺项，整库检查加 `--require-all`
+
+## 重构后的引用
+
+旧版根目录下的七个独立技能按上表定位。仓库外的配置和脚本应引用表中实际所在目录，按技能名调用时不加分类前缀
+
+- `gpt-chan` 仍在根目录。[人设](gpt-chan/references/identity/persona.md)与[对话](gpt-chan/references/interaction/conversation.md)分开维护。制作工程的 `GPT_CHAN` 仍指向技能根目录，时间轴从 [scripts/animation](gpt-chan/scripts/animation/track.py) 导入，三个出镜组件位于 [assets/remotion](gpt-chan/assets/remotion/)，立绘路径不变
+- [Studio 上游](engineering/robotics/robot-desktop-ui/references/source/serialarm-core.md)与[历史样本](engineering/robotics/robot-desktop-ui/assets/serialarm-studio/reference.json)独立检查。实时查询用 `scripts/verify-reference.py`，离线维护用 `scripts/verify-assets.py`，均从技能目录执行
+- 计划和精读模板放在各自技能的 `assets/`，回归场景放在 `tests/`。外部副本需要完整同步，不能只更新入口
+
+## 提交前验证
+
+[离线校验](tools/validate.py)需要 PyYAML，运行 Git 分支测试还需本地 Git。第一条检查名称、元数据、相对路径、锚点和 Studio 样本，第二条加跑时间轴、版本选择与安装回归，不联网、不连接设备
+
+```sh
+python -B tools/validate.py
+python -B tools/validate.py --test
+```
+
+需要检查制作效果时，在有 React 和 Remotion 依赖的环境按[出镜测试](gpt-chan/tests/presentation.md#眼口图层与切镜)编译组件、运行浏览器像素检查。按技能的 `tests/` 复核实际对话与业务场景，脚本无法判断措辞和视觉效果是否符合预期
+
+账号、机器路径、模型权重、项目录音和私有工作记录留在本机
 
 维护时让入口说明触发条件和任务边界，具体做法按需放入 `references/`，可重复执行的操作放入 `scripts/`，模板和制作素材放入 `assets/`。调整行为时以实际任务和回归用例核对，保留来源和授权声明
