@@ -2,7 +2,7 @@
 
 > 帮我把 KR-Skills/gpt-chan 给部署到本机 Codex 上
 
-这句话指完整的个人部署。若新机器不知道仓库位置，附上 [Kaede-Rei/KR-Skills 的部署分支](https://github.com/Kaede-Rei/KR-Skills/tree/chore/gpt-chan-memory/gpt-chan)。普通技能安装仍可单独进行。
+这句话指完整的个人部署。若新机器不知道仓库位置，附上 [Kaede-Rei/KR-Skills 主分支的 gpt-chan](https://github.com/Kaede-Rei/KR-Skills/tree/main/gpt-chan)。普通技能安装仍可单独进行。
 
 ## 给执行部署的 Codex
 
@@ -10,7 +10,11 @@
 2. 确认是个人设备。完整部署使用下方命令，先预演，再安装、检查。安装器把技能链接进本机 Codex，生成受标记约束的全局搭档规则，合并 `UserPromptSubmit` 与 `Stop`，在本地独立 Python 环境安装 Dropbox SDK 和系统密钥环适配器。支持 Windows 和 Linux，各执行一次。需要 Python 3.12+ 和可创建虚拟环境的 `venv`。默认首次准备依赖需要联网。
 3. 新设备首次完整部署会先暂停自动记忆。按[记忆工具说明](memory/README.md)核对账号和应用，已获准从原有 Dropbox 恢复时用 `--restore-first`。本机没有凭据时在同一命令加 `--connect APP_KEY`。从已登录的 Dropbox 应用控制台取原应用的公开 App key，勿索要 App secret 或令牌。只有确认不需要下载时才选 `--start-empty`。本机已有内容时先检查差异，不覆盖或清空。
 4. 查看安装器最后的中文提示，向用户说明下一步。下载成功并回读本地后才解除等待。授权和恢复都不自动开启双向同步。上传另需本人同意。首次安装或命令定义改变时，通过 Codex 的 **Settings → Hooks** 或 CLI 的 `/hooks` 审阅两项 `gpt-chan memory`。不自动写入信任或跳过审阅。新开会话使更新后的规则生效。审阅记录只能作为线索，实际生效以当前客户端为准。
-5. 已安装时，先在正确的干净分支上用 `git pull --ff-only` 更新，再按原范围重跑 `deploy.py` 和 `deploy.py --check`。不同分支、存在改动或链接指向其他版本时先保护现场。没有常驻更新进程。
+5. 已安装时，先在干净的 `main` 分支上用 `git pull --ff-only` 更新，再按原范围重跑 `deploy.py` 和 `deploy.py --check`。不同分支、存在改动或链接指向其他版本时先保护现场。没有常驻更新进程。
+
+### 从旧部署分支更新
+
+先核对仓库来源、未提交改动和本地提交。旧版单分支克隆若没有跟踪 `main`，可用 `git remote set-branches --add origin main` 加入跟踪，再执行 `git fetch origin`。确认工作区干净且当前分支已合入 `origin/main` 后，在原目录执行 `git switch main` 和 `git pull --ff-only`。有未合入的改动时先保留原分支并核对差异，避免覆盖本地工作或让技能链接指向其他目录。
 
 ### 部署后请用户审核
 
@@ -25,7 +29,7 @@
 全新机器没有本地检出时使用下面两行。已有正确版本就进入其仓库根目录。
 
 ```sh
-git clone --branch chore/gpt-chan-memory --single-branch https://github.com/Kaede-Rei/KR-Skills.git
+git clone --branch main https://github.com/Kaede-Rei/KR-Skills.git
 cd KR-Skills
 ```
 

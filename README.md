@@ -4,12 +4,12 @@
 
 ## 一句话部署整库
 
-> 帮我把 Kaede-Rei/KR-Skills 的 chore/gpt-chan-memory 分支完整部署到本机 Codex，个人普通会话启用记忆，换机先恢复 Dropbox，列出还需要我确认的步骤
+> 帮我把 Kaede-Rei/KR-Skills 完整部署到本机 Codex，个人普通会话启用记忆，换机先恢复 Dropbox，列出还需要我确认的步骤
 
-完整部署请用 [tools/deploy.py](tools/deploy.py)。Windows 和 Linux 各执行一次。Codex 先找完整的本地检出，核对来源、分支、本地改动和 `CODEX_HOME`。新机没有仓库时，将下方第一条命令执行在长期保留的目录中。已有正确的干净检出时用 `git pull --ff-only` 更新，不覆盖本地修改。需要 Python 3.12+ 和 venv，Windows 可将 `python3` 换为 `python`
+完整部署请用 [tools/deploy.py](tools/deploy.py)。Windows 和 Linux 各执行一次。Codex 先找完整的本地检出，核对来源、分支、本地改动和 `CODEX_HOME`。新机没有仓库时，在长期保留的目录里执行下方第一条命令。已有干净的 `main` 检出时用 `git pull --ff-only` 更新。仍在旧部署分支时，先按[换回主分支的说明](gpt-chan/README.md#从旧部署分支更新)核对。需要 Python 3.12+ 和 venv，Windows 可将 `python3` 换为 `python`
 
 ```sh
-git clone --single-branch --branch chore/gpt-chan-memory https://github.com/Kaede-Rei/KR-Skills.git
+git clone --branch main https://github.com/Kaede-Rei/KR-Skills.git
 cd KR-Skills
 python3 -B tools/deploy.py --dry-run --local-chats --restore-first
 python3 -B tools/deploy.py --local-chats --restore-first
