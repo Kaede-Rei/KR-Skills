@@ -1,0 +1,151 @@
+"""Read-only deployment checks, plus explicit browser pairing and first restore."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+import install_hooks
+
+MESSAGES = {
+    'not_connected': '还没有进行 Dropbox 授权',
+    'credential_error': '请先解锁本机密钥环，凭据失效时用 memory.py connect --app-key APP_KEY --browser 重新授权',
+    'network_error': '暂时无法连接 Dropbox，请检查网络后重试',
+    'invalid_snapshot': '云端文件格式不兼容，保留两端数据并核对快照版本',
+    'account_mismatch': '账号或应用与现有绑定不一致，请使用原账号与原 App key',
+    'invalid_config': '本地连接配置无效，请检查后重新授权',
+    'invalid_store': '本地记忆库格式异常，请先核对路径和文件',
+    'dependency_error': '请使用已安装 Dropbox SDK 和 keyring 的记忆解释器',
+}
+
+
+def memory_command(home, python, store, operation, *extra):
+    """Do not inherit a different Codex home or print credential-bearing output."""
+    cli = home / 'skills/gpt-chan/memory/memory.py'
+    env = dict(os.environ, CODEX_HOME=str(home), PYTHONIOENCODING='utf-8')
+    command = [str(python), '-E', '-B', '-X', 'utf8', str(cli)]
+    if store:
+        command += ['--store', str(store)]
+    command.extend([operation, *extra])
+    if operation == 'connect':
+        # The interactive browser handles approval. Tokens stay inside the SDK.
+        if subprocess.run(command, env=env).returncode:
+            raise ValueError('Dropbox 授权未完成，未执行恢复或同步')
+        return {}
+    try:
+        result = subprocess.run(command, env=env, capture_output=True, encoding='utf8', timeout=55)
+    except subprocess.TimeoutExpired:
+        raise ValueError('记忆检查超时，请核对本机状态后重试') from None
+    try:
+        document = json.loads(result.stdout)
+    except (ValueError, TypeError):
+        document = {}
+    if result.returncode or not isinstance(document, dict) or not document:
+        reason = document.get('status') if isinstance(document, dict) else None
+        raise ValueError(MESSAGES.get(reason, f'{operation} 未完成，请核对记忆库与网络后重试'))
+    return document
+
+
+def eligible(state):
+    return (state.get('schema') in (None, 2)
+            and not any(state[k] for k in ('count', 'candidates', 'tombstones', 'has_sync_state')))
+
+
+def trust_note(home):
+    """Presence of a saved receipt isn't proof that the runtime accepted this definition."""
+    import tomllib
+    try:
+        config = tomllib.loads((home / 'config.toml').read_text(encoding='utf-8-sig'))
+        saved = config.get('hooks', {}).get('state', {})
+        prefix = str(home / 'hooks.json') + ':'
+        keys = [prefix + event + ':0:0' for event in ('user_prompt_submit', 'stop')]
+        # No trust hashes are derived or changed here. Other plugins may move the index.
+        if all(saved.get(k, {}).get('trusted_hash') for k in keys):
+            return '本机有两项审阅记录，当前是否生效请以 /hooks 的 Active 状态为准'
+    except (OSError, ValueError, AttributeError):
+        pass
+    return '请在 Settings → Hooks 或 /hooks 核对并审阅 UserPromptSubmit 和 Stop 的 gpt-chan memory'
+
+
+def inspect_deployment(args, home, python):
+    config = home / 'gpt-chan/hooks-config.json'
+    raw, settings = install_hooks.load(config)
+    def call(operation, *extra):
+        return memory_command(home, python, settings.get('store'), operation, *extra)
+
+    state = call('status')
+    held = settings.get('pending_restore') is True
+    scope = ('本机普通对话' if settings.get('local_chats') else
+             '指定工作目录' if settings.get('private_roots') else '仅逐会话开启')
+    print('记忆范围 ·', scope)
+    print('本机记忆 · 正式 {} 条，候选 {} 条，删除标记 {} 条'.format(
+        state['count'], state['candidates'], state['tombstones']))
+    if state.get('schema') == 1:
+        raise ValueError('检测到历史库，未迁移或上传。请改用独立的新库路径')
+    if args.connect:
+        if state['connected']:
+            store = Path(state['store'])
+            profile = store.with_suffix(store.suffix + '.dropbox.json')
+            binding = json.loads(profile.read_text(encoding='utf8'))
+            if not isinstance(binding, dict) or binding.get('app_key') != args.connect:
+                raise ValueError('给定 App key 与本机已绑定应用不符，未访问云端或恢复数据')
+            print('已绑定同一应用，跳过重新授权')
+        else:
+            call('connect', '--app-key', args.connect, '--browser')
+            state = call('status')
+    restore = args.restore_first and not args.check
+    remote = None
+    if args.check_cloud or args.connect or (restore and state['connected'] and eligible(state)):
+        remote = call('cloud-status')
+        if remote['status'] == 'valid':
+            print('Dropbox · 只读访问成功，快照有效，正式 {} 条，候选 {} 条'.format(
+                remote['count'], remote['candidates']))
+        elif remote['status'] == 'missing':
+            print('Dropbox · 只读访问成功，云端尚无记忆快照')
+        else:
+            raise ValueError('未确认云端状态，保留原数据')
+    elif state['connected']:
+        print('Dropbox · 已有本机配置，未联网验证。加 --check-cloud 可只读核验')
+    elif args.local_only:
+        print('Dropbox · 仅本机模式，未请求云端访问')
+    else:
+        print('Dropbox · 尚未连接。使用同一应用的公开 App key 加 --connect APP_KEY 进行本机授权')
+    if restore and remote and remote['status'] == 'valid' and eligible(state):
+        receipt = call('restore')
+        state = call('status')
+        if receipt.get('status') != 'restored' or not state['has_sync_state']:
+            raise ValueError('恢复结果待核对，未启用自动记忆')
+        print('已只下载并回读本机快照，没有上传文件')
+    if state['has_sync_state'] and remote and remote['status'] == 'missing':
+        raise ValueError('原云端快照已不存在，请先核对账号和云端文件，勿直接新建')
+    if held and state['has_sync_state'] and not args.check:
+        install_hooks.save(config, dict(settings, pending_restore=False), raw)
+        held = False
+    if held:
+        print('自动记忆已暂停，恢复前不会产生候选。')
+    if state['has_sync_state']:
+        if held:
+            print('本机已有同步基线，重新运行部署命令即可解除恢复等待')
+        if remote and remote.get('remote_rev') != state['last_rev']:
+            print('云端版本已变化，需要核对后再双向同步')
+    elif not eligible(state):
+        print('本机已有数据，不能只下载覆盖。请核对两端后决定是否允许双向合并')
+    elif remote and remote['status'] == 'missing':
+        print('无需恢复。确认首次使用时，加 --start-empty 开始本机记忆' if held else
+              '首次使用，可直接在本机形成新记忆')
+    elif held or (state['connected'] and not args.local_only):
+        print('有旧快照时，用 --restore-first 从空库只下载恢复。' +
+              ('首次使用可加 --start-empty，绝不清空旧库' if held else '本机已允许新记忆写入'))
+    if state['connected']:
+        if settings.get('deployment_mode') == 'local' or held:
+            print('自动同步 · 已暂停。恢复完整部署后将沿用原开关' if state['auto'] else '自动同步 · 关闭')
+        else:
+            print('自动同步 · 已配置开启' if state['auto'] else
+                  '自动同步 · 关闭。允许上传后，另行执行 memory.py sync --enable-auto')
+    elif not args.local_only:
+        print('自动同步 · 未开启。绑定并确认恢复后，经本人允许上传才执行 memory.py sync --enable-auto')
+    print('Hooks ·', trust_note(home))
+    if not held and scope == '仅逐会话开启':
+        print('在私人对话中说「开启本会话记忆」即可为该会话启用')
+    if not args.check:
+        print('首次安装或更新规则后，请新开一次 Codex 对话')
+    print('本次部署没有上传记忆。')

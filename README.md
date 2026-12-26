@@ -2,6 +2,28 @@
 
 个人工程、科研与协作技能库。按任务选择入口，目录用于分类，调用时沿用原来的 `$skill-name`
 
+## 一句话部署整库
+
+> 帮我把 Kaede-Rei/KR-Skills 完整部署到本机 Codex，个人普通会话启用记忆，换机先恢复 Dropbox，列出还需要我确认的步骤
+
+完整部署请用 [tools/deploy.py](tools/deploy.py)。Windows 和 Linux 各执行一次。Codex 先找完整的本地检出，核对来源、分支、本地改动和 `CODEX_HOME`。新机没有仓库时，在长期保留的目录里执行下方第一条命令。已有干净的 `main` 检出时用 `git pull --ff-only` 更新。仍在旧部署分支时，先按[换回主分支的说明](gpt-chan/README.md#从旧部署分支更新)核对。需要 Python 3.12+ 和 venv，Windows 可将 `python3` 换为 `python`
+
+```sh
+git clone --branch main https://github.com/Kaede-Rei/KR-Skills.git
+cd KR-Skills
+python3 -B tools/deploy.py --dry-run --local-chats --restore-first
+python3 -B tools/deploy.py --local-chats --restore-first
+python3 -B tools/deploy.py --check
+```
+
+- **首次部署**　脚本按九项清单核对检出和同名技能，预演全部链接与个人配置后再安装，最后检查全库和 gpt-chan。出现本地副本差异、重复入口或冲突先核对，不自动替换。个人设备可选 `--local-chats`。多人共用时省去该项，按会话启用，或重复传入 `--private-root 绝对路径` 指定范围
+- **换机恢复**　`--restore-first` 在恢复前暂停自动记忆。新设备未授权时，可在本人终端正式部署时加 `--connect APP_KEY` 配合浏览器完成授权。只在本人明确同意后访问云端，空库先只下载，双向同步单独开启。已授权后需要核对远端时使用 `--check --check-cloud`。确认无需恢复才选 `--start-empty`，不导入旧库
+- **本地使用与更新**　仅本地模式用 `python3 -B tools/deploy.py --local-only`，检查时也加 `--local-only`。日常更新重跑原模式，省去范围与首次恢复参数。使用其他 Codex 目录时始终增加 `--codex-home 路径`。单独使用 `--uninstall` 仅移除 gpt-chan 托管的规则和 Hooks，保留技能、依赖和本机数据
+- **全局规则审核**　按[部署后审核说明](gpt-chan/README.md#部署后请用户审核)，在答复中明确说明全局 `AGENTS.md` 是新建、更新还是未更改。附上安装器输出的本机审核链接与本次备份链接（如有）。以正式部署结果为准，勿遗漏后续核查前已写入的改动
+- **部署结束**　分别报告入口检查、Hooks 审阅、Dropbox 绑定、恢复与自动同步、可选功能的实际验证情况。首次或定义有变时，本人在 Codex 的 Settings → Hooks 或 CLI 的 `/hooks` 审阅两项 gpt-chan memory，之后新开对话。SP 桌面 API、[补记插件](workflow/super-productivity/references/agent.md)、飞书账号、04 参考音与机器人界面的最新上游按需另验。全库检查不读 SP 任务、不发桥接请求、不自动安装这些软件或复制凭据
+
+**把 KR-Skills/gpt-chan 部署到本机 Codex**　按 [新机部署与更新](gpt-chan/README.md) 安装角色、交流规则、记忆 Hooks 和 Dropbox 同步依赖。Windows 和 Linux 各装一次，个人数据留在仓库外
+
 ## 从任务出发
 
 | 想做什么 | 入口 | 使用范围 |
