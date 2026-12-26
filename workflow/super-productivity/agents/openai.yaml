@@ -1,3 +1,3 @@
 interface:
   display_name: "Super Productivity"
-  short_description: "通过桌面端本地接口查询、创建和维护个人任务、子任务与排期"
+  short_description: "在桌面端管理个人待办、排期和项目结构，查询或修改日历历史补记"

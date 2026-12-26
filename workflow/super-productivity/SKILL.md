@@ -1,6 +1,6 @@
 ---
 name: super-productivity
-description: "通过 Windows 或 Linux 桌面端本地 REST API 管理 Super Productivity（SP）个人待办。用户提到 Super Productivity、明确指向 SP 的 Todo、Today、Inbox、项目、子任务、历史任务，或在已明确使用 SP 的上下文里要求查询、新建、修改、排期、完成、重开或删除任务时使用。区分个人待办和飞书派工、代码 TODO、其他清单。"
+description: "在 Windows 或 Linux 桌面端管理 Super Productivity（SP）的个人待办、项目结构和「日历与回顾」手动补记。用于查询 Today、Inbox、历史记录，新增、改期、完成、重开或删除任务，移动任务，新建、改名或删除项目，增删改查过去的手动时段。限明确使用 SP 的语境，区分飞书派工、代码 TODO 和其他清单。"
 ---
 
 # Super Productivity
@@ -13,6 +13,12 @@ description: "通过 Windows 或 Linux 桌面端本地 REST API 管理 Super Pro
 - SP 桌面端须在同一用户环境中运行。检查「设置 → 常规 → 更多设置 → 启用本地 REST API（仅桌面端）」。每台设备单独核对，无需启用 MCP。先运行 `status`，看到 `ready` 才开始。客户端未就绪时检查应用状态、API 开关和版本。
 - [本地连接模块](scripts/sp_local.py) 检查监听进程名，直连 `127.0.0.1:3876`，不走代理、不跟随重定向。它从本设备的 SP 数据目录读取凭据。不要输出、复制或传递令牌，不修改数据库、备份和同步文件。
 - Windows 默认使用 `%APPDATA%\superProductivity`，Linux 使用 `$XDG_CONFIG_HOME/superProductivity` 或 `~/.config/superProductivity`，并检查 Flatpak 和 Snap 的常见目录。如有多个安装或自定义目录，用环境变量 `SP_DATA_DIR` 指向当前应用的绝对数据目录。若报 `OWNER`，核实官方桌面进程与端口归属，Linux 需能读取本机 `/proc`，不要跳过检查。
+
+## 先区分任务、补记和项目
+
+- 已经发生的事需要记入日历时，按[补记与项目操作](references/agent.md)使用 `history`。不创建虚构的已完成任务。查做完哪些任务仍使用 `list --source all --include-done`
+- 新建、查看、改名和删除项目用 `project`，移动任务用 `project move-task`。先读[项目操作和删除保护](references/agent.md#项目结构)，项目名称匹配不唯一时先消歧
+- 新功能中的补记和项目写入需要 [1.4.1 桌面专用插件](plugin/dist/SP-History-Calendar-1.4.1.zip)。任务操作、列项目和移动任务可直接走本机 REST API
 
 ## 定位任务
 

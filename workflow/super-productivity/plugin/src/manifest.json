@@ -1,0 +1,48 @@
+{
+  "id": "kr-history-calendar",
+  "name": "日历与回顾",
+  "description": "桌面版 · 用 SP 同步回看历史，使用本机 SP-Agent 目录操作项目与补记",
+  "version": "1.4.1",
+  "minSupVersion": "20.4.0",
+  "manifestVersion": 1,
+  "author": "KR",
+  "iFrame": true,
+  "dataSharing": [],
+  "isSkipMenuEntry": true,
+  "uiKit": false,
+  "permissions": [
+    "getTasks",
+    "getArchivedTasks",
+    "getAllProjects",
+    "getAppState",
+    "nodeExecution",
+    "addProject",
+    "updateProject",
+    "deleteProject",
+    "downloadFile",
+    "persistDataSynced",
+    "loadSyncedData",
+    "listSyncedDataKeys",
+    "triggerSync",
+    "getCurrentLanguage"
+  ],
+  "hooks": [
+    "taskCreated",
+    "taskComplete",
+    "taskUpdate",
+    "taskDelete",
+    "currentTaskChange",
+    "dataChanged",
+    "finishDay",
+    "dayChange",
+    "persistedDataChanged",
+    "languageChange"
+  ],
+  "i18n": {
+    "languages": [
+      "en",
+      "zh",
+      "zh-tw"
+    ]
+  }
+}

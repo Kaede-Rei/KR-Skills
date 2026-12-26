@@ -9,6 +9,7 @@ import sys
 from urllib.parse import urlencode
 
 from sp_local import Client, SPError
+import sp_agent
 
 
 SUMMARY = ("id", "title", "projectId", "parentId", "isDone", "dueDay", "dueWithTime",
@@ -140,11 +141,16 @@ def delete_task(client, args, task):
 
 def execute(client, args):
     cmd = args.command
+    if cmd == "bridge" and args.operation == "init":
+        return {"folder": str(sp_agent.directory(initialize=True)), "protocol": 1}
     health = client.request("/health")
     if not isinstance(health, dict) or health.get("server") != "up" or health.get("rendererReady") is not True:
         raise SPError("NOT_READY", "请等待 SP 桌面端加载完成")
     if cmd == "status":
         return {"ready": True, **select(client.request("/status"), ("todayStr", "taskCount"))}
+    if cmd in ("project", "history", "bridge"):
+        client.request("/status")
+        return sp_agent.run(client, args, identifier, by_id)
     if cmd in ("projects", "tags"):
         return [select(obj, ("id", "title", "isArchived", "isDone")) for obj in client.request("/" + cmd)]
     if cmd == "list":
@@ -178,6 +184,7 @@ def execute(client, args):
 def parser():
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = cli.add_subparsers(dest="command", required=True)
+    sp_agent.register(sub)
     for name in ("status", "projects", "tags"):
         sub.add_parser(name)
     listing = sub.add_parser("list", allow_abbrev=False)

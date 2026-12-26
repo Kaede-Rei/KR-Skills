@@ -9,7 +9,7 @@
 | 和白龙娘讨论、代拟消息、配音或制作视频 | [gpt-chan](gpt-chan/SKILL.md) | 一个角色入口，按场景读取资料 |
 | 久未接触一个仓库，先判断现状和下一步 | [repo-analysis-intake](workflow/repo-analysis-intake/SKILL.md) | 先看代码与已有证据，再澄清仍影响判断的问题 |
 | 把已确定的方案写成可验收的步骤 | [mini-step-plan](workflow/mini-step-plan/SKILL.md) | 复用分析结论，已完成工作不重复安排 |
-| 管理 Super Productivity 的个人待办 | [super-productivity](workflow/super-productivity/SKILL.md) | Windows 和 Linux 桌面端查询、增删改、排期与回读 |
+| 管理 Super Productivity 的个人待办 | [super-productivity](workflow/super-productivity/SKILL.md) | Windows 和 Linux 的任务、项目结构、[历史补记与插件接入](workflow/super-productivity/references/agent.md) |
 | 设计或评审 MCU 固件 | [mcu-c-architecture](engineering/embedded/mcu-c-architecture/SKILL.md) | 产品、设备、平台职责和 [C 文件模板](engineering/embedded/mcu-c-architecture/assets/c.json) |
 | 沿用 SerialArm Studio 的界面与交互 | [robot-desktop-ui](engineering/robotics/robot-desktop-ui/SKILL.md) | 跟踪 SerialArm-Core 最新 main，保留目标产品的业务与硬件语义 |
 | 看懂英文论文、公式与实验 | [paper-deep-read](research/paper-deep-read/SKILL.md) | 原文、浅显英语、中文深解，分清论文证据与迁移推断 |
