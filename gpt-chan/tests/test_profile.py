@@ -2,9 +2,11 @@
 import codecs
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
 import shlex
 import sys
 import tempfile
+import unicodedata
 import unittest
 from unittest.mock import patch
 
@@ -26,6 +28,36 @@ class ProfileTests(unittest.TestCase):
 
     def backups(self):
         return list(self.home.glob('AGENTS.md.*.bak'))
+
+    def test_direct_reply_rules_and_examples(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / 'references/interaction/conversation.md').read_text('utf8')
+        persona = (root / 'references/identity/persona.md').read_text('utf8')
+        block = profile.section(self.skill, self.python)
+        rule = '全文禁止使用中文句号，每段末尾禁止使用任何标点'
+        for content in (block, guide, (root / 'SKILL.md').read_text('utf8')):
+            self.assertIn(rule, content)
+        self.assertNotIn('\u3002', block)
+        self.assertNotIn('\u3002', guide)
+
+        # Check authored reply examples, not Markdown delimiters or code samples.
+        def valid(line):
+            visible = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line).replace('**', '').strip()
+            return bool(visible) and '\u3002' not in visible and not unicodedata.category(visible[-1]).startswith('P')
+
+        example = '这些属于稳定的交流规则，应该跟着我跨设备走'
+        self.assertTrue(valid(example))
+        self.assertFalse(valid(example.replace('，', '\u3002')))
+        for end in ('\u3002', '，', '！', '?', '.', '……', '）', '」'):
+            self.assertFalse(valid(f'**{example}{end}**'))
+        self.assertFalse(valid('[查看说明！](docs.md)'))
+        lines = [line[2:] for line in guide.splitlines() if line.startswith('> ')]
+        self.assertTrue(lines)
+        samples = persona.split('| 情境 | 台词与动作 |', 1)[1].split('\n\n', 1)[0]
+        dialogue = [line.split('|')[2].strip() for line in samples.splitlines() if line.startswith('| ')]
+        self.assertTrue(dialogue)
+        for line in lines + dialogue:
+            self.assertTrue(valid(line), line)
 
     def test_markdown_review_paths_for_both_platforms(self):
         for path, absolute in (
