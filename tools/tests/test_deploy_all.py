@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -55,6 +56,10 @@ class DeploymentTests(unittest.TestCase):
         db = self.root / 'new.json'
         output = self.cli('--local-chats', '--memory-store', db, '--memory-python', sys.executable)
         self.assertIn('9 known skills, 0 problems', output)
+        review = "[AGENTS.md](" + quote((self.home / 'AGENTS.md').as_posix(), safe='/:') + ")"
+        self.assertIn('已新建 · 请审核 ' + review, output)
+        self.assertIn('检查通过，未改写 · ' + review, output)
+        self.assertNotIn('变更前备份', output)
         self.assertIn('bridge status', output)
         self.assertFalse(db.exists())
         self.assertFalse((self.root / 'SP-Agent').exists())

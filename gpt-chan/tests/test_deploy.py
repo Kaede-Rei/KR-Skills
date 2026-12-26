@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 SKILL = Path(__file__).resolve().parents[1]
 DEPLOY = SKILL / "scripts/deploy.py"
@@ -39,24 +40,47 @@ class DeployTests(unittest.TestCase):
         return out.stdout
 
     def test_new_machine_then_update_and_remove(self):
-        self.deploy("--dry-run", "--local-chats")
+        review = f"[AGENTS.md]({quote(self.rules.as_posix(), safe='/:')})"
+        preview = self.deploy("--dry-run", "--local-chats")
+        self.assertIn("拟新建 AGENTS.md，未写入", preview)
+        self.assertNotIn(review, preview)
         self.assertFalse(self.home.exists())
-        self.deploy("--local-chats")
+        created = self.deploy("--local-chats")
+        self.assertIn("已新建", created)
+        self.assertIn(review, created)
+        self.assertNotIn("变更前备份", created)
         self.assertTrue(self.skill.samefile(SKILL))
         self.assertTrue(json.loads(self.config.read_bytes())["local_chats"])
         self.assertIn("session off", self.rules.read_text("utf8"))
         files = [self.rules, self.config, self.home / "hooks.json"]
         before = [p.stat().st_mtime_ns for p in files]
-        self.deploy()
-        self.deploy("--check")
+        self.assertIn("未更改", self.deploy())
+        checked = self.deploy("--check")
+        self.assertIn("检查通过，未改写", checked)
+        self.assertIn(review, checked)
         self.assertEqual([p.stat().st_mtime_ns for p in files], before)
         self.deploy("--clear-private-roots")
         self.assertFalse(json.loads(self.config.read_bytes())["local_chats"])
-        self.deploy("--uninstall")
+        removed = self.deploy("--uninstall")
+        self.assertIn("空文件已移除", removed)
+        self.assertNotIn(review, removed)
+        self.assertIn("变更前备份", removed)
         self.assertFalse(self.rules.exists())
         self.assertFalse(json.loads(files[-1].read_bytes())["hooks"])
         self.assertTrue(self.config.exists())
         self.assertTrue(self.skill.samefile(SKILL))
+
+    def test_profile_written_before_later_readiness_failure(self):
+        self.home.mkdir()
+        self.rules.write_bytes(b"keep existing settings")
+        broken = self.home / "bad-store.json"
+        broken.write_bytes(b"not json")
+        result = self.deploy("--memory-store", str(broken), ok=False)
+        self.assertIn("已更新", result)
+        backup, = self.home.glob("AGENTS.md.*.bak")
+        self.assertEqual(backup.read_bytes(), b"keep existing settings")
+        self.assertIn(f"[{backup.name}]({quote(backup.as_posix(), safe='/:')})", result)
+        self.assertIn(f"[AGENTS.md]({quote(self.rules.as_posix(), safe='/:')})", result)
 
     def test_preflight_preserves_bad_settings(self):
         self.home.mkdir()

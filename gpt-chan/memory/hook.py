@@ -40,6 +40,24 @@ def access_file(config):
     return config.with_name('session-access.json')
 
 
+def scope_enabled(settings, rule, cwd):
+    """Session/workspace policy only. Event origin is checked separately by allowed()."""
+    if settings.get('pending_restore') is True:
+        return False
+    if rule is not None:
+        return rule == 'on'
+    if settings.get('local_chats') is True:
+        return True
+    work = cwd.resolve()
+    for path in settings.get('private_roots', []):
+        root = Path(path)
+        if root.is_absolute():
+            root = root.resolve()
+            if root.parent != root and work.is_relative_to(root):
+                return True
+    return False
+
+
 def session_access(config, command, session):
     """Only invoked by a local command, never by text in the hook payload."""
     if not session or not session.strip():
@@ -48,15 +66,21 @@ def session_access(config, command, session):
         raise ValueError('请先安装记忆 Hooks')
     path = access_file(config)
     key = fingerprint(session)
-    with write_lock(path):
+    if command == 'status':
+        # The overrides are atomically replaced. A lookup must not create even a lock file.
         rules = read_json(path)
-        if command in ('on', 'off'):
+    elif command in ('on', 'off'):
+        with write_lock(path):
+            rules = read_json(path)
             rules[key] = command
             atomic_write(path, rules)
-        settings = read_json(config)
-        return {'session': rules.get(key, 'workspace-default'),
-                'local_chats': settings.get('local_chats') is True,
-                'pending_restore': settings.get('pending_restore') is True}
+    else:
+        raise ValueError('未知会话操作')
+    settings = read_json(config)
+    return {'session': rules.get(key, 'workspace-default'),
+            'local_chats': settings.get('local_chats') is True,
+            'pending_restore': settings.get('pending_restore') is True,
+            'scope_enabled': scope_enabled(settings, rules.get(key), Path.cwd())}
 
 
 def valid_origin(event):
@@ -72,22 +96,13 @@ def valid_origin(event):
 
 
 def allowed(config, settings, event):
-    # New devices must not create even a candidate before a read-only restore.
-    if settings.get('pending_restore') is True:
-        return False
     sid = event.get('session_id')
     cwd = event.get('cwd')
     if not (valid_origin(event) and isinstance(sid,str) and sid.strip()
             and isinstance(cwd,str) and Path(cwd).is_absolute()):
         return False
     rule = read_json(access_file(config)).get(fingerprint(sid))
-    if rule is not None:
-        return rule == 'on'
-    if settings.get('local_chats') is True:
-        return True
-    work = Path(cwd).resolve()
-    return any(Path(p).is_absolute() and Path(p).parent != Path(p)
-               and work.is_relative_to(Path(p).resolve()) for p in settings.get('private_roots', []))
+    return scope_enabled(settings, rule, Path(cwd))
 
 
 def sync(data, path, cfg):

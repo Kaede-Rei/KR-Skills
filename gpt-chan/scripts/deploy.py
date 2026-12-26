@@ -80,8 +80,12 @@ def deploy(args):
             args.hold_for_restore = True
     python, root = python_for(args, home, old)
     action = 'check' if args.check else 'uninstall' if args.uninstall else 'install'
-    if install_profile.configure(home, target, python, action=action, dry_run=True):
-        print('Would update' if args.dry_run else 'Preparing', home / 'AGENTS.md')
+    # Emit a write receipt before any subsequent cloud check can fail.
+    def report_profile(message):
+        print(message, flush=True)
+
+    install_profile.configure(home, target, python, action=action, dry_run=True,
+                              report=report_profile if args.dry_run or args.check else None)
     # Validate hook groups and paths before creating a link or installing packages.
     args.memory_python = python if python.exists() else Path(sys.executable)
     install_hooks.configure(args, home, target, action=action, preview=True)
@@ -108,8 +112,7 @@ def deploy(args):
         args.memory_python = python
     install_hooks.configure(args, home, target, action=action)
     if not args.dry_run and not args.check:
-        if install_profile.configure(home, target, python, action=action):
-            print('Updated', home / 'AGENTS.md')
+        install_profile.configure(home, target, python, action=action, report=report_profile)
     if args.uninstall:
         print('The skill, local settings, Python environment and data are preserved.')
     else:

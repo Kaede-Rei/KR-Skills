@@ -50,6 +50,53 @@ class HookTest(unittest.TestCase):
     def cli(self, *args):
         return memory.run(memory.parser().parse_args(args))
 
+    def test_session_status_is_read_only_and_does_not_load_memory(self):
+        self.enable()
+        with patch.object(Path, "cwd", return_value=self.root), \
+                patch.object(hook, "write_lock", side_effect=AssertionError("unexpected lock")), \
+                patch.object(hook, "atomic_write", side_effect=AssertionError("unexpected write")), \
+                patch.object(hook, "read_store", side_effect=AssertionError("unexpected read")), \
+                patch.object(memory, "read_store", side_effect=AssertionError("unexpected read")), \
+                patch.object(cloud, "Dropbox", side_effect=AssertionError("unexpected network")):
+            self.assertEqual(self.cli("session", "status"), dict(
+                session="workspace-default", local_chats=False, pending_restore=False, scope_enabled=True))
+            with patch.dict(os.environ, CODEX_THREAD_ID=""):
+                with self.assertRaisesRegex(ValueError, "当前 Codex 会话"):
+                    self.cli("session", "status")
+            self.assertEqual(set(self.root.rglob("*")), {self.config.parent, self.config})
+            override = hook.access_file(self.config)
+            atomic_write(override, {hook.fingerprint("thread-A"): "off"})
+            before = override.read_bytes()
+            self.assertFalse(self.cli("session", "status")["scope_enabled"])
+            self.assertEqual(override.read_bytes(), before)
+            self.assertEqual(set(self.root.rglob("*")), {self.config.parent, self.config, override})
+
+    def test_session_scope_matches_hook_without_bypassing_origin_checks(self):
+        private = self.root / "private"
+        outside = self.root / "private-other"
+        self.settings["private_roots"] = [str(private), self.root.anchor, "relative"]
+        atomic_write(self.config, self.settings)
+        for cwd, expected in ((private, True), (private / "child", True), (outside, False),
+                              (private / ".." / "public", False)):
+            with self.subTest(cwd=cwd), patch.object(Path, "cwd", return_value=cwd):
+                self.assertIs(self.cli("session", "status")["scope_enabled"], expected)
+                self.assertIs(hook.allowed(self.config, self.settings, self.event(cwd=str(cwd))), expected)
+        with patch.object(Path, "cwd", return_value=outside):
+            self.assertTrue(self.cli("session", "on")["scope_enabled"])
+            self.assertTrue(self.cli("session", "status")["scope_enabled"])
+            for extra in (dict(agent_id="child"), dict(is_group=True), dict(channel="feishu")):
+                self.assertFalse(hook.allowed(self.config, self.settings, self.event(**extra)))
+            atomic_write(self.config, dict(self.settings, local_chats=True, pending_restore=True))
+            self.assertEqual(self.cli("session", "status"), dict(
+                session="on", local_chats=True, pending_restore=True, scope_enabled=False))
+            self.assertEqual(self.submit(), {})
+            self.assertFalse(self.db.exists())
+            atomic_write(self.config, dict(self.settings, local_chats=True))
+            self.assertFalse(self.cli("session", "off")["scope_enabled"])
+            self.assertFalse(self.cli("session", "status")["scope_enabled"])
+            with patch.dict(os.environ, CODEX_THREAD_ID="thread-B"):
+                self.assertTrue(self.cli("session", "status")["scope_enabled"])
+
     def test_private_by_default_and_revocation(self):
         self.assertEqual(self.submit(), {})
         self.assertFalse(self.db.exists())

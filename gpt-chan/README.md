@@ -10,7 +10,15 @@
 2. 确认是个人设备。完整部署使用下方命令，先预演，再安装、检查。安装器把技能链接进本机 Codex，生成受标记约束的全局搭档规则，合并 `UserPromptSubmit` 与 `Stop`，在本地独立 Python 环境安装 Dropbox SDK 和系统密钥环适配器。支持 Windows 和 Linux，各执行一次。需要 Python 3.12+ 和可创建虚拟环境的 `venv`。默认首次准备依赖需要联网。
 3. 新设备首次完整部署会先暂停自动记忆。按[记忆工具说明](memory/README.md)核对账号和应用，已获准从原有 Dropbox 恢复时用 `--restore-first`。本机没有凭据时在同一命令加 `--connect APP_KEY`。从已登录的 Dropbox 应用控制台取原应用的公开 App key，勿索要 App secret 或令牌。只有确认不需要下载时才选 `--start-empty`。本机已有内容时先检查差异，不覆盖或清空。
 4. 查看安装器最后的中文提示，向用户说明下一步。下载成功并回读本地后才解除等待。授权和恢复都不自动开启双向同步。上传另需本人同意。首次安装或命令定义改变时，通过 Codex 的 **Settings → Hooks** 或 CLI 的 `/hooks` 审阅两项 `gpt-chan memory`。不自动写入信任或跳过审阅。新开会话使更新后的规则生效。审阅记录只能作为线索，实际生效以当前客户端为准。
-5. 已安装时，先在正确的干净分支上用 `git pull --ff-only` 更新，再按原范围重跑 `deploy.py` 和 `deploy.py --check`。不同分支、存在改动或链接指向其他版本时先保护现场。没有常驻更新进程。安装或更新任务结束时分别说明本机配置、Hook 实际生效情况、Dropbox 连接和恢复情况。
+5. 已安装时，先在正确的干净分支上用 `git pull --ff-only` 更新，再按原范围重跑 `deploy.py` 和 `deploy.py --check`。不同分支、存在改动或链接指向其他版本时先保护现场。没有常驻更新进程。
+
+### 部署后请用户审核
+
+在最终答复里明确说明全局 `AGENTS.md` 是新建、更新还是未更改，转达安装器输出的本机 Markdown 审核链接。实际替换文件时也附上本次变更前的备份链接。整库部署会预演和复查，报告以正式写入结果为准。即使 Dropbox 授权或后续核验失败，也要交代已经写入的文件。不要把私人规则正文、凭据或本机备份发到远端。
+
+安装器仅维护 `gpt-chan:profile` 标记内的搭档规则、按任务选用的技能入口和记忆命令。标记外的本机设置保持原样。旧版手写规则若有重复或冲突，先提醒用户，不自动删除。详细规则见[人设](references/identity/persona.md)、[对话](references/interaction/conversation.md)、[传达](references/interaction/dispatch.md)与[飞书语音](references/interaction/voice-reply.md)。语音身份、发送授权和程序路径由本机提供。
+
+另行说明两项 Hook 的审阅状态、Dropbox 是否已绑定和联网验证、是否已恢复、自动同步是否开启。未完成时只列出当前需要的步骤。首次授权和换机恢复之后，只有用户允许上传才运行 `memory.py sync --enable-auto`。
 
 ## 首次安装
 

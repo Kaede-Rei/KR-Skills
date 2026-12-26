@@ -68,7 +68,11 @@ class ReadinessTests(unittest.TestCase):
                      session_id='demo', turn_id='a', cwd=str(self.home))
         self.assertEqual(hook.dispatch(event, self.cfg), {})
         self.assertFalse(self.db.exists())
-        self.assertIn('已暂停', self.run_check())
+        output = self.run_check()
+        self.assertIn('已暂停', output)
+        self.assertIn('--connect APP_KEY', output)
+        self.assertIn('自动同步 · 未开启', output)
+        self.assertIn('sync --enable-auto', output)
         self.assertEqual(self.calls, ['status'])
         self.assertFalse(self.db.exists())
 

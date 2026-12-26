@@ -141,6 +141,8 @@ def inspect_deployment(args, home, python):
         else:
             print('自动同步 · 已配置开启' if state['auto'] else
                   '自动同步 · 关闭。允许上传后，另行执行 memory.py sync --enable-auto')
+    elif not args.local_only:
+        print('自动同步 · 未开启。绑定并确认恢复后，经本人允许上传才执行 memory.py sync --enable-auto')
     print('Hooks ·', trust_note(home))
     if not held and scope == '仅逐会话开启':
         print('在私人对话中说「开启本会话记忆」即可为该会话启用')

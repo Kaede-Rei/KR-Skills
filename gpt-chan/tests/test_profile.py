@@ -1,7 +1,7 @@
 """Exercise profile management entirely inside disposable Codex homes."""
 import codecs
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import shlex
 import sys
 import tempfile
@@ -27,6 +27,45 @@ class ProfileTests(unittest.TestCase):
     def backups(self):
         return list(self.home.glob('AGENTS.md.*.bak'))
 
+    def test_markdown_review_paths_for_both_platforms(self):
+        for path, absolute in (
+            (PureWindowsPath("D:/资料 (x)#%[1]/AGENTS.md"), "D:/"),
+            (PurePosixPath("/资料 (x)#%[1]/AGENTS.md"), "/"),
+        ):
+            self.assertEqual(profile.review_link(path),
+                             f'[AGENTS.md]({absolute}%E8%B5%84%E6%96%99%20%28x%29%23%25%5B1%5D/AGENTS.md)')
+        with self.assertRaises(ValueError):
+            profile.review_link(Path('AGENTS.md'))
+
+    def test_review_receipt_follows_real_backup_and_uninstall(self):
+        self.home.mkdir()
+        self.file.write_bytes(b'personal rules')
+        older = self.home / 'AGENTS.md.old.bak'
+        older.write_bytes(b'older settings')
+        logs = []
+        self.assertIs(self.configure(dry_run=True, report=logs.append), True)
+        self.assertIn('拟更新', logs[-1])
+        self.assertNotIn('.bak', logs[-1])
+        self.assertEqual(self.backups(), [older])
+        self.assertIs(self.configure(report=logs.append), True)
+        first, = set(self.backups()) - {older}
+        self.assertEqual(first.read_bytes(), b'personal rules')
+        self.assertIn(profile.review_link(self.file), logs[-1])
+        self.assertIn(profile.review_link(first), logs[-1])
+        self.assertNotIn(older.name, logs[-1])
+        self.assertIs(self.configure(report=logs.append), False)
+        self.assertIn('未更改', logs[-1])
+        self.assertNotIn('.bak', logs[-1])
+        self.assertIs(self.configure('uninstall', report=logs.append), True)
+        last, = set(self.backups()) - {older, first}
+        self.assertIn('保留其余规则', logs[-1])
+        self.assertIn(profile.review_link(self.file), logs[-1])
+        self.assertIn(profile.review_link(last), logs[-1])
+        self.assertEqual(self.file.read_bytes(), b'personal rules')
+        self.assertIs(self.configure('uninstall', report=logs.append), False)
+        self.assertIn('无需卸载', logs[-1])
+        self.assertNotIn('.bak', logs[-1])
+
     def test_clean_home_and_idempotence(self):
         self.assertTrue(self.configure(dry_run=True))
         self.assertFalse(self.configure('uninstall'))
@@ -36,8 +75,14 @@ class ProfileTests(unittest.TestCase):
         self.assertTrue(self.configure())
         data = self.file.read_text(encoding='utf8')
         for ref in ['references/identity/persona.md', 'references/interaction/conversation.md',
-                    'references/interaction/dispatch.md', 'memory/README.md']:
+                    'references/interaction/dispatch.md', 'references/interaction/voice-reply.md',
+                    'memory/README.md']:
             self.assertIn(str(self.skill / ref), data)
+        for rule in ('龙族的骄傲', 'project-management', 'scope_enabled', '--offline recall',
+                     '只查开关', '只在本人要求管理记忆时', '审核链接'):
+            self.assertIn(rule, data)
+        for private in ('IELTS', 'companion-memory', 'reply04.py'):
+            self.assertNotIn(private, data)
         for action in ['on', 'off', 'status']:
             line, = [s for s in data.splitlines() if s.endswith('session ' + action)]
             args = [str(self.python), str(self.skill / 'memory/memory.py')]
@@ -139,8 +184,10 @@ class ProfileTests(unittest.TestCase):
     def test_atomic_failure_keeps_old_file(self):
         self.home.mkdir()
         self.file.write_bytes(b'keep this')
+        logs = []
         with patch.object(profile.os, 'replace', side_effect=OSError('locked')), self.assertRaises(OSError):
-            self.configure()
+            self.configure(report=logs.append)
+        self.assertFalse(logs)
         self.assertEqual(self.file.read_bytes(), b'keep this')
         self.assertEqual(list(self.home.iterdir()), [self.file])
 
