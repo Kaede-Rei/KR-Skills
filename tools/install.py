@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import runpy
 import shutil
 import sys
 
@@ -27,7 +28,16 @@ def main():
     parser.add_argument('--dest', type=Path, default=DEFAULT_DEST)
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--copy', action='store_true', help='make standalone copies instead of links')
+    parser.add_argument('--with-memory', action='store_true',
+                        help='install or update gpt-chan hooks under the skill destination parent')
+    hooks = runpy.run_path(str(ROOT / 'gpt-chan/scripts/install_hooks.py'))
+    hooks['add_options'](parser)
     args = parser.parse_args()
+    if args.with_memory and not (args.all or 'gpt-chan' in args.skill):
+        parser.error('--with-memory requires --skill gpt-chan or --all')
+    if not args.with_memory and (args.local_chats or args.memory_python or args.memory_store
+                                 or args.private_root is not None):
+        parser.error('memory options require --with-memory')
     if not (args.skill or args.group or args.all):
         parser.error('select --skill, --group or --all')
     dest = args.dest.expanduser().resolve()
@@ -48,6 +58,8 @@ def main():
         else:
             parser.error(f'{target}: {state}. Inspect or back it up before installing.')
 
+    if args.with_memory:
+        hooks['configure'](args, dest.parent, dest / 'gpt-chan', preview=True)
     for source, target in pending:
         operation = 'copy' if args.copy else 'link'
         if args.dry_run:
@@ -61,10 +73,12 @@ def main():
         if status(source, target) != ('copy' if args.copy else 'linked'):
             raise OSError(f'Check incomplete {operation}: {target}')
         print(f'{operation} {source} -> {target}')
+    if args.with_memory:
+        hooks['configure'](args, dest.parent, dest / 'gpt-chan')
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError) as error:
+    except (OSError, TypeError, ValueError) as error:
         sys.exit(str(error))

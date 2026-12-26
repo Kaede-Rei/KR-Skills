@@ -41,6 +41,17 @@ def validate(data):
         if type(record.get("version")) is not int or record["version"] < 1:
             raise ValueError("记忆版本格式错误；原文件未修改")
         validate_record(record, data["schema_version"])
+        if "auto_state" in record or "auto_session" in record:
+            state = record.get("auto_state")
+            if (data["schema_version"] != 2 or state not in ("candidate", "confirmed")
+                    or not re.fullmatch(r"auto-[a-f0-9]{32}", record["id"])
+                    or not isinstance(record.get("auto_session"), str)
+                    or not re.fullmatch(r"[a-f0-9]{32}", record["auto_session"])):
+                raise ValueError("自动记忆标记无效")
+            if state == "candidate" and (record["kind"] != "temporary" or record["version"] != 1
+                    or record["title"] != "待确认" or record["text"] != "未保存原文"
+                    or record["source"] != "自动候选" or record["links"] or record["tags"]):
+                raise ValueError("候选记忆格式错误")
         ids.append(record["id"])
     if len(set(ids)) != len(ids):
         raise ValueError("存在重复记忆编号；原文件未修改")
@@ -125,7 +136,15 @@ def atomic_write(path, data):
             out.write("\n")
             out.flush()
             os.fsync(out.fileno())
-        os.replace(temporary, path)
+        # Windows indexers may briefly hold the target without FILE_SHARE_DELETE.
+        for delay in (.02, .04, .08, .16, .32, 0):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError as exc:
+                if not delay or getattr(exc, "winerror", None) not in (5, 32, 33):
+                    raise
+                time.sleep(delay)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

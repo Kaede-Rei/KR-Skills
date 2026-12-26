@@ -2,6 +2,8 @@
 
 个人工程、科研与协作技能库。按任务选择入口，目录用于分类，调用时沿用原来的 `$skill-name`
 
+**把 KR-Skills/gpt-chan 部署到本机 Codex**　按 [新机部署与更新](gpt-chan/README.md) 安装角色、交流规则、记忆 Hooks 和 Dropbox 同步依赖。Windows 和 Linux 各装一次，个人数据留在仓库外
+
 ## 从任务出发
 
 | 想做什么 | 入口 | 使用范围 |

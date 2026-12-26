@@ -1,4 +1,5 @@
 """Single owner, single App Folder snapshot. No credentials or old text in merge metadata."""
+from copy import deepcopy
 import hashlib
 import json
 import sys
@@ -61,6 +62,34 @@ def merge(local, remote, resolutions):
     return result, conflicts
 
 
+def _validate_snapshot(doc):
+    if (not isinstance(doc, dict) or set(doc) != {"schema_version", "records", "tombstones"}
+            or doc.get("schema_version") != 2):
+        raise SyncError("远端格式不匹配，未覆盖")
+    validate(dict(doc, revision=0))
+
+
+def _sync_state(doc, account, rev):
+    return {"account": account, "rev": rev,
+            "base": {k: digest(v) for k, v in entries(doc).items()}}
+
+
+def restore(data, backend):
+    """Seed a fresh v2 store from an existing snapshot. Never create or write remotely."""
+    validate(data)
+    if data["schema_version"] != 2 or data["records"] or data["tombstones"] or "_sync" in data:
+        raise SyncError("仅可恢复到尚未同步过的空白 v2 记忆库")
+    doc, rev = backend.read()
+    if not isinstance(rev, str) or not rev.strip():
+        raise SyncError("未找到带版本号的远端快照，未创建新文件")
+    _validate_snapshot(doc)
+    restored = deepcopy(doc)
+    restored["_sync"] = _sync_state(restored, backend.account, rev)
+    validate({**data, **restored})
+    data.update(restored)
+    return {"status": "restored", "remote_rev": rev, "count": len(data["records"])}
+
+
 def synchronize(data, backend, resolutions=None, expected=None):
     """Download before conditional upload. Keep the whole batch pending on conflict."""
     validate(data)
@@ -73,10 +102,7 @@ def synchronize(data, backend, resolutions=None, expected=None):
             if state.get("rev"):
                 raise SyncError("远端文件消失，拒绝自动重建")
             doc = {"schema_version": 2, "records": [], "tombstones": {}}
-        if (not isinstance(doc, dict) or set(doc) != {"schema_version", "records", "tombstones"}
-                or doc.get("schema_version") != 2):
-            raise SyncError("远端格式不匹配，未覆盖")
-        validate(dict(doc, revision=0))
+        _validate_snapshot(doc)
         if resolutions and (not expected or expected != rev):
             raise SyncError("冲突版本已改变，请重新检查")
         combined, conflicts = merge(data, doc, resolutions or {})
@@ -88,8 +114,7 @@ def synchronize(data, backend, resolutions=None, expected=None):
             except Changed:
                 continue
         data.update(combined)
-        data["_sync"] = {"account": backend.account, "rev": rev,
-                         "base": {k: digest(v) for k, v in entries(combined).items()}}
+        data["_sync"] = _sync_state(combined, backend.account, rev)
         return {"status": "synced", "remote_rev": rev, "count": len(data["records"])}
     raise SyncError("远端正在更新，本机修改保持待同步")
 

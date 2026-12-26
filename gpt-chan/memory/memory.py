@@ -1,4 +1,4 @@
-"""Private companion memory CLI. Explicit writes, optional Dropbox, no daemon."""
+"""Private companion memory CLI. Optional Codex hooks and Dropbox, no daemon."""
 from __future__ import annotations
 
 import argparse
@@ -14,9 +14,19 @@ from recall import HALF_LIFE, ID, metrics, promote, recall, reinforce
 from store import atomic_write, migrate, now, read_store, save_store, write_lock
 
 
+def hook_config():
+    home = Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
+    return home / "gpt-chan" / "hooks-config.json"
+
+
 def default_store():
     if os.environ.get("GPT_CHAN_STORE"):
         return Path(os.environ["GPT_CHAN_STORE"]).expanduser()
+    config = hook_config()
+    if config.is_file():
+        custom = json.loads(config.read_text(encoding="utf-8-sig")).get("store")
+        if custom:
+            return Path(custom).expanduser()
     if os.name == "nt":
         root = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
     else:
@@ -26,11 +36,12 @@ def default_store():
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--store", type=Path, default=default_store())
+    p.add_argument("--store", type=Path)
     p.add_argument("--offline", action="store_true", help="本次不访问 Dropbox")
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("list", "status", "pause"):
+    for name in ("list", "status", "pause", "candidates", "restore"):
         sub.add_parser(name)
+    sub.add_parser("session").add_argument("action", choices=("on", "off", "status"))
     migration = sub.add_parser("migrate")
     migration.add_argument("--kinds", type=Path, help="本地 JSON 分类表（编号到类型）")
     sub.add_parser("search").add_argument("query")
@@ -57,12 +68,16 @@ def parser():
     return p
 
 
-def lookup(data, key):
-    return next((r for r in data["records"] if r["id"] == key), None)
+def visible(record):
+    return record.get("auto_state") != "candidate"
+
+
+def lookup(data, key, pending=False):
+    return next((r for r in data["records"] if r["id"] == key and (pending or visible(r))), None)
 
 
 def modify(data, a):
-    r = lookup(data, a.id)
+    r = lookup(data, a.id, pending=a.command in ("remember", "forget"))
     if a.command != "remember" and not r:
         raise ValueError("未找到该记忆")
     if a.command == "forget":
@@ -85,6 +100,10 @@ def modify(data, a):
         r = dict(id=a.id, created_at=when, updated_at=when, version=0, tags=[])
         promote(r, a.kind or "episode")
         data["records"].append(r)
+    elif not visible(r):
+        promote(r, a.kind or "preference")
+    r.pop("auto_state", None)
+    r.pop("auto_session", None)
     if a.kind and a.kind != r["kind"]:
         r.update(kind=a.kind, half_life_days=HALF_LIFE[a.kind] or 1825, reinforcements=0)
     for name in ("title", "text", "source"):
@@ -101,7 +120,10 @@ def modify(data, a):
 
 
 def read(data, a):
-    rows = data["records"]
+    if a.command == "candidates":
+        return {"candidates": [{"id": r["id"], "created_at": r["created_at"]}
+                               for r in data["records"] if not visible(r)]}
+    rows = [r for r in data["records"] if visible(r)]
     if a.command == "show":
         item = lookup(data, a.id)
         if not item:
@@ -155,7 +177,10 @@ def exchange(data, path, config, a):
 
 
 def run(a):
-    path = a.store.expanduser().resolve()
+    if a.command == "session":
+        from hook import session_access
+        return session_access(hook_config(), a.action, os.getenv("CODEX_THREAD_ID"))
+    path = (a.store or default_store()).expanduser().resolve()
     root = Path(__file__).resolve().parent
     if path.is_relative_to(root.parent if root.name == "memory" else root):
         raise ValueError("私人数据必须保存在技能目录外")
@@ -173,20 +198,28 @@ def run(a):
                 save_store(path, data)
             return {"migrated": changed, "count": len(data["records"]), "revision": data["revision"]}
         if cmd == "status":
-            return {"store": str(path), "schema": data["schema_version"], "count": len(data["records"]),
+            count = sum(visible(r) for r in data["records"])
+            return {"store": str(path), "schema": data["schema_version"] if path.exists() else None,
+                    "count": count, "candidates": len(data["records"]) - count,
                     "revision": data["revision"], "connected": bool(config),
                     "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}
         if cmd == "pause":
             if config:
                 atomic_write(cfg, dict(config, auto=False))
             return {"auto": False}
-        if a.offline and cmd in ("connect", "sync"):
+        if a.offline and cmd in ("connect", "sync", "restore"):
             raise ValueError("离线模式不执行联网命令")
         if cmd == "connect":
             return cloud.connect(a.app_key, path, data.get("_sync"))
-        if data["schema_version"] == 1 and path.exists() and cmd not in ("list","search","show","recall"):
+        if data["schema_version"] == 1 and path.exists() and cmd not in ("list","search","show","recall","candidates"):
             raise ValueError("检测到历史库，请先使用 migrate")
         migrate(data)
+        if cmd == "restore":
+            if not config:
+                raise cloud.SyncError("尚未授权 Dropbox")
+            result = cloud.restore(data, cloud.Dropbox(config))
+            save_store(path, data)
+            return result
         if cmd == "sync":
             return exchange(data, path, config, a)
         writing = cmd in ("remember", "reinforce", "forget")
@@ -215,7 +248,7 @@ def main():
     except cloud.SyncError as e:
         p.exit(1, f"同步未完成，{e}\n")
     except Exception as e:
-        if a.command in ("connect", "sync"):
+        if a.command in ("connect", "sync", "restore"):
             p.exit(1, f"Dropbox 操作未完成（{type(e).__name__}），请检查网络、依赖、授权和库格式。\n")
         if isinstance(e, (OSError, ValueError, KeyError, TimeoutError)):
             p.exit(1, f"记忆操作失败，{e}\n")

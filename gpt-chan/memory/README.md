@@ -1,10 +1,18 @@
 # 搭档记忆
 
-这个命令行工具供本人私聊使用。需要 Python 3.12 或更高版本。本地模式只用标准库。它不会监听聊天、启动后台进程、要求安装 AstrBot 或替换 Codex 自带的记忆。
+这个工具供本人私聊使用，需要 Python 3.12 或更高版本。本地模式只用标准库。按[新机部署与更新](../README.md)安装后，Codex 在用户提交消息和回复结束时调用短时进程。无常驻服务，不依赖 AstrBot、LivingMemory、向量模型或额外的生成模型，也不替换 Codex 自带的记忆。
+
+## 自动形成、联想与控制
+
+- 仅在已授权范围内处理当轮输入。第一次识别到低风险偏好，只保存指纹、会话摘要、时间和占位字段，指纹可被猜测，不等于加密。7 天内另一会话在另一个 UTC 日期重复表达同一偏好，才保存最新短句。过期候选在下一次符合条件的输入时清掉，保留同步用的删除标记。同日或同会话反复说不算，后续独立陈述可强化。候选和正式记忆共用一个快照。
+- 识别限于中英短句和有限词表，例如「我喜欢黑咖啡」「我习惯用 Markdown 写笔记」。不从助手回复、历史会话、工具输出或附件提取。部分改写、复杂句子、未知主题会漏记。转述、引文、多行提示、明确的群消息、派工、子代理和敏感关键词会跳过。未标来源的纯文本仍可能误识别。目录或关键词不能认证身份。
+- 通过词语、同义词、共享标签、显式关联和时间权重找线索。一次至多给模型两个编号和短标题，附判断依据，约 30 分钟内同一会话不重复提示。情绪和主题同时匹配才建议求证，单纯「好累」不足以推断原因。模型按需再查来源、日期与正文。相关内容可能由联网模型处理。
+- `session off` 阻止本会话以后的自动读写，`session on` 重新开启，`session status` 查看覆盖状态。由当前 Codex 会话内的命令通过 `CODEX_THREAD_ID` 标识。已有聊天上下文不受影响。会话开关和冷却缓存只保存在本机。关闭本功能不会关闭其他记忆机制。
+- `status` 分别给出正式与候选数。用 `candidates` 只看候选编号和时间，`list`、`search`、`show`、`recall` 不返回候选。用 `forget 编号` 明确删除。用 `remember` 修正后，同一编号不再自动改写。
 
 ## 保存在哪里
 
-在本目录运行以下示例。Windows 可将 `python3` 换成 `python`。默认数据文件为 Windows 的 `%LOCALAPPDATA%\gpt-chan\records.json` 或 Linux 的 `${XDG_DATA_HOME:-~/.local/share}/gpt-chan/records.json`。有旧库时，持续指定相同的 `--store` 路径或将环境变量 `GPT_CHAN_STORE` 指向那个文件。路径不要放进 Git 仓库、技能目录或同步盘。不同用户不可共用同一个库。
+在本目录运行以下示例。请将 `python3` 换成安装器打印的记忆解释器，默认位于 Codex 主目录的 `gpt-chan/runtime` 下。Windows 入口是 `Scripts/python.exe`，Linux 是 `bin/python`。默认库为 Windows 的 `%LOCALAPPDATA%\gpt-chan\records.json` 或 Linux 的 `${XDG_DATA_HOME:-~/.local/share}/gpt-chan/records.json`。安装器的 `--memory-store` 会保存到本机配置，CLI 还支持临时的 `--store` 和 `GPT_CHAN_STORE`。不要把路径放入 Git、技能目录或同步盘，不同用户不可共用库。
 
 ```sh
 python3 -B memory.py status
@@ -25,7 +33,7 @@ python3 -B memory.py --store /path/to/records.json migrate --kinds /path/to/kind
 python3 -B memory.py --store /path/to/records.json status
 ```
 
-仅在用户明确要求或确认时记入新事实。下面是虚构示例，建议用独立测试路径。真实私人内容应避免留在终端历史中。
+自动形成之外的新事实只在用户明确要求或确认时手工记入。下面是虚构示例，建议用独立测试路径。真实私人内容应避免留在终端历史中。
 
 ```sh
 python3 -B memory.py --store ~/example-test.json remember example --title 雨天 --text 屋檐滴雨 --source 虚构样例 --kind episode --tag 天气
@@ -46,16 +54,18 @@ python3 -B memory.py --store ~/example-test.json forget example
 
 1. 在 [Dropbox App Console](https://www.dropbox.com/developers/apps) 创建 Scoped access 应用，选 **App folder**，仅勾选 `files.content.read` 和 `files.content.write`。两端使用同一个应用的 App key 和相同 Dropbox 账号。勿复用其他应用的凭据。只在自己的终端输入一次性授权码。
 2. 各设备在仓库外创建虚拟环境，安装 [可选依赖](requirements-dropbox.txt)。Windows 使用凭据管理器，Linux 需要可用且已解锁的 Secret Service 或 KWallet。后端不可用时拒绝持久化令牌。
-3. 第一台设备检查 `status`、库路径和授权账号，再执行首次同步。第二台设备使用本地空库执行同样步骤即可拉取，不必复制第一台的令牌或同步元数据。以后请持续用装有依赖的解释器执行命令。
+3. 第一台设备检查 `status`、库路径和授权账号，明确允许上传后再执行首次同步。新设备独立授权，先在未同步过且没有任何记录、候选或删除标记的空库运行 `restore`。该命令只下载，不会创建或覆盖云端文件。建议先恢复再启用 Hooks。若新设备已有记录，用 `sync` 合并前须明确允许上传。
 
 ```sh
-python3 -m pip install -r requirements-dropbox.txt
 python3 -B memory.py connect --app-key YOUR_APP_KEY
 python3 -B memory.py status
+# 只在云端已有快照且本机为空时执行
+python3 -B memory.py restore
+# 允许双向同步后执行
 python3 -B memory.py sync --enable-auto
 ```
 
-`connect` 通过 OAuth PKCE 授权，不上传记忆。单次 `sync` 双向合并。加 `--enable-auto` 后，只有首次交换成功才打开自动模式。读命令会同步，写命令先本地落盘再同步。网络不可用时使用本地数据，后续调用重试。`pause` 关闭自动模式，`--offline` 只跳过本次联网。可在 Dropbox 已连接应用中撤销授权。
+`connect` 通过 OAuth PKCE 授权，不上传记忆。单次 `sync` 双向合并。加 `--enable-auto` 后，只有首次交换成功才打开自动模式。查询正式记忆时会同步，写命令先本地落盘再同步。Hook 在符合条件的会话首次输入时同步，后续每隔至少 5 分钟有输入才刷新，本轮自动写入会在 Stop 尝试上传。网络不可用时使用本地数据，后续调用重试。切换系统前可执行 `sync` 并核对成功回执。`pause` 关闭自动模式，`--offline` 只跳过本次联网。可在 Dropbox 已连接应用中撤销授权。
 
 远端使用应用目录内的 `gpt-chan-v2.json`。本地只保留上次同步各条记录的内容摘要与远端修订号。不同编号的变动自动合并，同一编号的并发更改（含删除与改写）会阻止整批上传并返回退出码 2。用以下命令私下查看后选择一方。解决多个冲突时重复传入 `--resolve`。以最新回执的修订号为准。远端再变动会停止覆盖。若要兼取两端内容，先核对并用 `remember` 写出确认过的本地合并版，再选 local。
 
