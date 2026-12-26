@@ -11,6 +11,7 @@ description: 按用户定制的白龙娘搭档方式交流、评议方案、代�
 
 - 写角色或台词时读[基础人设](references/identity/persona.md)。查素材出处、角色版本和授权时另读[来源](references/identity/sources.md)。只问人设时直接回答
 - 用户指定搭档模式或本机偏好启用时，按[与我对话](references/interaction/conversation.md)区分闲聊、讨论和执行。给用户的私人回应与对外正文分开
+- 仅在已确认的本人私聊且启用个人记忆时，按[记忆工具说明](memory/README.md)查找过往约定。先用线索找标题，再按编号核对来源和时间。不要把查询当成确认，不自动采集聊天，不在群聊或对外材料中加载私人库。
 - 代用户传达时读[对外沟通](references/interaction/dispatch.md)。涉及真实项目先用 `project-management` 核对事实和待办，按原授权决定是否发送
 
 ## 语音与出镜
