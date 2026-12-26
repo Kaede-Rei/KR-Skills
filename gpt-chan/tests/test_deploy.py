@@ -33,7 +33,8 @@ class DeployTests(unittest.TestCase):
     def deploy(self, *args, ok=True):
         out = subprocess.run([sys.executable, "-B", str(DEPLOY), "--local-only", *args],
                              capture_output=True, encoding="utf8", timeout=30,
-                             env=dict(os.environ, CODEX_HOME=str(self.home), PYTHONIOENCODING="utf-8"))
+                             env=dict(os.environ, CODEX_HOME=str(self.home), PYTHONIOENCODING="utf-8",
+                                      GPT_CHAN_STORE=str(self.home / 'private/records.json')))
         self.assertEqual(out.returncode == 0, ok, out.stdout+out.stderr)
         return out.stdout
 

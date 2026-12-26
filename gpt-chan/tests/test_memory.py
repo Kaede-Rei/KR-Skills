@@ -1,11 +1,13 @@
 """Checks persistence, concurrent writers and safe failure using synthetic data."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOL = Path(__file__).resolve().parents[1] / "memory" / "memory.py"
 sys.path.insert(0, str(TOOL.parent))
@@ -19,6 +21,7 @@ class MemoryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="memory-check-")
         self.store = Path(self.temp.name) / "records.json"
         self.addCleanup(self.temp.cleanup)
+        self.enterContext(patch.dict(os.environ, CODEX_HOME=self.temp.name))
 
     def run_cli(self, *args, success=True):
         result = subprocess.run([sys.executable, str(TOOL), "--store", str(self.store), *args],

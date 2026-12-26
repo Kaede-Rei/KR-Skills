@@ -53,8 +53,10 @@ def session_access(config, command, session):
         if command in ('on', 'off'):
             rules[key] = command
             atomic_write(path, rules)
+        settings = read_json(config)
         return {'session': rules.get(key, 'workspace-default'),
-                'local_chats': read_json(config).get('local_chats') is True}
+                'local_chats': settings.get('local_chats') is True,
+                'pending_restore': settings.get('pending_restore') is True}
 
 
 def valid_origin(event):
@@ -70,6 +72,9 @@ def valid_origin(event):
 
 
 def allowed(config, settings, event):
+    # New devices must not create even a candidate before a read-only restore.
+    if settings.get('pending_restore') is True:
+        return False
     sid = event.get('session_id')
     cwd = event.get('cwd')
     if not (valid_origin(event) and isinstance(sid,str) and sid.strip()
@@ -119,7 +124,7 @@ def dispatch(event, config, at=None):
         sessions = {k:v for k,v in read_json(cache).items() if 0 <= now-v['seen'] < 86400}
         state = sessions.get(key,{})
         cfg = read_json(cloud.profile(path))
-        auto = cfg.get('auto') is True
+        auto = cfg.get('auto') is True and memory.allow_auto(settings)
         if name == 'Stop' and (not auto or state.get('pending')!=turn):
             return {}
         data = read_store(path)

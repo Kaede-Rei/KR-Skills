@@ -52,18 +52,24 @@ python3 -B memory.py --store ~/example-test.json forget example
 
 私人库只在显式授权且执行同步后上传。同步的是完整记忆快照，包含正文和来源，未额外做客户端加密。应用密钥、刷新令牌、聊天历史、原生 Codex 目录和本机同步基线均不上传。账号应为同一人的独立应用账号。无需桌面同步客户端。
 
-1. 在 [Dropbox App Console](https://www.dropbox.com/developers/apps) 创建 Scoped access 应用，选 **App folder**，仅勾选 `files.content.read` 和 `files.content.write`。两端使用同一个应用的 App key 和相同 Dropbox 账号。勿复用其他应用的凭据。只在自己的终端输入一次性授权码。
+1. 在 [Dropbox App Console](https://www.dropbox.com/developers/apps) 选择同一个 Scoped access 应用，首次创建时选 **App folder**。勾选 `files.content.read` 和 `files.content.write`，控制台会保留所需的基础权限。授权程序只请求这两项内容权限。两端使用同一应用的公开 App key 和同一个 Dropbox 账号，不复用其他应用的凭据。
+   在该应用的 OAuth 2 设置添加重定向 URI `http://localhost:53682/dropbox/complete`。`--browser` 仅在授权期间监听本机回环地址，使用 PKCE，在 4 分钟内完成授权后自动关闭。无需复制授权码。没有图形界面时可省去 `--browser`，在本人终端输入一次性授权码，勿在聊天里发送。
 2. 各设备在仓库外创建虚拟环境，安装 [可选依赖](requirements-dropbox.txt)。Windows 使用凭据管理器，Linux 需要可用且已解锁的 Secret Service 或 KWallet。后端不可用时拒绝持久化令牌。
 3. 第一台设备检查 `status`、库路径和授权账号，明确允许上传后再执行首次同步。新设备独立授权，先在未同步过且没有任何记录、候选或删除标记的空库运行 `restore`。该命令只下载，不会创建或覆盖云端文件。建议先恢复再启用 Hooks。若新设备已有记录，用 `sync` 合并前须明确允许上传。
 
 ```sh
-python3 -B memory.py connect --app-key YOUR_APP_KEY
+python3 -B memory.py connect --app-key YOUR_APP_KEY --browser
 python3 -B memory.py status
+python3 -B memory.py cloud-status
 # 只在云端已有快照且本机为空时执行
 python3 -B memory.py restore
 # 允许双向同步后执行
 python3 -B memory.py sync --enable-auto
 ```
+
+`status` 只读本机，`connected` 表示发现本机配置。`cloud-status` 限于只读验证应用目录的单个快照，不请求文件列表，不返回正文。`valid` 表示文件有效，`missing` 表示已访问但没有该文件。授权或网络失败会返回非零退出码。若手动执行过 `restore`，再运行一次部署脚本，核对同步基线并解除新机的恢复等待。
+
+`status` 的 `auto` 是本机保存的开关。仅本地部署或等待恢复时，自动同步始终暂停，手动指定的联网操作仍可单独执行。用 `pause` 可在恢复完整部署前关闭原开关。
 
 `connect` 通过 OAuth PKCE 授权，不上传记忆。单次 `sync` 双向合并。加 `--enable-auto` 后，只有首次交换成功才打开自动模式。查询正式记忆时会同步，写命令先本地落盘再同步。Hook 在符合条件的会话首次输入时同步，后续每隔至少 5 分钟有输入才刷新，本轮自动写入会在 Stop 尝试上传。网络不可用时使用本地数据，后续调用重试。切换系统前可执行 `sync` 并核对成功回执。`pause` 关闭自动模式，`--offline` 只跳过本次联网。可在 Dropbox 已连接应用中撤销授权。
 

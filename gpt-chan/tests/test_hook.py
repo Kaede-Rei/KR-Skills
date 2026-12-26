@@ -93,6 +93,23 @@ class HookTest(unittest.TestCase):
         self.submit(cwd=str(self.root)+"-other", sid="other-chat")
         self.assertEqual(self.cli("status")["candidates"], 1)
 
+    def test_local_mode_blocks_existing_automatic_sync(self):
+        self.enable()
+        atomic_write(cloud.profile(self.db), dict(auto=True))
+        atomic_write(self.config, dict(self.settings, deployment_mode="local"))
+        with patch.object(cloud, "Dropbox") as client:
+            self.submit()
+            self.submit(hook_event_name="Stop")
+            self.cli("list")
+            self.cli("remember", "note", "--title", "a", "--text", "b", "--source", "c")
+            self.assertEqual(self.cli("status")["count"], 1)
+            with self.assertRaisesRegex(ValueError, "完整部署"):
+                self.cli("sync", "--enable-auto")
+            client.assert_not_called()
+            atomic_write(self.config, dict(self.settings, pending_restore=True))
+            self.cli("list")
+            client.assert_not_called()
+
     def test_restore_through_cli_does_not_upload(self):
         self.enable()
         self.submit()

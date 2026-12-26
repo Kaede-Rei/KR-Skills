@@ -1,4 +1,4 @@
-"""Deploy a personal gpt-chan checkout on Windows or Linux. No memory transfers."""
+"""Deploy gpt-chan. Cloud access and first download require explicit options."""
 import argparse
 import os
 from pathlib import Path
@@ -8,6 +8,7 @@ import venv
 
 import install_hooks
 import install_profile
+import readiness
 
 SKILL = Path(__file__).resolve().parents[1]
 
@@ -15,7 +16,8 @@ SKILL = Path(__file__).resolve().parents[1]
 def python_for(args, home, old):
     root = home / 'gpt-chan' / 'runtime'
     managed = root / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-    if args.memory_python or old.get('memory_python'):
+    upgrade = (old.get('deployment_mode') == 'local' and not args.local_only)
+    if args.memory_python or (old.get('memory_python') and not upgrade):
         # Calling resolve() on a Linux venv symlink loses its packages.
         python = Path(args.memory_python or old['memory_python']).expanduser().absolute()
         if python == managed:
@@ -62,6 +64,20 @@ def deploy(args):
     if not linked and (os.path.lexists(target) or args.check or args.uninstall):
         raise ValueError('Check the existing skill location before proceeding: ' + str(target))
     _, old = install_hooks.load(home / 'gpt-chan/hooks-config.json')
+    args.full_deployment = True
+    if args.check or args.uninstall:
+        # A check follows the installed mode when no cloud action was requested.
+        if old.get('deployment_mode') == 'local' and not (args.check_cloud or args.restore_first):
+            args.local_only = True
+    else:
+        if args.local_only:
+            args.deployment_mode = 'local'
+        elif not old or old.get('deployment_mode') == 'local':
+            args.deployment_mode = 'cloud'
+        if args.start_empty:
+            args.hold_for_restore = False
+        elif not old and not args.local_only:
+            args.hold_for_restore = True
     python, root = python_for(args, home, old)
     action = 'check' if args.check else 'uninstall' if args.uninstall else 'install'
     if install_profile.configure(home, target, python, action=action, dry_run=True):
@@ -71,6 +87,13 @@ def deploy(args):
     install_hooks.configure(args, home, target, action=action, preview=True)
     if not args.uninstall and not args.dry_run:
         prepare(python, root, args)
+        if args.restore_first and old and not args.check:
+            store = args.memory_store or old.get('store')
+            current = readiness.memory_command(home, python, store, 'status')
+            if readiness.eligible(current):
+                args.hold_for_restore = True
+            elif not current['has_sync_state']:
+                raise ValueError('本地已有记录、候选、删除标记或旧库，不能覆盖。原设置保持不变')
     if not linked and not args.dry_run:
         target.parent.mkdir(parents=True, exist_ok=True)
         if os.name == 'nt':
@@ -92,7 +115,10 @@ def deploy(args):
     else:
         print('Skill', target)
         print('Memory interpreter', python)
-        print('No Dropbox connection or data transfer was requested.')
+        if args.dry_run:
+            print('仅预演，不连接 Dropbox，不读取或写入记忆库')
+        else:
+            readiness.inspect_deployment(args, home, python)
 
 
 def main():
@@ -100,12 +126,26 @@ def main():
     parser.add_argument('--codex-home', type=Path,
                         default=Path(os.getenv('CODEX_HOME') or Path.home() / '.codex'))
     parser.add_argument('--local-only', action='store_true', help='no Dropbox packages required')
+    parser.add_argument('--check-cloud', action='store_true', help='verify access and snapshot read-only')
+    parser.add_argument('--connect', metavar='APP_KEY', help='pair this device in your browser')
+    initial = parser.add_mutually_exclusive_group()
+    initial.add_argument('--restore-first', action='store_true', help='wait for and restore a cloud snapshot into a fresh store')
+    initial.add_argument('--start-empty', action='store_true', help='skip the initial wait, never clear existing data')
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--dry-run', action='store_true')
     action.add_argument('--check', action='store_true')
     action.add_argument('--uninstall', action='store_true', help='remove managed rules and hooks only')
     install_hooks.add_options(parser)
-    deploy(parser.parse_args())
+    args = parser.parse_args()
+    if args.connect is not None:
+        import re
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', args.connect):
+            parser.error('Invalid Dropbox App key')
+        if args.check or args.uninstall:
+            parser.error('--connect requires deployment')
+    if (args.connect or args.restore_first or args.check_cloud) and (args.local_only or args.uninstall):
+        parser.error('Cloud options cannot be used with --local-only or --uninstall')
+    deploy(args)
 
 
 if __name__ == '__main__':

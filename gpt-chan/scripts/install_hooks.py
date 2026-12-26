@@ -131,6 +131,10 @@ def configure(args, home, skill, action='install', preview=False):
     if action != 'uninstall':
         config_raw, settings = load(config)
         new = dict(settings)
+        if getattr(args, 'deployment_mode', None):
+            new['deployment_mode'] = args.deployment_mode
+        if getattr(args, 'hold_for_restore', None) is not None:
+            new['pending_restore'] = args.hold_for_restore
         if args.local_chats or args.private_root is not None:
             new['local_chats'] = args.local_chats
         roots = args.private_root
@@ -179,7 +183,7 @@ def configure(args, home, skill, action='install', preview=False):
             print('Would update' if args.dry_run else 'Updated', file)
     if not preview and not checks:
         print('No changes', path)
-    if not preview and handler and not args.dry_run:
+    if not preview and handler and not args.dry_run and not getattr(args, 'full_deployment', False):
         print('Review new or changed definitions in Codex /hooks. Trust is not modified.')
         if not new['private_roots'] and not new.get('local_chats'):
             print('No private roots. Only explicitly enabled sessions are eligible.')

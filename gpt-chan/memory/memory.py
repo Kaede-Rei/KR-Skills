@@ -8,6 +8,9 @@ from pathlib import Path
 import sys
 import uuid
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 import cloud
 from observatory import timestamp
 from recall import HALF_LIFE, ID, metrics, promote, recall, reinforce
@@ -17,6 +20,14 @@ from store import atomic_write, migrate, now, read_store, save_store, write_lock
 def hook_config():
     home = Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
     return home / "gpt-chan" / "hooks-config.json"
+
+
+def allow_auto(settings=None):
+    """A previous cloud preference cannot override local mode or a paused restore."""
+    if settings is None:
+        path = hook_config()
+        settings = json.loads(path.read_text("utf-8-sig")) if path.is_file() else {}
+    return settings.get("deployment_mode") != "local" and not settings.get("pending_restore")
 
 
 def default_store():
@@ -41,6 +52,7 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("list", "status", "pause", "candidates", "restore"):
         sub.add_parser(name)
+    sub.add_parser("cloud-status", help="仅读取和校验 Dropbox 记忆快照，不同步")
     sub.add_parser("session").add_argument("action", choices=("on", "off", "status"))
     migration = sub.add_parser("migrate")
     migration.add_argument("--kinds", type=Path, help="本地 JSON 分类表（编号到类型）")
@@ -59,7 +71,9 @@ def parser():
     put.add_argument("--link", action="append")
     put.add_argument("--kind", choices=HALF_LIFE)
     put.add_argument("--importance", type=float)
-    sub.add_parser("connect").add_argument("--app-key", required=True)
+    connect = sub.add_parser("connect")
+    connect.add_argument("--app-key", required=True)
+    connect.add_argument("--browser", action="store_true", help="在本机浏览器授权")
     sync = sub.add_parser("sync")
     sync.add_argument("--enable-auto", action="store_true", help="成功后开启会话读取和写入同步")
     sync.add_argument("--inspect", metavar="ID", help="仅对照指定编号的两份记录，不上传")
@@ -177,18 +191,40 @@ def exchange(data, path, config, a):
 
 
 def run(a):
-    if a.command == "session":
+    cmd = a.command
+    if cmd == "session":
         from hook import session_access
         return session_access(hook_config(), a.action, os.getenv("CODEX_THREAD_ID"))
+    if a.offline and cmd == "cloud-status":
+        return {"status": "offline"}
+    if a.offline and cmd in ("connect", "sync", "restore"):
+        raise ValueError("离线模式不执行联网命令")
     path = (a.store or default_store()).expanduser().resolve()
     root = Path(__file__).resolve().parent
     if path.is_relative_to(root.parent if root.name == "memory" else root):
         raise ValueError("私人数据必须保存在技能目录外")
+    # Atomic files can be inspected without creating a lock or a new store directory.
+    if cmd == "cloud-status":
+        return cloud.check(path)
+    cfg = cloud.profile(path)
+    if cmd == "status":
+        data = read_store(path)
+        config = json.loads(cfg.read_text("utf8")) if cfg.is_file() else {}
+        if not isinstance(config, dict) or not isinstance(config.get("auto", False), bool):
+            raise ValueError("本机 Dropbox 绑定格式错误")
+        count = sum(visible(r) for r in data["records"])
+        exists = path.exists()
+        return {"store": str(path), "schema": data["schema_version"] if exists else None,
+                "store_exists": exists, "has_sync_state": "_sync" in data,
+                "tombstones": len(data.get("tombstones", {})),
+                "count": count, "candidates": len(data["records"]) - count,
+                "revision": data["revision"], "connected": bool(config),
+                "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}
+    if cmd == "connect":
+        return cloud.connect(a.app_key, path, read_store(path).get("_sync"), browser=a.browser)
     with write_lock(path):
         data = read_store(path)
-        cfg = cloud.profile(path)
         config = json.loads(cfg.read_text("utf8")) if cfg.is_file() else {}
-        cmd = a.command
         if cmd == "migrate":
             kinds = json.loads(a.kinds.read_text("utf-8-sig")) if a.kinds else {}
             if not isinstance(kinds, dict):
@@ -197,30 +233,22 @@ def run(a):
             if changed:
                 save_store(path, data)
             return {"migrated": changed, "count": len(data["records"]), "revision": data["revision"]}
-        if cmd == "status":
-            count = sum(visible(r) for r in data["records"])
-            return {"store": str(path), "schema": data["schema_version"] if path.exists() else None,
-                    "count": count, "candidates": len(data["records"]) - count,
-                    "revision": data["revision"], "connected": bool(config),
-                    "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}
         if cmd == "pause":
             if config:
                 atomic_write(cfg, dict(config, auto=False))
             return {"auto": False}
-        if a.offline and cmd in ("connect", "sync", "restore"):
-            raise ValueError("离线模式不执行联网命令")
-        if cmd == "connect":
-            return cloud.connect(a.app_key, path, data.get("_sync"))
         if data["schema_version"] == 1 and path.exists() and cmd not in ("list","search","show","recall","candidates"):
             raise ValueError("检测到历史库，请先使用 migrate")
         migrate(data)
         if cmd == "restore":
             if not config:
                 raise cloud.SyncError("尚未授权 Dropbox")
-            result = cloud.restore(data, cloud.Dropbox(config))
+            result = cloud.restore(data, cloud.Dropbox(config, read_only=True))
             save_store(path, data)
             return result
         if cmd == "sync":
+            if a.enable_auto and not allow_auto():
+                raise ValueError("请先切回完整部署并解除恢复等待，再开启自动同步")
             return exchange(data, path, config, a)
         writing = cmd in ("remember", "reinforce", "forget")
         if writing:
@@ -228,7 +256,8 @@ def run(a):
             if result.get("reinforced") is not False:
                 save_store(path, data)
             result["revision"] = data["revision"]
-        if not a.offline and config.get("auto") and (writing or cmd in ("list","recall","search","show")):
+        if (not a.offline and config.get("auto") is True
+                and (writing or cmd in ("list","recall","search","show")) and allow_auto()):
             try:
                 info = exchange(data, path, config, a)
             except Exception as e:
@@ -245,15 +274,20 @@ def main():
     a = p.parse_args()
     try:
         result = run(a)
-    except cloud.SyncError as e:
-        p.exit(1, f"同步未完成，{e}\n")
     except Exception as e:
+        if a.command == "cloud-status":
+            print(json.dumps({"status": "check_failed"}))
+            raise SystemExit(1) from None
+        if isinstance(e, cloud.SyncError):
+            p.exit(1, f"同步未完成，{e}\n")
         if a.command in ("connect", "sync", "restore"):
             p.exit(1, f"Dropbox 操作未完成（{type(e).__name__}），请检查网络、依赖、授权和库格式。\n")
         if isinstance(e, (OSError, ValueError, KeyError, TimeoutError)):
             p.exit(1, f"记忆操作失败，{e}\n")
         raise
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if a.command == "cloud-status" and result["status"] not in ("valid", "missing"):
+        raise SystemExit(1)
     if result.get("status") == "conflict":
         raise SystemExit(2)
 

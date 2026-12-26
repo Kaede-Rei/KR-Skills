@@ -8,8 +8,8 @@
 
 1. 先找现有的 `gpt-chan` 技能或 KR-Skills 检出，核对来源、分支、未提交改动、`CODEX_HOME` 和 Python 版本。不要覆盖已有不同副本或改动，不要把整个 `.codex` 放进同步盘。全新机器将仓库放在用户长期保留的本地目录，避免临时路径。只有 `gpt-chan` 文件夹时，可直接运行其中的 `scripts/deploy.py`。
 2. 确认是个人设备。完整部署使用下方命令，先预演，再安装、检查。安装器把技能链接进本机 Codex，生成受标记约束的全局搭档规则，合并 `UserPromptSubmit` 与 `Stop`，在本地独立 Python 环境安装 Dropbox SDK 和系统密钥环适配器。支持 Windows 和 Linux，各执行一次。需要 Python 3.12+ 和可创建虚拟环境的 `venv`。默认首次准备依赖需要联网。
-3. 报告实际安装路径和检查结果。首次安装或命令定义改变后，用户本人在 Codex 的 **Settings → Hooks** 或 CLI 的 `/hooks` 审阅两项 `gpt-chan memory`。不能自动写入信任或跳过审阅。新开会话使更新后的规则生效。文件检查不验证实际通道是否执行了 Hook。
-4. 先用记忆解释器执行 `memory.py status`。需要恢复时按[记忆工具说明](memory/README.md)引导本人在本机终端完成独立授权，空库先用 `restore` 只下载。收到同步授权后再运行 `sync --enable-auto`。遇到本地已有数据、账号不符或冲突时核对差异。未经要求不导入旧库、不上传，也不从聊天记录推断丢失的记忆。
+3. 新设备首次完整部署会先暂停自动记忆。按[记忆工具说明](memory/README.md)核对账号和应用，已获准从原有 Dropbox 恢复时用 `--restore-first`。本机没有凭据时在同一命令加 `--connect APP_KEY`。从已登录的 Dropbox 应用控制台取原应用的公开 App key，勿索要 App secret 或令牌。只有确认不需要下载时才选 `--start-empty`。本机已有内容时先检查差异，不覆盖或清空。
+4. 查看安装器最后的中文提示，向用户说明下一步。下载成功并回读本地后才解除等待。授权和恢复都不自动开启双向同步。上传另需本人同意。首次安装或命令定义改变时，通过 Codex 的 **Settings → Hooks** 或 CLI 的 `/hooks` 审阅两项 `gpt-chan memory`。不自动写入信任或跳过审阅。新开会话使更新后的规则生效。审阅记录只能作为线索，实际生效以当前客户端为准。
 5. 已安装时，先在正确的干净分支上用 `git pull --ff-only` 更新，再按原范围重跑 `deploy.py` 和 `deploy.py --check`。不同分支、存在改动或链接指向其他版本时先保护现场。没有常驻更新进程。安装或更新任务结束时分别说明本机配置、Hook 实际生效情况、Dropbox 连接和恢复情况。
 
 ## 首次安装
@@ -25,12 +25,15 @@ Windows 使用 `python`，Linux 通常使用 `python3`。以下方案用于一�
 
 ```sh
 python3 -B gpt-chan/scripts/deploy.py --local-chats --dry-run
-python3 -B gpt-chan/scripts/deploy.py --local-chats
+python3 -B gpt-chan/scripts/deploy.py --local-chats --restore-first --connect APP_KEY
 python3 -B gpt-chan/scripts/deploy.py --check
 ```
 
-- `--local-only` 仅安装本地功能，跳过云依赖。已有独立环境可用 `--memory-python` 指定解释器。安装器不会往用户指定的解释器里擅自安装库。
-- `--memory-store` 指定独立新库，默认使用系统用户数据目录。不要指定原有 v1 库。安装与核查本身不接触个人记录。
+- `APP_KEY` 是原应用的公开标识。已配对时省去 `--connect APP_KEY`。未授权时可先安装，自动记忆将等待恢复。两端各自完成一次浏览器授权。初次使用且无云快照，将 `--restore-first` 改为 `--start-empty`。这不会清空已有数据
+- `--check` 默认不联网，`--check --check-cloud` 用本机凭据只读验证指定快照，不恢复、不上传。无凭据、网络异常、绑定不一致或格式错误时给出提示。仅发现本机配置不等于凭据有效
+- 仅要求本机授权时只用 `--connect APP_KEY`。安装器只在未配对时发起授权，再检查快照状态。失效后用记忆工具的 `connect --browser` 重新授权。正常升级直接重跑 `deploy.py`，保留原会话范围和恢复状态
+- `--local-only` 跳过云依赖，暂停 Hooks 和记忆命令的自动联网，保留凭据。切回完整部署后会沿用原有同步开关，若想保持关闭请先运行 `memory.py pause`。已有独立环境可用 `--memory-python` 指定解释器。安装器不会往用户指定的解释器里擅自安装库。
+- `--memory-store` 指定独立新库，默认使用系统用户数据目录。不要指定原有 v1 库。正式部署会检查本机库状态，只显示条数，不打印记忆正文。仅预演不读取记忆。隔离测试请同时指定独立的 `--codex-home` 和 `--memory-store`
 - 想恢复逐会话授权，运行 `deploy.py --clear-private-roots`。已单独开启或关闭的会话继续遵从本机设置。重跑时不传范围参数即可保留当前范围。
 - 单独更新 Hooks 用 `scripts/install_hooks.py update`，检查用 `check`。只安装技能及 Hooks 可用仓库根目录的 `python3 -B tools/install.py --skill gpt-chan --with-memory`，不写全局搭档规则，也不安装云依赖。
 - `deploy.py --uninstall` 移除托管的规则段与两项 Hook，保留其他配置、技能链接、解释器、记忆和凭据。全局文件有更改时，本地保存原文件备份。云端撤权和本地数据删除要另外处理。
