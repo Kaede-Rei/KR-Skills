@@ -28,7 +28,7 @@ def summary(value, limit):
 def check_links(kind, links):
     minimum = {'moment': 0, 'reflection': 1, 'impression': 2}[kind]
     if (not isinstance(links, list) or not minimum <= len(links) <= (6 if minimum else 0)
-            or any(not isinstance(x, str) or not NOTE_ID.fullmatch(x) for x in links)
+            or any(not isinstance(x, str) or not re.fullmatch(r'(?:note|auto)-[a-f0-9]{32}',x) for x in links)
             or len(set(links)) != len(links)):
         raise ValueError('片刻不引用其他手记，反思至少需要一个片刻，印象至少需要两个独立片刻')
 
@@ -48,10 +48,15 @@ def validate(row):
             raise ValueError('无效的手记字段')
 
 
+def source(r):
+    return (r.get('journal',{}).get('type')=='moment' or
+            (r.get('origin_kind')=='milestone' and r.get('kind')=='episode'
+             and re.fullmatch('auto-[a-f0-9]{32}',r['id'])))
+
+
 def active(records):
     """Shelving a source suspends its derivatives, including during a cross-device merge."""
-    moments = {r['id'] for r in records if 'journal' in r and r['journal']['type']=='moment'
-               and not r['journal']['shelved']}
+    moments = {r['id'] for r in records if source(r) and not r.get('journal',{}).get('shelved')}
     return [r for r in records if 'journal' not in r or
             (not r['journal']['shelved'] and moments.issuperset(r['links']))]
 
@@ -81,7 +86,7 @@ def write(data, item, at, *, automatic=False):
     links = item.get('links', [])
     check_links(kind, links)
     rows = data['records']
-    moments = {r['id']: r for r in active(rows) if r.get('journal',{}).get('type')=='moment'}
+    moments = {r['id']: r for r in active(rows) if source(r)}
     if any(key not in moments for key in links) or len({norm(moments[k]['text']) for k in links}) != len(links):
         raise ValueError('请核对引用的片刻，依据缺失或重复')
     happened = item.get('happened')

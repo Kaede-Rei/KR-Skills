@@ -53,6 +53,8 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("list", "status", "pause", "candidates", "restore"):
         sub.add_parser(name)
+    sub.add_parser("morning",help="只读本次晨间待回看的片刻与关联看法")
+    sub.add_parser("distill",help="按批次核对并提炼晨间经验，可不新增任何看法")
     sub.add_parser("cues",help="只按当前话题找本机待核对线索").add_argument("topic")
     sub.add_parser("capture",help="从本轮私聊提炼一项观察，按独立事件去重")
     sub.add_parser("storage",help="只读测算本机快照与年度预算").add_argument("--remote", action="store_true",help="核验实际 Dropbox 快照字节数")
@@ -287,12 +289,16 @@ def run(a):
         return hook.dispatch(dict(hook_event_name="UserPromptSubmit",session_id=sid,turn_id=turn,
                                   cwd=os.getcwd(),prompt=text,timestamp=receipt.isoformat()),
                              hook_config(),at,fallback=True)
-    if cmd in ("journal","capture","cues"):
+    if cmd in ("journal","capture","cues","morning","distill"):
         from hook import session_access
         from datetime import datetime, timezone
         sid = os.getenv("CODEX_THREAD_ID")
         if a.store or not sid or not session_access(hook_config(), "status", sid)["scope_enabled"]:
             raise ValueError("仅在启用的本人私聊中可用")
+        if cmd=="morning":
+            import morning,signals
+            signals.current_event(path,sid,datetime.now(timezone.utc))
+            return morning.private_batch(read_store(path))
         if cmd=="cues":
             import signals
             return {"unconfirmed":signals.pending(read_store(path),a.topic,datetime.now(timezone.utc))}
@@ -355,9 +361,16 @@ def run(a):
             if a.enable_auto and not allow_auto():
                 raise ValueError("请先切回完整部署并解除恢复等待，再开启自动同步")
             return exchange(data, path, config, a)
-        writing = cmd in ("remember", "reinforce", "forget", "journal","capture")
+        writing = cmd in ("remember", "reinforce", "forget", "journal","capture","distill")
         if writing:
-            if cmd == "capture":
+            if cmd == "distill":
+                import signals,morning
+                at=datetime.now(timezone.utc)
+                signals.current_event(path,sid,at)
+                if not session_access(hook_config(),"status",sid)["scope_enabled"]:
+                    raise ValueError("会话记忆已暂停")
+                result=morning.finish(data,entry,at)
+            elif cmd == "capture":
                 import signals,chronicle,formation
                 at=datetime.now(timezone.utc)
                 turn=signals.current_event(path,sid,at)

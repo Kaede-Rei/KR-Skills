@@ -28,7 +28,7 @@ class Changed(Exception):
 
 
 def snapshot(data):
-    return {k: data[k] for k in ("schema_version", "records", "tombstones")}
+    return {k: data[k] for k in ("schema_version", "records", "tombstones","morning") if k in data}
 
 
 def entries(doc):
@@ -65,11 +65,15 @@ def merge(local, remote, resolutions):
     result = {"schema_version": 2,
               "records": [r for r in merged.values() if isinstance(r, dict)],
               "tombstones": {k: v for k, v in merged.items() if isinstance(v, str)}}
+    # Only the latest daily receipt is kept. The records themselves use normal conflict checks.
+    receipts=[d['morning'] for d in (local,remote) if d.get('morning')]
+    if receipts:
+        result['morning']=deepcopy(max(receipts,key=lambda m:(m['day'],bool(m['finished']),m['at'])))
     return result, conflicts
 
 
 def _validate_snapshot(doc):
-    if (not isinstance(doc, dict) or set(doc) != {"schema_version", "records", "tombstones"}
+    if (not isinstance(doc, dict) or set(doc)-{"morning"} != {"schema_version", "records", "tombstones"}
             or doc.get("schema_version") != 2):
         raise SyncError("远端格式不匹配，未覆盖")
     validate(dict(doc, revision=0))
@@ -77,6 +81,7 @@ def _validate_snapshot(doc):
 
 def _sync_state(doc, account, rev):
     return {"account": account, "rev": rev,
+            **({"morning":digest(doc['morning'])} if doc.get('morning') else {}),
             "base": {k: digest(v) for k, v in entries(doc).items()}}
 
 
@@ -119,6 +124,9 @@ def synchronize(data, backend, resolutions=None, expected=None):
             if "journal" in row and any(k in combined["tombstones"] for k in row["links"]):
                 combined["records"].remove(row)
                 combined["tombstones"][row["id"]] = digest(row["id"])[:32]
+        if "morning" in combined:
+            import morning
+            morning.prune(combined)
         _validate_snapshot(combined)
         if combined != doc or not rev:
             try:
@@ -204,7 +212,7 @@ def check(path, *, measure=False):
     candidates = sum(r.get("auto_state") == "candidate" for r in doc["records"])
     if measure:
         return {"status": "valid", "remote_bytes": backend.downloaded_bytes,
-                "matches_local": path.exists() and entries(data)==entries(doc)}
+                "matches_local": path.exists() and entries(data)==entries(doc) and data.get('morning')==doc.get('morning')}
     return {"status": "valid", "schema": 2, "remote_rev": rev,
             "count": len(doc["records"]) - candidates - notes, "candidates": candidates, **({"journal":notes} if notes else {}),
             "tombstones": len(doc["tombstones"])}

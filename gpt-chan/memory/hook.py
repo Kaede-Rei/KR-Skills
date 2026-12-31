@@ -211,6 +211,9 @@ def dispatch(event, config, at=None, *, fallback=False):
     prompt = event.get('prompt')
     if name == 'Stop' and event.get('stop_hook_active'):
         return {}
+    import morning
+    day_result=None
+    nudge=''
     with write_lock(path):
         timeline = clock.compact(clock.load(path), at)
         def log(reason, **extra):
@@ -242,10 +245,12 @@ def dispatch(event, config, at=None, *, fallback=False):
 
             def finish(result, hits=(), status=None, output=None):
                 clock.stamp(timeline,name,session,topic,at,turn,result,source,when,basis,len(hits),status)
+                if day_result:
+                    timeline[-1]['daily']={**day_result,'review':{}}
                 atomic_write(clock.file(path),timeline[-512:])
                 reply = output or {}
                 reply['hookSpecificOutput'] = {
-                    'hookEventName':name,'additionalContext':context_for(clock.explain(previous),hits)}
+                    'hookEventName':name,'additionalContext':context_for(clock.explain(previous)+nudge,hits)}
                 return reply
 
             if time_only:
@@ -272,17 +277,27 @@ def dispatch(event, config, at=None, *, fallback=False):
         if state.get('turn') == turn:
             return {}
         status = None
-        if auto and (not state.get('sync_at') or now-state['sync_at']>=300):
+        today=at.astimezone().date().isoformat()
+        start_day=(morning.eligible(at,when,basis,fallback)
+                   and not any(e.get('daily',{}).get('day','')>=today for e in timeline)
+                   and morning.due(data,at))
+        if auto and (start_day or not state.get('sync_at') or now-state['sync_at']>=300):
             status = sync(data,path,cfg)
             if status == 'conflict':
                 return finish('conflict',status=status,output={
                     'systemMessage':'gpt-chan 同步冲突，本轮仅记录时间，请检查 memory.py sync'})
             state['sync_at'] = now if status=='synced' else 0
+        if start_day and morning.due(data,at):
+            day_result=morning.first_pass(data,at)
+            nudge=morning.context(day_result)
         expired = expire(data,at)
         recent = {i:t for i,t in state.get('recent',{}).items() if now-t < 1800}
         hits = line_hits(data['records'],lines,at,recent)
         result = learn_turn(data,lines,sid,when,allow_note=not fallback) if when and (at-when).total_seconds()<86400 else 'stale'
-        if expired or result in ('candidate','promoted','reinforced','journal'):
+        if not fallback and result=='no_match' and re.search(
+                r'我希望|我习惯|平时|一般会|每次|以后|更正|说错|一起做完|定稿|做完了|下次|通常|纠正|偏好|我发现|我更喜欢',prompt):
+            nudge+='\n本人私聊提示：若有值得保留的明确偏好、纠正或完整经历，用 cues 查重后按记忆说明主动 capture。临时事项与仅讨论的方案不记。'
+        if (day_result and data.get('morning')==day_result) or expired or result in ('candidate','promoted','reinforced','journal'):
             save_store(path,data)
             if auto and fallback:
                 status=sync(data,path,cfg)

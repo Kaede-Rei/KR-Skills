@@ -98,6 +98,8 @@ def recall(records, query, at, include_text=False):
                  if query else (.75 * m["detail"] + .25 * m["gist_retention"]) * r["importance"])
         row = {k: r[k] for k in ("id", "title", "kind", "tags", "updated_at")}
         row.update(m, score=round(score, 5), via=None, reason="线索命中" if query else "当前活跃")
+        if r.get('origin_kind')=='pattern':
+            row.update(authority='tentative',reason='独立事件归纳，未逐字确认')
         if 'journal' in r:
             row.update(perspective='assistant', note_type=r['journal']['type'], authority='tentative')
             score *= .72

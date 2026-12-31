@@ -137,8 +137,15 @@ def suggest(records, prompt, at, recent=()):
         action = "ask" if mood else ("tentative" if faded or not lexical else "use")
         reason = "情绪和主题相关，先确认" if mood else ("主题相近" if not lexical else "关键词相关")
         item = dict(id=r["id"], title=title, action=action, reason=reason)
+        if r.get('origin_kind')=='pattern':
+            item.update(reason='根据不同场合归纳，未逐字确认',action='tentative')
         if 'journal' in r:
             item.update(action='tentative', perspective='assistant', reason='手记 · '+journal.TYPES[r['journal']['type']])
+            if r['journal']['type']=='reflection' and substantial and not mood:
+                try:
+                    item['experience']=journal.summary(r['text'],180)
+                except ValueError:
+                    pass
             refs = journal.related(records,r) if substantial and not mood else []
             if refs:
                 item['review_moments'] = refs

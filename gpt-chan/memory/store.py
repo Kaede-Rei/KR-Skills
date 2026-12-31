@@ -29,6 +29,9 @@ def validate(data):
             or not isinstance(data.get("records"), list)
             or type(data.get("revision")) is not int or data["revision"] < 0):
         raise ValueError("不支持的记忆文件格式；原文件未修改")
+    if "morning" in data:
+        import morning
+        morning.validate(data['morning'])
     ids = []
     for record in data["records"]:
         if not isinstance(record, dict) or not all(
@@ -93,6 +96,9 @@ def migrate(data, kinds=None):
 
 
 def save_store(path, data):
+    if "morning" in data:
+        import morning
+        morning.prune(data)
     if "_previews" in data:
         pending = {r["id"] for r in data["records"] if r.get("auto_state")=="candidate"}
         data["_previews"] = {k:v for k,v in data["_previews"].items() if k in pending}
