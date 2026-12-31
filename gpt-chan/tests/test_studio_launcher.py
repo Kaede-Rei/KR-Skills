@@ -55,6 +55,7 @@ class Launcher(unittest.TestCase):
         exec_line = next(x[5:] for x in content.splitlines() if x.startswith('Exec='))
         self.assertEqual(shlex.split(exec_line),[str(exe),'-I','-B','-X','utf8',str(target),'--codex-home',str(home)])
         self.assertNotIn('127.0.0.1',content)
+        self.assertIn('Icon=/home/人/Code Workspace/gpt-chan/memory/studio/dragon-girl.png',content)
         self.assertIn('%%',menu.desktop_arg('test%path'))
         run('check')
         run('install')
@@ -66,6 +67,23 @@ class Launcher(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run(act)
         self.assertEqual(path.read_text(),'not managed')
+
+    def test_desktop_location_and_permissions(self):
+        config = self.d / 'user-dirs.dirs'
+        self.assertEqual(menu.linux_desktop(self.d,self.d),self.d/'Desktop')
+        config.write_text('XDG_DESKTOP_DIR="$HOME/我的 桌面"\n',encoding='utf8')
+        desktop = menu.linux_desktop(self.d,self.d)
+        self.assertEqual(desktop,self.d/'我的 桌面')
+        path=desktop/'gpt-chan-studio.desktop'
+        for act in ('install','check'):
+            menu.linux_link(path,self.python,self.script,self.d,act,True)
+        self.assertIn('dragon-girl.png',path.read_text('utf8'))
+        if os.name=='posix':
+            self.assertTrue(os.access(path,os.X_OK))
+        menu.linux_link(path,self.python,self.script,self.d,'uninstall',True)
+        self.assertFalse(path.exists())
+        config.write_text('XDG_DESKTOP_DIR="$HOME/"',encoding='utf8')
+        self.assertIsNone(menu.linux_desktop(self.d,self.d))
 
     @unittest.skipUnless(os.name=='nt','Windows shell')
     def test_windows_app_link(self):
