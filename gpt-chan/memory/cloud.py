@@ -9,6 +9,12 @@ import re
 from store import read_store, validate
 
 REMOTE = "/gpt-chan-v2.json"
+MAX_BYTES = 8 * 1024 * 1024
+
+
+def wire(doc):
+    """Use the same UTF-8 representation in measurements and real uploads."""
+    return json.dumps(doc, ensure_ascii=False).encode("utf-8")
 SERVICE = "KR-Skills.gpt-chan.Dropbox"
 SCOPES = ["files.content.read", "files.content.write"]
 
@@ -145,7 +151,7 @@ def _binding(path):
     return config
 
 
-def check(path):
+def check(path, *, measure=False):
     """Inspect the one App Folder snapshot. Never sync or include exception text."""
     try:
         config = _binding(path)
@@ -196,6 +202,9 @@ def check(path):
         return {"status": "check_failed"}
     notes = sum("journal" in r for r in doc["records"])
     candidates = sum(r.get("auto_state") == "candidate" for r in doc["records"])
+    if measure:
+        return {"status": "valid", "remote_bytes": backend.downloaded_bytes,
+                "matches_local": path.exists() and entries(data)==entries(doc)}
     return {"status": "valid", "schema": 2, "remote_rev": rev,
             "count": len(doc["records"]) - candidates - notes, "candidates": candidates, **({"journal":notes} if notes else {}),
             "tombstones": len(doc["tombstones"])}
@@ -278,14 +287,15 @@ class Dropbox:
                 return None, None
             raise
         with response:
-            if meta.size > 8 * 1024 * 1024:
+            self.downloaded_bytes = meta.size
+            if meta.size > MAX_BYTES:
                 raise SyncError("远端快照过大")
             return json.loads(response.content.decode("utf8")), meta.rev
 
     def write(self, doc, rev):
         mode = self.sdk.files.WriteMode
-        payload = json.dumps(doc, ensure_ascii=False).encode()
-        if len(payload) > 8 * 1024 * 1024:
+        payload = wire(doc)
+        if len(payload) > MAX_BYTES:
             raise SyncError("本地快照过大")
         try:
             return self.client.files_upload(payload, REMOTE, mode=mode.update(rev) if rev else mode.add,

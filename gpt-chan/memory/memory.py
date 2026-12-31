@@ -53,6 +53,7 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("list", "status", "pause", "candidates", "restore"):
         sub.add_parser(name)
+    sub.add_parser("storage",help="只读测算本机快照与年度预算").add_argument("--remote", action="store_true",help="核验实际 Dropbox 快照字节数")
     sub.add_parser("cloud-status", help="仅读取和校验 Dropbox 记忆快照，不同步")
     sub.add_parser("session").add_argument("action", choices=("on", "off", "status"))
     sub.add_parser("time", help="只读本机范围时间及脱敏触发回执").add_argument("--topic")
@@ -292,6 +293,14 @@ def run(a):
         if len(raw)>4096:
             raise ValueError("手记太长")
         entry = json.loads(raw.decode("utf-8-sig"))
+    if cmd == "storage":
+        from capacity import measure
+        if a.remote and a.offline:
+            raise ValueError("离线模式无法核对云端文件")
+        stats = measure(read_store(path))
+        if a.remote:
+            stats["cloud"] = cloud.check(path, measure=True)
+        return stats
     if cmd == "cloud-status":
         return cloud.check(path)
     cfg = cloud.profile(path)
