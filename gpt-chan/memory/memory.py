@@ -54,6 +54,11 @@ def parser():
         sub.add_parser(name)
     sub.add_parser("cloud-status", help="仅读取和校验 Dropbox 记忆快照，不同步")
     sub.add_parser("session").add_argument("action", choices=("on", "off", "status"))
+    sub.add_parser("time", help="只读本机范围时间及脱敏触发回执").add_argument("--topic")
+    attend = sub.add_parser("attend", help="仅在本人私聊缺少自动回执时，通过标准输入补充当轮的一条无敏感内容线索")
+    attend.add_argument("--received-at", help="仅填本轮已核实的本机收到时间，需含时区")
+    sub.add_parser("propose", help="通过标准输入提交一项本机待审阅摘要，不直接转正")
+    sub.add_parser("studio", help="打开本机记忆管理界面")
     migration = sub.add_parser("migrate")
     migration.add_argument("--kinds", type=Path, help="本地 JSON 分类表（编号到类型）")
     sub.add_parser("search").add_argument("query")
@@ -67,6 +72,12 @@ def parser():
     put.add_argument("id")
     for name in ("title", "text", "source"):
         put.add_argument("--"+name, required=True)
+    put.add_argument("--expected-version", type=int)
+    put.add_argument("--proposed-by", choices=("user","assistant","both","unknown"))
+    put.add_argument("--confirmed-by", choices=("user","assistant","both","unknown"))
+    put.add_argument("--confirmed-on")
+    put.add_argument("--happened")
+    put.add_argument("--fact", action="append", type=json.loads, help="结构化来源明细 JSON")
     put.add_argument("--tag", action="append")
     put.add_argument("--link", action="append")
     put.add_argument("--kind", choices=HALF_LIFE)
@@ -92,6 +103,9 @@ def lookup(data, key, pending=False):
 
 def modify(data, a):
     r = lookup(data, a.id, pending=a.command in ("remember", "forget"))
+    expected = getattr(a,"expected_version",None)
+    if expected is not None and (not r or expected!=r["version"]):
+        raise ValueError("记录已改变，请重新检查")
     if a.command != "remember" and not r:
         raise ValueError("未找到该记忆")
     if a.command == "forget":
@@ -116,6 +130,16 @@ def modify(data, a):
         data["records"].append(r)
     elif not visible(r):
         promote(r, a.kind or "preference")
+    for key in ("proposed_by","confirmed_by","confirmed_on","happened"):
+        val=getattr(a,key,None)
+        if val is not None:
+            if val:
+                r[key]=val
+            else:
+                r.pop(key,None)
+    for fact in getattr(a,"fact",None) or []:
+        if fact not in r.setdefault("facts",[]):
+            r["facts"].append(fact)
     r.pop("auto_state", None)
     r.pop("auto_session", None)
     if a.kind and a.kind != r["kind"]:
@@ -204,6 +228,53 @@ def run(a):
     if path.is_relative_to(root.parent if root.name == "memory" else root):
         raise ValueError("私人数据必须保存在技能目录外")
     # Atomic files can be inspected without creating a lock or a new store directory.
+    if cmd in ("time","attend","studio","propose"):
+        import chronicle
+        import hook
+        sid = os.getenv("CODEX_THREAD_ID")
+        if sid and not hook.session_access(hook_config(), "status", sid)["scope_enabled"]:
+            raise ValueError("本会话已关闭记忆或正在等待恢复")
+        if cmd=="studio":
+            from studio_server import serve
+            return serve(path, a.offline, sid)
+        if not sid:
+            raise ValueError("只在本人私聊中可用")
+        if cmd=="time":
+            return chronicle.summary(path,chronicle.fingerprint(sid),a.topic)
+        if cmd=="propose":
+            from formation import propose, expire
+            from datetime import datetime, timezone
+            item=json.loads(sys.stdin.buffer.read(4096).decode("utf8"))
+            if a.store:
+                raise ValueError("待审阅摘要只适用于当前私聊库")
+            with write_lock(path):
+                data=read_store(path)
+                if data["schema_version"]!=2:
+                    raise ValueError("请先检查记忆库")
+                at=datetime.now(timezone.utc)
+                removed=expire(data,at)
+                status=propose(data,item,sid,at)
+                if removed or status=="candidate":
+                    save_store(path,data)
+                events=chronicle.compact(chronicle.load(path),at)
+                chronicle.stamp(events,"Propose",chronicle.fingerprint(sid),None,at,
+                                chronicle.fingerprint("review",sid,now()),status,origin="manual")
+                atomic_write(chronicle.file(path),events[-512:])
+                return {"review":status,"revision":data["revision"]}
+        if a.store or a.offline:
+            raise ValueError("补充入口仅适用于当前配置的私聊库")
+        text=sys.stdin.buffer.read(4096).decode("utf8").strip()
+        if not text or len(text)>300:
+            raise ValueError("请仅提供本人本轮简短线索")
+        from datetime import datetime, timezone
+        at = datetime.now(timezone.utc)
+        receipt = timestamp(a.received_at) if a.received_at else at
+        if not 0 <= (at - receipt).total_seconds() < 86400:
+            raise ValueError("只接受可核实的本轮接收时间")
+        turn = chronicle.fingerprint("manual",sid,text,int(receipt.timestamp()//120))
+        return hook.dispatch(dict(hook_event_name="UserPromptSubmit",session_id=sid,turn_id=turn,
+                                  cwd=os.getcwd(),prompt=text,timestamp=receipt.isoformat()),
+                             hook_config(),at,fallback=True)
     if cmd == "cloud-status":
         return cloud.check(path)
     cfg = cloud.profile(path)

@@ -87,6 +87,9 @@ def migrate(data, kinds=None):
 
 
 def save_store(path, data):
+    if "_previews" in data:
+        pending = {r["id"] for r in data["records"] if r.get("auto_state")=="candidate"}
+        data["_previews"] = {k:v for k,v in data["_previews"].items() if k in pending}
     validate(data)
     data["revision"] += 1
     data["updated_at"] = now()

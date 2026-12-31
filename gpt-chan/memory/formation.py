@@ -3,7 +3,7 @@
 The caller must verify the private channel and owner before invoking this code.
 No transcript, assistant response, or external language model is consulted.
 """
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 from hashlib import sha256
 import re
 import unicodedata
@@ -24,7 +24,7 @@ _TOPICS = {
         r"font|fonts|theme|themes|background|layout|mode|interface|tables|lists|paragraphs|claude warm|codex proof",
     ),
     "写作": (
-        r"markdown|typora|obsidian|笔记|文档|写作|摘要|总结|表达|回答|回复|解释|结论|例子|示例|中英混排|中文|英文",
+        r"markdown|typora|obsidian|复习笔记|考试笔记|复习资料|笔记|文档|写作|摘要|总结|表达|回答|回复|解释|结论|例子|示例|中英混排|中文|英文",
         r"markdown|typora|obsidian|notes|documents|writing|answers|responses|examples|explanations",
     ),
     "编程": (
@@ -42,7 +42,7 @@ _ZH = re.compile(r"我(?:一直|一向|通常|平时|向来|一般|总是|经常
 _EN = re.compile(r"i (?:usually |always |generally )?(?:prefer|like|love|dislike|enjoy|don't like) "
                  r"|i (?:usually|always|generally) (?=use |drink |take |read |write )")
 _EXTRA = (
-    r"一直|一向|通常|平时|向来|一般|总是|经常|早餐|早上|晚上|周末|睡前|只|用|喝|吃|加|不加|看|写|读|拍|听|选|做|记|开|黑白|黑|白|无糖|低糖|少糖|不放糖|冰|热|温|热的|冷的|浓|淡|糖|奶|冰块|浅色|深色|暗色|亮色|暖色|护眼|等宽|大|小|简洁|简短|简明|详细|清晰|直接|简约|默认|先|再|后|式|的|时|在|里|和|配|来|给|说|在窗边",
+    r"一直|一向|通常|平时|向来|一般|总是|经常|早餐|早上|晚上|周末|睡前|只|用|喝|吃|加|不加|看|写|读|拍|听|选|做|记|开|整理|黑白|黑|白|无糖|低糖|少糖|不放糖|冰|热|温|热的|冷的|浓|淡|糖|奶|冰块|浅色|深色|暗色|亮色|暖色|护眼|等宽|大|小|简洁|简短|简明|详细|清晰|直接|简约|默认|先|再|后|式|的|时|在|里|和|配|来|给|说|在窗边",
     r"usually|always|use|using|drink|drinking|take|read|write|writing|for|with|without|in|on|at|and|a|the|my|to|breakfast|morning|evening|black|white|sugar|unsweetened|iced|hot|cold|dark|light|serif|sans-serif|monospace|short|concise|brief|detailed|simple|clear|classical|jazz",
 )
 
@@ -66,6 +66,9 @@ def _identity(text):
     # Only smooth redundant frequency qualifiers attached to preference verbs.
     # Negation, habitual context and the actual evidence remain distinct.
     text = re.sub(r"^我(?:一直|一向|向来)(?=更喜欢|喜欢|不喜欢|偏好|偏爱)", "我", _normalize(text))
+    if text.startswith("我"):
+        text = re.sub(r"(?<=[\u4e00-\u9fff]) +(?=[a-z])|(?<=[a-z]) +(?=[\u4e00-\u9fff])", "", text)
+        text = re.sub(r"做(?=复习笔记|考试笔记)", "写", text)
     return re.sub(r"^i always (?=prefer |like |dislike |love |enjoy )", "i ", text)
 
 
@@ -74,6 +77,10 @@ def extract(prompt: str) -> dict | None:
     if not isinstance(prompt, str) or not 3 <= len(prompt) <= 96 or not prompt.isprintable():
         return None
     text = prompt.strip()
+    # A transient exception does not qualify as a lasting preference.
+    mixed = re.fullmatch(r"(我[^，,。！？\n]+)[，,](?:但|不过)(?:是)?(?:我)?(?:今天|今晚|这次)(?:想|要|只想)(?:喝|用)([^，,。！？\n]+)[。!]?", text)
+    if mixed and not _WORDS[0].sub("", mixed[2]).strip():
+        text = mixed[1]
     normalized = _normalize(text)
     lang = int(not normalized.startswith("我"))
     start = (_ZH, _EN)[lang].match(normalized)
@@ -115,6 +122,8 @@ def expire(data, at) -> int:
     if expired:
         data["records"][:] = [r for r in data["records"] if r["id"] not in expired]
         data["tombstones"].update({key: _expiry(key) for key in expired})
+    for key in expired:
+        data.get("_previews", {}).pop(key, None)
     return len(expired)
 
 
@@ -151,10 +160,14 @@ def observe(data, fact, session_id, at) -> str:
         if at - timestamp(row["created_at"]) >= WINDOW:
             expire(data, at)
             return observe(data, fact, session_id, at)
-    if row["auto_session"] == session or at.date() <= timestamp(row["updated_at"]).date():
+    previous = timestamp(row["updated_at"])
+    if at - previous < timedelta(hours=12) or at.astimezone().date() <= previous.astimezone().date():
         return "duplicate"
     if state == "candidate":
-        row.update(fact, source="本人跨日、跨会话重复陈述", auto_state="confirmed", updated_at=when)
+        data.get("_previews", {}).pop(key, None)
+        row["first_seen"]=row["created_at"]
+        row.update(fact, source="本人跨本地日期、独立场合重复陈述", auto_state="confirmed",
+                   proposed_by="user", confirmed_by="user", confirmed_on=when, updated_at=when)
         promote(row, "preference")
         result = "promoted"
     else:
@@ -163,5 +176,124 @@ def observe(data, fact, session_id, at) -> str:
         if not reinforce(row, when):
             return "duplicate"
         result = "reinforced"
-    row.update(updated_at=when, version=row["version"] + 1, auto_session=session)
+    row.update(updated_at=when, confirmed_on=when, version=row["version"] + 1, auto_session=session)
     return result
+
+
+# Derived summaries stay local until the owner approves them. Restrict the
+# grammar to first-person, non-sensitive everyday actions and known topics.
+_OBJECT = (r"(?:自动控制(?:原理)?|线性代数|高数|数学|英语|物理|电路|期末|考研|专业课|"
+           r"复习|考试|观星|星图|天文|摄影|运动|记忆系统|记忆管理|人设|排版|"
+           r"Typora|Obsidian|gpt-chan|晴空之室|PV|Markdown|桌面|读书|学习|"
+           r"Python|编程|游泳|跑步|绘画|音乐|钢琴|咖啡|日语|写作|答辩|课程设计|"
+           r"笔记|手册|界面|样稿|项目|测试|实验|报告|资料|任务|GUI|主题|的|和| )")
+_EVENT = re.compile(
+    rf"(?P<who>我和你|我们|我)(?P<day>刚刚|刚才|今天|昨天|前天|昨晚|明天|后天|下周|这周|最近)?"
+    rf"(?P<verb>一起完成了|一起做完了|完成了|做完了|考完了|通过了|开始了|准备|打算|计划|约好|决定|定下了|正在)"
+    rf"(?P<obj>{_OBJECT}{{1,16}})[。!]?", re.I)
+
+
+_MIXED = re.compile(
+    r"举例|例子|假设|假如|如果|示例|样例|测试用|这句话|翻译|润色|改写|仿写|模拟|扮演|"
+    r"其实不|不是|并不|不对|开玩笑|开个玩笑|更正|说错|打错|收回|才怪|相反|别当真|上述|上面那句|"
+    r"撤回|改口|台词|反例|段子|比方|下面这|以下|拆分|转成|抄写|从前|以前|只限|限于|"
+    r"\b(?:example|sample|translate|rewrite|hypothetical|pretend|suppose|if|joking|kidding|actually|correction)\b",
+    re.I)
+
+
+def learn_turn(data, lines, session, at):
+    """A newline is never evidence by itself. At most one fact per turn."""
+    if len(lines) == 1:
+        return learn(data, lines[0], session, at)
+    if _MIXED.search(' '.join(lines)):
+        return 'review_skipped'
+    matches = [line for line in lines if extract(line) or _EVENT.fullmatch(line)]
+    if len(matches) > 1:
+        return 'review_skipped'
+    if not matches:
+        return 'no_match'
+    # An isolated statement with a qualification is too easy to misattribute.
+    for line in lines:
+        if line != matches[0] and re.search(
+                r'喜欢|偏好|习惯|更爱|^但|^不过|^除非|^只有|^或者|^而是|不再|不喜欢|'
+                r'\b(?:prefer|like|instead|except|only|but|unless|not|no longer)\b',line,re.I):
+            return 'review_skipped'
+    return learn(data, matches[0], session, at)
+
+
+def learn(data, prompt, session, at):
+    """Return an outcome code, never user text. Caller owns the store lock."""
+    fact = extract(prompt)
+    if fact:
+        result = observe(data, fact, session, at)
+        if result == "candidate":
+            key = "auto-" + _digest("preference:" + _identity(fact["text"]))
+            description = _normalize(fact["text"])
+            description = re.sub(r"^(?:我|i )", "偏好线索 · ", description)
+            data.setdefault("_previews", {})[key] = dict(
+                title=fact["title"], summary=description, kind="preference", proposed_by="user")
+        return result
+    if len(prompt) > 80:
+        return "no_match"
+    match = _EVENT.fullmatch(prompt.strip())
+    if not match or not match["obj"].strip():
+        return "no_match"
+    obj, verb, day = match["obj"].strip(), match["verb"], match["day"] or ""
+    if not re.search(r"[a-zA-Z\u4e00-\u9fff]", obj.replace("的","").replace("和","")):
+        return "no_match"
+    kind = ("temporary" if verb in ("准备","打算","计划","正在","开始了") or day in ("明天","后天","下周","这周")
+            else "project" if verb in ("决定","定下了","约好") else "episode")
+    who = "user" if match["who"]=="我" else "both"
+    shift = {"前天":-2,"昨天":-1,"昨晚":-1,"今天":0,"明天":1,"后天":2,"刚才":0,"刚刚":0}
+    happened = (at.astimezone().date()+timedelta(days=shift[day])).isoformat() if day in shift else ""
+    key = "auto-" + _digest("|".join([kind,who,verb,_normalize(obj),happened or day]))
+    if key in data["tombstones"] and data["tombstones"][key] != _expiry(key):
+        return "ignored"
+    if any(r["id"]==key for r in data["records"]):
+        return "duplicate"
+    data["tombstones"].pop(key,None)
+    stamp = _utc(at).isoformat(timespec="seconds")
+    row = dict(id=key,title="待确认",text="未保存原文",source="自动候选",tags=[],version=1,
+               created_at=stamp,updated_at=stamp,auto_state="candidate", auto_session=_digest("session:"+session))
+    promote(row,"temporary",0)
+    data["records"].append(row)
+    subject = "本人" if who=="user" else "双方"
+    data.setdefault("_previews",{})[key] = dict(title=obj+" · "+verb,
+        summary=subject + (happened or day) + verb + obj,kind=kind,proposed_by=who,
+        happened=happened if kind=="episode" else "")
+    return "candidate"
+
+
+def propose(data, item, session, at):
+    """An interpreted signal may wait for review but can never confirm itself."""
+    from hook import EXTERNAL
+    if not isinstance(item,dict) or set(item)-{"title","summary","kind","proposed_by","happened"}:
+        raise ValueError("候选字段不正确")
+    kind=item.get("kind")
+    if kind not in ("preference","episode","project","temporary"):
+        raise ValueError("仅支持偏好、经历、项目约定或短期计划")
+    if item.get("proposed_by") not in ("user","assistant","both","unknown"):
+        raise ValueError("请指明提出者或注明未知")
+    if item.get("happened") and (not isinstance(item["happened"],str)
+            or not re.fullmatch(r"\d{4}-\d\d-\d\d",item["happened"])
+            or date.fromisoformat(item["happened"])>at.astimezone().date()):
+        raise ValueError("不确定发生日期时请省略")
+    for name,limit in [("title",40),("summary",120)]:
+        value=item.get(name)
+        if (not isinstance(value,str) or not 2<=len(value.strip())<=limit or not value.isprintable()
+                or EXTERNAL.search(value) or re.search(
+                    r"\d{6,}|@|://|(?:api|access)[_ -]?key|bearer|口令|私钥|住址|身份证|电话|邮箱|银行卡|[A-Za-z0-9_-]{22,}",value,re.I)):
+            raise ValueError("请仅传入简短、无敏感信息的提炼内容")
+    key="auto-"+_digest("review:"+kind+"|"+_normalize(item["summary"]))
+    if key in data['tombstones'] and data['tombstones'][key]!=_expiry(key):
+        return "ignored"
+    if any(r["id"]==key or _normalize(r["text"])==_normalize(item["summary"]) for r in data["records"]):
+        return "duplicate"
+    data["tombstones"].pop(key,None)
+    stamp=_utc(at).isoformat(timespec="seconds")
+    row=dict(id=key,title="待确认",text="未保存原文",source="自动候选",tags=[],version=1,
+        created_at=stamp,updated_at=stamp,auto_state="candidate",auto_session=_digest("session:"+session))
+    promote(row,"temporary",0)
+    data["records"].append(row)
+    data.setdefault("_previews",{})[key]=item.copy()
+    return "candidate"

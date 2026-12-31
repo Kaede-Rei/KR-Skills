@@ -8,6 +8,7 @@ import venv
 
 import install_hooks
 import install_profile
+import install_studio
 import readiness
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -113,6 +114,7 @@ def deploy(args):
     install_hooks.configure(args, home, target, action=action)
     if not args.dry_run and not args.check:
         install_profile.configure(home, target, python, action=action, report=report_profile)
+    install_studio.configure(home, target, python, action, args.dry_run)
     if args.uninstall:
         print('The skill, local settings, Python environment and data are preserved.')
     else:
@@ -137,7 +139,7 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--dry-run', action='store_true')
     action.add_argument('--check', action='store_true')
-    action.add_argument('--uninstall', action='store_true', help='remove managed rules and hooks only')
+    action.add_argument('--uninstall', action='store_true', help='remove managed rules, hooks and Studio shortcut')
     install_hooks.add_options(parser)
     args = parser.parse_args()
     if args.connect is not None:

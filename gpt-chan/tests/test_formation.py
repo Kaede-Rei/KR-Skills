@@ -55,7 +55,7 @@ class FormationTests(unittest.TestCase):
         self.assertEqual(self.add(session=""), "ignored")
         self.assertFalse(self.data["records"])
 
-    def test_cross_device_requires_new_session_and_utc_date(self):
+    def test_independent_local_days_and_device_switch(self):
         self.assertEqual(self.add(), "candidate")
         self.assertEqual(self.fact["title"], "饮品偏好 · 热可可")
         encoded = json.dumps(snapshot(self.data), ensure_ascii=False)
@@ -65,7 +65,7 @@ class FormationTests(unittest.TestCase):
         self.assertEqual((pending["kind"], pending["auto_state"]), ("temporary", "candidate"))
         self.assertEqual(self.add("another", START.astimezone(timezone(timedelta(hours=-11)))), "duplicate")
         self.assertEqual(self.add("another", START + timedelta(hours=10)), "duplicate")
-        self.assertEqual(self.add("first-chat", START + DAY), "duplicate")
+        self.assertEqual(self.add("first-chat", START + timedelta(minutes=15)), "duplicate")
         self.assertEqual(json.dumps(snapshot(self.data), ensure_ascii=False), encoded)
         self.data = dict(json.loads(encoded), revision=0)
         self.assertEqual(self.add("second-device", START + DAY), "promoted")
@@ -74,8 +74,8 @@ class FormationTests(unittest.TestCase):
         self.assertEqual(row["id"], pending["id"])
         self.assertEqual(row["text"], PROMPT)
         original_life = row["half_life_days"]
-        self.assertEqual(self.add("second-device", START + 2 * DAY), "duplicate")
-        self.assertEqual(self.add("chat3", START + 2 * DAY), "reinforced")
+        self.assertEqual(self.add("second-device", START + 2 * DAY), "reinforced")
+        self.assertEqual(self.add("chat3", START + 2 * DAY), "duplicate")
         self.assertGreater(row["half_life_days"], original_life)
         self.assertEqual(row["reinforcements"], 1)
         self.assertEqual(self.add("chat4", START + 2 * DAY), "duplicate")

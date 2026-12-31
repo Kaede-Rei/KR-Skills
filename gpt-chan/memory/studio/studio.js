@@ -1,0 +1,314 @@
+'use strict';
+const $=s=>document.querySelector(s);
+const paths={
+ panel:'M3 4h18v16H3zM9 4v16',moon:'M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+ time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',offline:'M3 3l18 18M7 17H6a4 4 0 0 1-2-7M8.5 5.5A6.5 6.5 0 0 1 19 10a4 4 0 0 1 2 6M6 17h7',
+ search:'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0m-2 5 6 6',reset:'M3 4v6h6M3 10A9 9 0 1 1 4 17',plus:'M5 12h14M12 5v14',
+ library:'M4 4v16M8 4v16M12 4v16M16 5l5 14',inbox:'M3 13l3-9h12l3 9v7H3zm0 0h5l2 3h4l2-3h5',pin:'M15 3l6 6-2 2-2-1-4 5v3l-1 1-7-7 1-1h3l5-4-1-2zM9 15l-6 6',
+ episode:'M12 2l2.7 6.9L22 12l-7.3 3.1L12 22l-2.7-6.9L2 12l7.3-3.1zM19 2v4m-2-2h4',preference:'M3 8a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 4-3 7-9 12-6-5-9-8-9-12Z',
+ project:'M3 5h7l2 3h9v12H3zM3 10h18',knowledge:'M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ core:'M12 2L21 6v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6',temporary:'M5 3h14M5 21h14M7 3v5l5 4-5 4v5M17 3v5l-5 4 5 4v5',
+ diagnostic:'M2 13h5L10 4l4 16 3-7h5',edit:'M15 5l4 4m-16 12 5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16z',close:'M6 6l12 12M18 6 6 18',arrow:'M15 5l-7 7 7 7',
+ trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',check:'M4 12l5 5L20 6',chat:'M21 15a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM8 9h8M8 13h5',
+ sort:'M4 5h13M4 10h9M4 15h5M17 11v10m-4-4 4 4 4-4',lab:'M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8'
+};
+const icon=k=>`<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)));
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const names={all:'正式记忆',waiting:'待确认',pinned:'已固定',episode:'共同经历',preference:'个人偏好',project:'项目约定',knowledge:'知识与资料',core:'核心约定',temporary:'近期计划',diagnostic:'形成诊断'};
+const half={episode:60,preference:1825,project:180,knowledge:730,temporary:7,core:null};
+const types=Object.keys(half);
+const actor={assistant:'助手',user:'用户',both:'双方',unknown:'未确定'};
+const dlg=$('#dialog'),close=()=>{if(!busy){dlg.close();dlg.replaceChildren()}};
+function modal(title,content,ok,action,isDanger=false,backAction=null){
+ dlg.innerHTML=`<div class="head"><h2 id="dlgtitle">${title}</h2><button data-close aria-label="关闭">${icon('close')}</button></div>
+ <div>${content}</div><footer>${action?`<button data-cancel>${backAction?'返回修改':'取消'}</button>`:''}<button id="ok" class="${isDanger?'danger solid':'primary'}">${ok}</button></footer>`;
+ if(!dlg.open)dlg.showModal();
+ dlg.querySelector('[data-close]').onclick=close;
+ if(action)dlg.querySelector('[data-cancel]').onclick=backAction||close;
+ $('#ok').onclick=()=>action?action():close();
+ dlg.querySelector('input,[data-cancel],#ok').focus();
+}
+function show(msg){
+ const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>t.hidden=true,3000);
+}
+
+
+
+names.clock='多会话时间';
+const staticPage=location.protocol==='file:';
+const ticket=staticPage?'':location.hash.slice(1)||sessionStorage.getItem('studio-ticket');
+if(!staticPage&&location.hash){sessionStorage.setItem('studio-ticket',ticket);history.replaceState(null,'','/')}
+let model,all=[],selected,mode='all',zone='local',toastTimer,days=0,busy=false,sequence=0,sortBy='time';
+const daytime=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const pad=x=>String(x).padStart(2,'0');
+function iso(t,utc=zone==='utc'){
+ const d=new Date(t),shift=utc?0:-d.getTimezoneOffset();
+ return new Date(d.getTime()+shift*60000).toISOString().slice(0,16)
+}
+function fmt(s,full=true){
+ if(!s)return '未知';
+ if(daytime(s))return s+' · 仅日期';
+ if(!Number.isFinite(Date.parse(s)))return '未知';
+ return iso(s).slice(full?0:5).replace('T',' ')
+}
+const tag=(k)=>actor[k]||actor.unknown;
+const iconButton=(action,i,label,style='')=>`<button data-act="${action}" class="${style}" title="${esc(label)}" aria-label="${esc(label)}">${icon(i)}</button>`;
+async function call(body){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':ticket||''},cache:'no-store',body:JSON.stringify(body)});
+ const r=await response.json();
+ if(!response.ok)throw new Error(r.error||'本机服务不可用');
+ return r
+}
+function shutdown(text){
+ sequence++;model=null;all=[];busy=false;close();
+ if(!staticPage)sessionStorage.removeItem('studio-ticket');
+ $('main').innerHTML=`<div class="empty" style="grid-column:1/-1">${icon('offline')}${esc(text)}<p class="footnote">在 Windows 开始菜单或 Linux 应用菜单搜索下方名称</p><strong class="studio-name">gpt-chan Studio</strong><p class="footnote">也可以在 gpt-chan 目录运行 <code>${/Win/i.test(navigator.platform)?'python':'python3'} studio.py</code></p></div>`;
+ $('#bar').querySelectorAll('button').forEach(b=>b.hidden=true)
+}
+async function reload(){
+ const action=++sequence;
+ $('#refresh').disabled=true;
+ try{
+ const result=await call({op:'read'});
+ if(action!==sequence)return false;
+ model=result;all=result.rows;render();return true;
+ }catch(e){
+ if(action===sequence)shutdown('连接中断或权限已关闭，重新打开后请核对最后一笔操作');
+ return false
+ }finally{$('#refresh').disabled=false}
+}
+async function write(op,r,fields){
+ if(busy)return;
+ busy=true;
+ const btn=$('#ok');btn.disabled=true;btn.textContent='处理中…';
+ try{
+ const receipt=await call({op,id:r?.id,token:r?.token,fields,reviewed:true});
+ busy=false;close();
+ if(['create','edit','approve'].includes(op)){mode='all';selected=receipt.id;$('#search').value=''}
+ if(await reload()){
+ const status={synced:'Dropbox 已同步',pending:'Dropbox 待重试',local:'仅本机',conflict:'云端冲突，已暂停同步'};
+ show('本机已保存 · '+(status[receipt.sync]||'同步状态待确认'));
+ }
+ }catch(e){
+ busy=false;
+ modal('操作未确认',`<p class="dialogtext">${esc(e.message)}</p><p class="footnote">请刷新本机状态后核对，避免重复操作</p>`,'刷新',()=>{close();reload()})
+ }
+}
+function current(){return all.find(r=>r.id===selected)}
+const pinned=r=>r.kind==='core'||r.pinned;
+const groups=k=>all.filter(r=>r.pending?k==='waiting':k==='all'||(k==='pinned'&&pinned(r))||r.kind===k);
+const navPages=['clock','diagnostic'];
+const titleOf=r=>r.pending?r.preview?.title||'待确认 · 无本机摘要':r.title;
+function navigation(){
+ const group=(title,items)=>`<div class="group">${title}</div>`+items.map(k=>{
+ const i=({all:'library',waiting:'inbox',pinned:'pin',clock:'time'})[k]||k;
+ return `<button class="nav ${k===mode?'selected':''}" data-mode="${k}" ${k===mode?'aria-current="page"':''}>${icon(i)}${names[k]}<span>${navPages.includes(k)?'':groups(k).length}</span></button>`
+ }).join('');
+ $('#nav').innerHTML=group('记忆库',['all','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
+ $('#zone').innerHTML=`${icon('time')}<span class="zoneCaption">读取于</span><b><span class="zoneDate">${iso(model.clock.now).slice(0,10)}　</span>${iso(model.clock.now).slice(11)}　${zone==='utc'?'UTC':'本地'}</b>`;
+ $('#sync').innerHTML=`<b>${model.offline?'离线管理':model.auto?'Dropbox 自动同步':model.connected?'已绑定 · 手动同步':'本机记忆库'}</b><br>修订 ${model.revision} · ${model.dirty?(model.auto?'待同步':'本机状态'):'与上次同步一致'}`;
+}
+function rows(){
+ const special=navPages.includes(mode),q=$('#search').value.trim().toLowerCase();
+ const sys=mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
+ [['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
+ const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
+ groups(mode).filter(r=>[titleOf(r),r.text,r.source,r.preview?.summary,...(r.facts||[]).map(x=>x.claim),...r.tags].join(' ').toLowerCase().includes(q))
+ .sort((a,b)=>sortBy==='name'?titleOf(a).localeCompare(titleOf(b),'zh'):Date.parse(b.updated_at)-Date.parse(a.updated_at));
+ if(!items.some(r=>r.id===selected))selected=items[0]?.id||null;
+ $('#listname').textContent=names[mode];$('#add').hidden=special||mode==='waiting';
+ $('.search').hidden=special;
+ $('#list').innerHTML=items.map(r=>`<button data-id="${esc(r.id)}" aria-pressed="${selected===r.id}" class="item ${selected===r.id?'selected':''}">
+ <span class="row">${icon(special?mode==='clock'?'time':'diagnostic':r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
+ <small>${r.caption||names[r.preview?.kind||r.kind]}${special?'':`<time>${fmt(r.updated_at,false).slice(0,5)}</time>`}</small></button>`).join('')||
+ `<div class="empty">${icon('search')}${q?'没有匹配项':'此处暂无记录'}<br>${q?'<button class="outline" data-act="clear">清空搜索</button>':''}</div>`;
+ $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
+}
+function render(){
+ navigation();rows();detail()
+}
+function detail(){
+ const d=$('#detail'), r=current();
+ let html=mode==='clock'?clocks():mode==='diagnostic'?receipts():!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:sheet(r);
+ d.innerHTML=`<div class="sheet"><button class="mobile" data-act="back">${icon('arrow')}${names[mode]}</button>${html}</div>`;
+ d.scrollTop=0;
+ if(r&&!r.pending&&!navPages.includes(mode))curve(r);
+}
+function eventRow(stamp,label,description,role='system'){
+ return `<div class="event" data-role="${role}"><time class="when">${fmt(stamp)}</time><span class="track"></span><b>${esc(label)}</b><p>${esc(description)}</p></div>`
+}
+function sheet(r){
+ const record=r.preview||r;
+ let events=[];
+ if(record.happened)events.push([record.happened,'事件发生','按记录中的时间精度显示']);
+ events.push([r.created_at,r.pending||r.first_seen?'初次观察':'创建记录','仅说明记忆库的操作时间']);
+ if(r.confirmed_on)events.push([r.confirmed_on,tag(r.confirmed_by)+'确认','来源独立记录','user']);
+ if(r.updated_at!==r.created_at)events.push([r.updated_at,'最近更新','当前版本 v'+r.version]);
+ if(r.last_reinforced)events.push([r.last_reinforced,'再次强化','独立证据增加了保留时长']);
+ const facts=(r.facts||[]).map(f=>`<div class="facts"><p>${esc(f.claim)}</p><small>提出者　${tag(f.proposed_by)}　·　确认者　${tag(f.confirmed_by)}　·　确认时间　${fmt(f.confirmed_on)}</small></div>`).join('');
+ const expired=r.pending&&Date.parse(model.clock.now)-Date.parse(r.created_at)>=7*86400000;
+ return `<div class="heading"><span class="tag">${icon(record.kind)}${names[record.kind]}</span><span class="muted">/　${r.pending?'待确认':'正式记忆'}　v${r.version}</span>
+ <div class="actions">
+ ${r.pending?'':(r.kind==='core'?'':iconButton('pin','pin',pinned(r)?'取消固定':'固定记忆',pinned(r)?'activepin':''))+iconButton('reinforce','check','再次确认并强化')}
+ ${iconButton('forget','trash',r.pending?'忽略候选':'忘记这条记忆','danger')}
+ ${expired?'<span class="danger">已过期</span>':`<button data-act="edit" class="primary">${icon('edit')}${r.pending?'审阅候选':'修正记忆'}</button>`}</div></div>
+ <h2 class="intro">${esc(titleOf(r))}</h2><p class="bodycopy">${esc(r.pending?r.preview?.summary||'本机没有可读摘要，请核对后手动补写，或忽略此候选':r.text)}</p>
+ <div class="meta"><span>提出者 <strong>${facts&&!record.proposed_by?'见分项':tag(record.proposed_by)}</strong></span><span>确认者 <strong>${facts&&!r.confirmed_by?'见分项':tag(r.confirmed_by)}</strong></span><span>保留策略 <strong>${r.pending?'7 天内审阅':pinned(r)?'固定保留':'半衰期 '+r.half_life_days+' 天'}</strong></span></div>
+ ${facts?`<section class="block"><h3>分项归属</h3>${facts}</section>`:''}
+ <section class="block"><div class="row"><h3>时间与来源</h3><span class="space"></span><small>${zone==='utc'?'UTC':'本地时间'} · 未知时间不补全</small></div>
+ <div class="events">${events.sort((a,b)=>Date.parse(a[0])-Date.parse(b[0])).map(e=>eventRow(...e)).join('')}</div>
+ <p class="source note">${esc(r.pending?'首次识别仅生成候选，本机摘要不上传，确认后才参与联想':r.source)}</p></section>
+ ${r.pending?'':`<section class="block">
+ <div class="row"><h3>联想预演</h3><span class="space"></span><div class="seg">${[0,1,30,180].map(d=>`<button data-days="${d}">${d?d+' 天后':'此刻'}</button>`).join('')}</div></div>
+ <div id="curve"></div><div class="footnote">按保留基准与半衰期估算，权重不表示事实的可信程度，查看不会强化记忆</div></section>`}`
+}
+
+function curve(r){
+ const DAY=86400000,when=Date.parse(model.clock.now)+days*DAY,age=(when-Date.parse(r.last_recalled_at))/DAY,h=r.half_life_days,span=180;
+ const decay=(d,m)=>pinned(r)?1:2**(-Math.max(0,d)/(h*m));
+ const showVal=m=>(100*decay(age,m)).toFixed(1)+'%';
+ const x=d=>d*600/span,y=(d,m)=>81-76*decay(age-days+d,m);
+ const plot=m=>Array.from({length:91},(_,i)=>(i?'L':'M')+x(2*i).toFixed(2)+' '+y(2*i,m).toFixed(2)).join(' ');
+ document.querySelectorAll('[data-days]').forEach(b=>{b.classList.toggle('on',+b.dataset.days===days);b.setAttribute('aria-pressed',String(+b.dataset.days===days))});
+ $('#curve').innerHTML=`<div class="curve">
+ <div class="keyrow"><span class="legend">细节 <b>${showVal(1)}</b></span><span class="legend gist">大意 <b>${showVal(3)}</b></span><span class="space"></span><small>${fmt(new Date(when).toISOString(),true)}　${pinned(r)?'已固定':'按保留基准推演'}</small></div>
+ <svg viewBox="0 0 600 87" preserveAspectRatio="none" aria-label="细节与大意在 180 天内的衰减示意" role="img">
+ <defs><linearGradient id="tint" x2="0" y2="1"><stop stop-color="var(--brand)" stop-opacity=".18"/><stop offset="1" stop-color="var(--brand)" stop-opacity=".015"/></linearGradient></defs>
+ <path d="M0 5h600M0 43h600M0 81h600" stroke="var(--edge)" fill="none" stroke-dasharray="4 4"/>
+ <path d="${plot(1)} L600 81 H0Z" fill="url(#tint)"/>
+ <path d="${plot(1)}" stroke="var(--brand)" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/>
+ <path d="${plot(3)}" stroke="var(--other)" fill="none" stroke-width="1.9" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>
+ <path d="M${x(days)} 3V81" stroke="var(--muted)" stroke-dasharray="2 2"/>
+ ${[1,3].map(m=>`<circle cx="${x(days)}" cy="${y(days,m)}" r="3.6" fill="var(--${m===1?'brand':'other'})" stroke="var(--surface)" stroke-width="1.3"/>`).join('')}
+ </svg><div class="scale"><span>今天</span><span>45 天</span><span>90 天</span><span>135 天</span><span>180 天</span></div></div>`
+}
+
+
+function elapsed(e){
+ if(!e||e.unknown)return '未取得可靠时间';
+ const d=Math.floor(e.elapsed_seconds/86400),h=Math.floor(e.elapsed_seconds/3600)%24,m=Math.floor(e.elapsed_seconds/60)%60;
+ const span=d?d+' 天 '+h+' 小时':h?h+' 小时 '+m+' 分钟':m?m+' 分钟':'不足 1 分钟';
+ return `<strong>${fmt(e.at)}</strong>　${span}前　<small>${e.origin==='manual'?'当轮补充':e.basis==='message'?'消息时间':'接收时间'}</small>`
+}
+function clocks(){
+ const c=model.clock;
+ const line=(k,v)=>`<dt>${esc(k)}</dt><dd>${elapsed(v)}</dd>`;
+ const subjects=Object.entries(c.subjects).map(([k,v])=>line(k,v)).join('');
+ let body=selected==='windows'?c.windows.map(x=>line('窗口 '+x.window,x.value)).join(''):selected==='subjects'?subjects:
+ line('当前窗口',c.window)+line('最近本人私聊',c.private)+subjects;
+ return `<div class="heading"><span class="tag">${icon('time')}多会话时间</span><span class="space"></span><small>${fmt(c.now)}</small></div>
+ <h2 class="intro">${selected==='windows'?'窗口的最近活动':selected==='subjects'?'上次聊到什么':'最近一次本人发言'}</h2>
+ <p class="bodycopy">仅统计这台设备上已启用记忆的本人私聊，跨窗口只匹配明确的话题，同一话题下可以有多件事</p>
+ <section class="block"><dl class="summary">${body||'<dt>暂无记录</dt><dd>符合条件的发言会在这里留下时间</dd>'}</dl></section>
+ <section class="block"><h3>时间从哪里来</h3>
+ <div class="preview">${icon('time')}<p>优先用消息自带的可信时刻，缺少时采用本机接收时间，异常时间不推断间隔。刷新、同步、管理操作和助手输出均不会刷新最近联系时间</p></div>
+ <div class="footnote">窗口使用匿名短编号，未从特定会话打开时当前窗口为空，最近活动不代表在线时长</div></section>`
+}
+function receipts(){
+ const reasons={no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
+ const filtered=model.clock.receipts.filter(r=>selected==='all-events'||r.origin===selected);
+ const last=k=>model.clock.receipts.find(x=>x.origin==='hook'&&x.event===k);
+ const mark=k=>last(k)?fmt(last(k).at):'尚无回执';
+ return `<div class="heading"><span class="tag">${icon('diagnostic')}形成诊断</span><span class="space"></span><small>本机脱敏记录</small></div>
+ <h2 class="intro">自动入口与处理结果</h2>
+ <dl><dt>提交消息</dt><dd>${mark('UserPromptSubmit')}</dd><dt>结束回复</dt><dd>${mark('Stop')}</dd></dl>
+ <div class="footnote">上方时间仅统计本机自动回执，手动补充单独标记，未记录不代表从未触发</div>
+ <section class="block"><h3>${selected==='manual'?'主动补充':selected==='hook'?'自动触发':'全部回执'}　${filtered.length}</h3>
+ ${filtered.map(r=>`<div class="receipt"><time>${fmt(r.at)}</time><b>${r.origin==='manual'?'补充':r.event==='Stop'?'结束':'提交'} · ${esc(reasons[r.result]||r.result)}</b><span class="muted">${esc(r.window)} · 联想 ${r.hits} 条${r.sync?' · '+esc(r.sync):''}</span></div>`).join('')||'<div class="empty">此范围暂无回执</div>'}</section>`
+}
+function selectField(k,label,options,val){
+ return `<label class="field">${label}<select name="${k}">${Object.entries(options).map(([n,c])=>`<option value="${n}" ${n===val?'selected':''}>${c}</option>`).join('')}</select></label>`;
+}
+const formKeys={title:'标题',text:'内容',kind:'分类',proposed_by:'提出者',happened:'发生时间',confirmed_by:'确认者',confirmed_on:'确认时间',source:'依据与来源'};
+function editor(r,draft){
+ const op=!r?'create':r.pending?'approve':'edit';
+ const v=draft||(!r?{kind:types.includes(mode)?mode:'episode',source:'本人补录'}:r.pending?
+ {title:r.preview?.title,text:r.preview?.summary,kind:r.preview?.kind||'preference',happened:r.preview?.happened,proposed_by:r.preview?.proposed_by,source:'本人复核自动候选'}:r);
+ const input=(k,n,lines)=>`<label class="field">${formKeys[k]}${lines?`<textarea required maxlength="${n}" name="${k}" rows="${lines}">${esc(v[k])}</textarea>`:`<input required maxlength="${n}" name="${k}" value="${esc(v[k])}">`}</label>`;
+ const date=k=>`<label class="field">${formKeys[k]}<input name="${k}" value="${esc(v[k])}" placeholder="未知留空，或 YYYY-MM-DD"></label>`;
+ modal(op==='edit'?'修正记忆':op==='approve'?'审阅候选':'新建记忆',`<form id="editform" autocomplete="off">
+ ${input('title',180)}${input('text',26000,4)}
+ <div class="fields">${selectField('kind','分类',Object.fromEntries(types.map(k=>[k,names[k]])),v.kind)}${selectField('proposed_by','最初提出者',actor,v.proposed_by||'unknown')}</div>
+ <div class="fields">${date('happened')}${op==='edit'?selectField('confirmed_by','确认者',actor,v.confirmed_by||'unknown'):''}</div>
+ ${op==='edit'?date('confirmed_on'):''}
+ <p class="footnote">日期用 YYYY-MM-DD，精确时间用带时区的 ISO 格式，不确定请留空</p>
+ ${input('source',12000,2)}
+ <div class="footnote">原有标签和分项来源保留，保存前会列出改动</div></form>`,'审阅改动',()=>{
+ const f=$('#editform');if(!f.reportValidity())return;
+ const fields=Object.fromEntries([...new FormData(f)].map(([k,x])=>[k,x.trim()]));
+ const diff=Object.keys(fields).filter(k=>op!=='edit'||fields[k]!==String(r[k]??(k.endsWith('_by')?'unknown':'')));
+ if(!diff.length){close();show('没有改动');return}
+ const display=(k,value)=>k.endsWith('_by')?tag(value):k==='kind'?names[value]:value||'未记录';
+ const delta=diff.map(k=>`<dt>${formKeys[k]}</dt><dd>${op==='edit'?`<small>${esc(display(k,r[k]))}</small><br>`:''}${esc(display(k,fields[k]))}</dd>`).join('');
+ modal('审阅改动',`<div class="review"><dl>${delta}</dl></div><p class="footnote">${saveNotice()}</p>`,op==='approve'?'确认收录':'确认保存',()=>write(op,r,fields),false,()=>editor(r,fields))
+ });
+ $('#editform').onsubmit=e=>e.preventDefault()
+}
+function saveNotice(){return model.auto?'会更新本机正式库，并按已开启的设置同步至 Dropbox':'会更新本机正式库，本次不自动上传'}
+function decide(op){
+ const r=current();
+ const [title,note,ok]={
+ forget:r.pending?['忽略这条候选','删除本机摘要和候选，保留同步删除标记','确认忽略']:['忘记这条记忆','同时删除正文、来源和相关链接，保留同步删除标记，此操作无法在这里撤销','确认忘记'],
+ pin:pinned(r)?['取消固定','恢复正常衰减','取消固定']:['固定这条记忆','即使经过很长时间仍保留完整权重','确认固定'],
+ reinforce:['再次确认','将此刻记为本人再次确认时间，延长保留周期，24 小时内只计一次','确认强化']
+ }[op];
+ modal(title,`<div class="note"><h3>${esc(titleOf(r))}</h3><p>${note}</p></div><p class="footnote">${saveNotice()}</p>`,ok,()=>write(op,r),op==='forget')
+}
+
+
+function switchTo(k){
+ mode=k;selected=null;days=0;$('#search').value='';$('#list').scrollTop=0;
+ document.body.classList.remove('menu','read');render()
+}
+$('#nav').onclick=e=>{const b=e.target.closest('[data-mode]');if(b)switchTo(b.dataset.mode)};
+$('#list').onclick=e=>{
+ const b=e.target.closest('[data-id]');if(!b)return;
+ selected=b.dataset.id;days=0;document.body.classList.add('read');
+ $('#list').querySelectorAll('.item').forEach(el=>{el.classList.toggle('selected',el===b);el.setAttribute('aria-pressed',String(el===b))});
+ detail()
+};
+$('#list').onkeydown=e=>{
+ if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+ const t=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling;
+ if(t?.classList.contains('item')){e.preventDefault();t.focus();t.click()}
+};
+$('#search').oninput=()=>{if(model){days=0;rows();detail()}};
+$('#add').onclick=()=>{if(model)editor()};
+$('#theme').onclick=()=>{
+ const d=document.documentElement,light=d.dataset.theme==='light';
+ d.dataset.theme=light?'dark':'light';$('#theme').innerHTML=icon(light?'sun':'moon')
+};
+$('#zone').onclick=()=>{zone=zone==='local'?'utc':'local';if(model)render()};
+$('#refresh').onclick=async()=>{if(await reload())show('已读取本机最新状态')};
+$('#closeStudio').onclick=async()=>{try{await call({op:'close'})}finally{shutdown('已断开本机记忆管理界面')}};
+$('#menu').onclick=()=>document.body.classList.toggle('menu');
+$('main').addEventListener('click',e=>{
+ if(document.body.classList.contains('menu')&&!e.target.closest('#rail')){
+  e.preventDefault();e.stopPropagation();document.body.classList.remove('menu');
+ }
+},true);
+dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||dlg.open||busy||!model)return;
+ if(b.dataset.days){days=+b.dataset.days;curve(current());return}
+ const a=b.dataset.act;
+ if(['forget','reinforce','pin'].includes(a))decide(a);
+ if(a==='edit')editor(current());
+ if(a==='back')document.body.classList.remove('read');
+ if(a==='clear'){$('#search').value='';render();$('#search').focus()}
+ if(a==='all')switchTo('all');
+ if(a==='sort'){sortBy=sortBy==='time'?'name':'time';rows()}
+});
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||dlg.open||!model)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+  e.preventDefault();document.body.classList.remove('menu','read');if(navPages.includes(mode))switchTo('all');$('#search').focus();$('#search').select()
+ }
+ if(e.key==='Escape'){if(document.body.classList.contains('menu'))document.body.classList.remove('menu');else if(e.target!==$('#search'))document.body.classList.remove('read')}
+ if(e.key==='Enter'&&e.target===$('#search')){e.preventDefault();$('#list .item')?.click();$('#detail').focus()}
+});
+window.matchMedia('(max-width:935px)').addEventListener('change',()=>document.body.classList.remove('menu'));
+if(ticket)reload();else shutdown(staticPage?'这是界面文件，请从应用入口启动记忆管理':'请重新打开 gpt-chan Studio');

@@ -123,7 +123,7 @@ class HookTest(unittest.TestCase):
                             dict(session_id=""), dict(turn_id=""), dict(chat_type="group"),
                             dict(prompt="他说我喜欢黑咖啡"), dict(prompt="「我喜欢黑咖啡」"),
                             dict(prompt="发给群里的人，我喜欢黑咖啡"), dict(prompt="API token"),
-                            dict(prompt="转发群消息 咖啡"), dict(prompt="coffee\ncoffee"),
+                            dict(prompt="转发群消息 咖啡"), dict(prompt="coffee\n> coffee"),
                             dict(prompt="别记 我喜欢黑咖啡"), dict(hook_event_name="SessionStart")):
                 with self.subTest(options=options):
                     self.assertEqual(self.submit(**options), {})
@@ -178,7 +178,9 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.cli("status")["count"], 0)
         self.assertEqual(self.cli("status")["candidates"], 1)
         key = self.cli("candidates")["candidates"][0]["id"]
-        self.assertNotIn("咖啡", self.db.read_text("utf8"))
+        self.assertNotIn(FACT, self.db.read_text("utf8"))
+        self.assertNotIn("咖啡", json.dumps(cloud.snapshot(read_store(self.db)), ensure_ascii=False))
+        self.assertIn("咖啡", read_store(self.db)["_previews"][key]["title"])
         self.assertEqual(self.cli("list")["records"], [])
         self.assertEqual(self.cli("search", "自动")["matches"], [])
         self.assertEqual(self.cli("recall", key)["matches"], [])
@@ -193,7 +195,9 @@ class HookTest(unittest.TestCase):
         context = out["hookSpecificOutput"]["additionalContext"]
         self.assertIn("黑咖啡", context)
         self.assertNotIn(FACT, context)
-        self.assertEqual(self.submit("咖啡", "C", "2", days=2), {})
+        second = self.submit("咖啡", "C", "2", days=2)["hookSpecificOutput"]["additionalContext"]
+        self.assertNotIn("黑咖啡", second)
+        self.assertIn("elapsed_seconds", second)
         self.assertTrue(self.submit("咖啡", "C", "3", days=2, minutes=31))
         self.cli("forget", key)
         self.submit(sid="D", days=3)
@@ -261,7 +265,12 @@ class HookTest(unittest.TestCase):
             proc = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", str(HERE/"hook.py"),
                                    "--config", str(self.config)], input=payload, capture_output=True,
                                   cwd=self.root, check=True, timeout=10)
-            self.assertEqual(json.loads(proc.stdout), {})
+            if payload == b"{":
+                self.assertEqual(json.loads(proc.stdout), {})
+            else:
+                output = json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+                self.assertIn("本机时间",output)
+                self.assertNotIn(FACT,output)
             self.assertNotIn(FACT, proc.stderr.decode("utf8"))
         self.assertEqual(self.cli("status")["candidates"], 1)
 

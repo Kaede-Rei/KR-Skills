@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>记忆管理 · gpt-chan Studio</title>
+<link rel="icon" href="dragon-girl.webp" type="image/webp">
+<link rel="stylesheet" href="studio.css">
+<script defer src="studio.js"></script>
+</head>
+<body>
+<header id="bar">
+  <button id="menu" aria-label="切换侧栏" title="切换侧栏" data-i="panel"></button>
+  <div id="brand">
+    <img class="dragon" src="dragon-girl.webp" alt="晴空之室">
+    <span>gpt-chan <b>Studio</b></span>
+  </div>
+  <i class="rule"></i><span class="appname">记忆管理</span>
+  <span class="space"></span>
+  <button id="zone" title="切换本地时间与 UTC 显示"></button>
+  <i class="rule"></i>
+  <button id="refresh" data-i="reset" title="刷新本机状态" aria-label="刷新本机状态">刷新</button>
+  <button id="theme" aria-label="切换明暗主题" title="切换明暗主题" data-i="moon"></button>
+</header>
+<main>
+  <aside id="rail">
+    <div id="nav"></div>
+    <div class="space"></div>
+    <div class="railnote">
+      <svg viewBox="0 0 180 55" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+        <path d="M1 52Q26 25 52 38T118 30T179 45M2 46Q23 31 42 43T92 40T174 45" opacity=".46"/>
+        <path d="m41 10 1 6 6 1-6 1-1 6-1-6-6-1 6-1zm77 0 1 3 3 1-3 1-1 3-1-3-3-1 3-1zm-61 15 1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>
+        <path d="M95 5a14 14 0 1 0 12 22A16 16 0 0 1 95 5Z" fill="currentColor" fill-opacity=".12"/>
+        <path d="M139 36v-8l5-5 5 5v10m-12-10 7-7 7 7m-7 4v2"/>
+      </svg>
+      <div id="sync">正在读取本机库</div></div>
+    <button id="closeStudio" data-i="offline">断开管理界面</button>
+  </aside>
+  <section id="index" aria-label="记忆目录">
+    <div class="index-top">
+      <div class="index-title"><h1 id="listname"></h1><span class="space"></span><button id="add" data-i="plus" title="新建记忆" aria-label="新建记忆"></button></div>
+      <div class="search"><span data-i="search"></span><input id="search" type="search" aria-label="搜索当前目录" placeholder="搜索标题与来源" autocomplete="off"><kbd>Ctrl K</kbd></div>
+    </div>
+    <div id="list"></div>
+    <div id="listfoot"></div>
+  </section>
+  <article id="detail" tabindex="-1" aria-label="详情"></article>
+</main>
+<dialog id="dialog" aria-labelledby="dlgtitle"></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

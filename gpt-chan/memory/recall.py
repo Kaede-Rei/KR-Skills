@@ -31,6 +31,31 @@ def validate_record(r, schema):
             not isinstance(v, str) or not ID.fullmatch(v) or v == r["id"] for v in r["links"]):
         raise ValueError("关联编号错误")
     timestamp(r.get("last_recalled_at"))
+    if type(r.get("pinned", False)) is not bool:
+        raise ValueError("无效的固定状态")
+    validate_attribution(r)
+    facts = r.get("facts", [])
+    if not isinstance(facts, list) or len(facts)>40:
+        raise ValueError("无效的来源明细")
+    for fact in facts:
+        if not isinstance(fact,dict) or not isinstance(fact.get("claim"),str) or len(fact["claim"])>600:
+            raise ValueError("无效的来源条目")
+        validate_attribution(fact)
+
+
+def validate_attribution(r):
+    for k in ("proposed_by","confirmed_by"):
+        if k in r and r[k] not in ("user","assistant","both","unknown"):
+            raise ValueError("无效的归属")
+    for k in ("happened","confirmed_on","first_seen","last_reinforced"):
+        if k in r:
+            v = r[k]
+            if not isinstance(v,str):
+                raise ValueError("无效的日期")
+            if re.fullmatch(r"\d{4}-\d\d-\d\d",v):
+                datetime.fromisoformat(v)
+            else:
+                timestamp(v)
 
 
 def promote(record, kind="episode", importance=.6):
@@ -48,12 +73,13 @@ def reinforce(r, when):
         return False
     r["reinforcements"] += 1
     r["last_recalled_at"] = when
+    r["last_reinforced"] = when
     r["half_life_days"] = min(7300, round(r["half_life_days"] * 1.6, 2))
     return True
 
 
 def metrics(r, at):
-    return retention({**r, "pinned": r["kind"] == "core"}, at)
+    return retention({**r, "pinned": r["kind"] == "core" or r.get("pinned",False)}, at)
 
 
 def recall(records, query, at, include_text=False):
