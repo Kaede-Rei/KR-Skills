@@ -90,6 +90,16 @@ class DeployTests(unittest.TestCase):
         self.assertFalse(self.rules.exists())
         self.assertFalse(self.config.exists())
 
+    def test_optional_local_upgrade_is_repeatable(self):
+        self.assertIn('SQLite',self.deploy('--upgrade-local'))
+        db=self.home/'private/records.sqlite3'
+        before=db.read_bytes()
+        self.assertIn('SQLite',self.deploy('--upgrade-local'))
+        self.assertIn('SQLite',self.deploy('--check'))
+        self.assertEqual(before,db.read_bytes())
+        self.deploy('--check','--upgrade-local',ok=False)
+        self.deploy('--enable-auto',ok=False)
+
     def test_windows_sharing_violation(self):
         self.home.mkdir()
         error = PermissionError()

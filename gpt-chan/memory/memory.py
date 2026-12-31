@@ -44,7 +44,8 @@ def default_store():
         root = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
     else:
         root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-    return root / "gpt-chan/records.json"
+    legacy=root / "gpt-chan/records.json"
+    return legacy if legacy.exists() else legacy.with_suffix('.sqlite3')
 
 
 def parser():
@@ -52,8 +53,10 @@ def parser():
     p.add_argument("--store", type=Path)
     p.add_argument("--offline", action="store_true", help="本次不访问 Dropbox")
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("list", "status", "pause", "candidates", "restore"):
+    for name in ("list", "status", "pause", "candidates"):
         sub.add_parser(name)
+    sub.add_parser("restore").add_argument("--if-present",action="store_true",help="无远端时保持本机空白")
+    sub.add_parser("arm-sync",help="仅对刚恢复并核验的版本开启本机自动同步").add_argument("--rev",required=True)
     sub.add_parser("upgrade-local",help="事务迁移本机记忆到 SQLite，校验回读，不访问云端")
     sub.add_parser("morning",help="只读本次晨间待回看的片刻与关联看法")
     sub.add_parser("distill",help="按批次核对并提炼晨间经验，可不新增任何看法")
@@ -359,6 +362,16 @@ def run(a):
             if changed:
                 save_store(path, data)
             return {"migrated": changed, "count": len(data["records"]), "revision": data["revision"]}
+        if cmd == "arm-sync":
+            state=data.get('_sync',{})
+            if (not config or config.get('account')!=state.get('account') or state.get('rev')!=a.rev
+                    or state.get('base')!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
+                    or state.get('morning')!=cloud.digest(data.get('morning'))
+                    or not allow_auto()):
+                raise ValueError('本机状态或版本发生变化，未启用自动同步')
+            if not config.get('auto'):
+                atomic_write(cfg,dict(config,auto=True))
+            return {'auto':True,'uploaded':False}
         if cmd == "pause":
             if config:
                 atomic_write(cfg, dict(config, auto=False))
@@ -369,8 +382,14 @@ def run(a):
         if cmd == "restore":
             if not config:
                 raise cloud.SyncError("尚未授权 Dropbox")
-            result = cloud.restore(data, cloud.Dropbox(config, read_only=True))
+            result = cloud.restore(data, cloud.Dropbox(config, read_only=True),if_present=a.if_present)
+            if result['status']=='missing':
+                return result
+            if a.if_present and not path.exists() and path.suffix=='.json':
+                db.upgrade(path)
             save_store(path, data)
+            if read_store(path)!=data:
+                raise cloud.SyncError('本机回读未通过，请暂停同步并核对')
             return result
         if cmd == "sync":
             if a.enable_auto and not allow_auto():

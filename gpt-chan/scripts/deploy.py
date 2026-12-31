@@ -40,7 +40,9 @@ def prepare(python, root, args):
         venv.create(root, with_pip=True)
     # An explicitly selected interpreter must never silently receive packages.
     interpreter = [str(python), '-I', '-B', '-X', 'utf8']
-    probe = 'import sys; assert sys.version_info >= (3, 12)'
+    probe = 'import sys,sqlite3; assert sys.version_info >= (3, 12) and sqlite3.sqlite_version_info >= (3,24)'
+    if subprocess.run([*interpreter,'-c',probe],capture_output=True).returncode:
+        raise ValueError('需要 Python 3.12+ 并启用标准库 sqlite3，SQLite 版本至少 3.24')
     if not args.local_only:
         probe += ('; import dropbox,keyring; from importlib.metadata import version;'
                   ' assert version("dropbox").split(".")[0]=="12";'
@@ -131,6 +133,8 @@ def main():
     parser.add_argument('--codex-home', type=Path,
                         default=Path(os.getenv('CODEX_HOME') or Path.home() / '.codex'))
     parser.add_argument('--local-only', action='store_true', help='no Dropbox packages required')
+    parser.add_argument('--upgrade-local', action='store_true', help='verify and migrate the local JSON library to SQLite')
+    parser.add_argument('--enable-auto', action='store_true', help='after --restore-first allow future automatic sync')
     parser.add_argument('--check-cloud', action='store_true', help='verify access and snapshot read-only')
     parser.add_argument('--connect', metavar='APP_KEY', help='pair this device in your browser')
     initial = parser.add_mutually_exclusive_group()
@@ -142,6 +146,10 @@ def main():
     action.add_argument('--uninstall', action='store_true', help='remove managed rules, hooks and Studio shortcut')
     install_hooks.add_options(parser)
     args = parser.parse_args()
+    if (args.upgrade_local or args.enable_auto) and (args.check or args.uninstall):
+        parser.error('Migration and automatic sync require deployment')
+    if args.enable_auto and not args.restore_first:
+        parser.error('--enable-auto requires --restore-first')
     if args.connect is not None:
         import re
         if not re.fullmatch(r'[A-Za-z0-9_-]+', args.connect):

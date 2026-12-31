@@ -93,6 +93,29 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(self.calls.count('restore'), 1)
         self.assertEqual(self.db.read_bytes(), before)
 
+    def test_restore_arm_and_recheck_sqlite(self):
+        from test_incremental import Disk,Device
+        self.backend=Device(Disk(),True)
+        snapshot=empty()
+        add(snapshot,'example','artificial')
+        self.backend.account='demo/test'
+        self.backend.client.files_upload(cloud.wire(cloud.snapshot(snapshot)),cloud.REMOTE)
+        cloud.synchronize(snapshot,self.backend)
+        before=self.backend.client.data.copy()
+        self.args.connect='demo'
+        self.args.enable_auto=True
+        with patch.object(memory,'hook_config',return_value=self.cfg):
+            output=self.run_check()
+            self.assertIn('增量索引',output)
+            self.assertEqual(1,self.calls.count('restore'))
+            self.assertNotIn('cloud-status',self.calls)
+            self.assertEqual(self.call(self.home,None,str(self.db),'status')['engine'],'sqlite')
+            self.assertTrue(self.db.with_suffix('.sqlite3').exists())
+            self.assertTrue(json.loads(cloud.profile(self.db).read_bytes())['auto'])
+            self.run_check()
+        self.assertEqual(self.backend.client.data,before)
+        self.assertNotIn('sync',self.calls)
+
     def test_missing_cloud_does_not_create_empty_remote(self):
         self.args.connect = 'demo'
         self.assertIn('--start-empty', self.run_check())
@@ -124,10 +147,13 @@ class ReadinessTests(unittest.TestCase):
     def test_invalid_cloud_stays_paused(self):
         self.args.connect = 'demo'
         self.backend.doc, self.backend.rev = {'schema_version': 42}, 'rev-1'
-        with self.assertRaises(ValueError):
+        with self.assertRaises(cloud.SyncError):
             self.run_check()
         self.assertTrue(json.loads(self.cfg.read_bytes())['pending_restore'])
-        self.assertNotIn('restore', self.calls)
+        self.assertEqual(self.calls.count('restore'),1)
+        self.assertFalse(self.db.with_suffix('.sqlite3').exists())
+        self.assertNotIn('arm-sync', self.calls)
+        self.assertFalse(json.loads(cloud.profile(self.db).read_bytes())['auto'])
         self.assertFalse(self.db.exists())
 
     def test_check_only_cannot_enable_or_restore(self):

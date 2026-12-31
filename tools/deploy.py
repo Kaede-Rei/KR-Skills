@@ -83,6 +83,8 @@ def main():
     source.add_argument('--restore-first', action='store_true', help='wait for a cloud restore')
     source.add_argument('--start-empty', action='store_true', help='start without a cloud restore')
     profile_options.add_argument('--local-only', action='store_true', help='skip Dropbox dependencies')
+    profile_options.add_argument('--upgrade-local', action='store_true', help='migrate local JSON to SQLite')
+    profile_options.add_argument('--enable-auto', action='store_true', help='allow future sync after --restore-first')
     profile_options.add_argument('--memory-python', metavar='PATH')
     profile_options.add_argument('--memory-store', metavar='PATH')
     scope = profile_options.add_mutually_exclusive_group()
@@ -90,6 +92,10 @@ def main():
     scope.add_argument('--private-root', action='append', default=[], metavar='PATH')
     scope.add_argument('--clear-private-roots', action='store_true')
     args = parser.parse_args()
+    if (args.upgrade_local or args.enable_auto) and (args.check or args.uninstall):
+        parser.error('Migration and automatic sync require deployment')
+    if args.enable_auto and not args.restore_first:
+        parser.error('--enable-auto requires --restore-first')
     if args.connect is not None:
         if not re.fullmatch(r'[A-Za-z0-9_-]+', args.connect):
             parser.error('Invalid Dropbox App key format')
@@ -126,14 +132,15 @@ def main():
     if not args.check:
         print(f'预演 {len(skills)} 项技能与 gpt-chan 配置 → {home}', flush=True)
         run(home, *install, '--dry-run')
-        run(home, *profile, '--dry-run')
+        changes = [flag for flag, enabled in (('--upgrade-local',args.upgrade_local),('--enable-auto',args.enable_auto)) if enabled]
+        run(home, *profile, *changes, '--dry-run')
         if args.dry_run:
             print('仅完成预演，未部署')
             return
         # Prepare the runtime before installing unrelated links. A failed dependency
         # install must not leave the other eight skills enabled unexpectedly.
         connect = ['--connect', args.connect] if args.connect else []
-        run(home, *profile, *connect)
+        run(home, *profile, *connect, *changes)
         run(home, *install)
     run(home, 'tools/doctor.py', '--dest', str(dest), '--require-all')
     check = ['--check', '--check-cloud'] if args.check_cloud else ['--check']

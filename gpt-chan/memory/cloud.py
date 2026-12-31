@@ -85,12 +85,14 @@ def _sync_state(doc, account, rev):
             "base": {k: digest(v) for k, v in entries(doc).items()}}
 
 
-def restore(data, backend):
+def restore(data, backend, *, if_present=False):
     """Seed a fresh v2 store from an existing snapshot. Never create or write remotely."""
     validate(data)
     if data["schema_version"] != 2 or data["records"] or data["tombstones"] or "_sync" in data:
         raise SyncError("仅可恢复到尚未同步过的空白 v2 记忆库")
     doc, rev = backend.read()
+    if if_present and doc is None and rev is None:
+        return {'status':'missing'}
     if not isinstance(rev, str) or not rev.strip():
         raise SyncError("未找到带版本号的远端快照，未创建新文件")
     _validate_snapshot(doc)

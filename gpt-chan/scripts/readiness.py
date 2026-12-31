@@ -32,7 +32,7 @@ def memory_command(home, python, store, operation, *extra):
             raise ValueError('Dropbox 授权未完成，未执行恢复或同步')
         return {}
     try:
-        result = subprocess.run(command, env=env, capture_output=True, encoding='utf8', timeout=55)
+        result = subprocess.run(command, env=env, capture_output=True, encoding='utf8', timeout=600 if operation in ("restore","cloud-status") else 55)
     except subprocess.TimeoutExpired:
         raise ValueError('记忆检查超时，请核对本机状态后重试') from None
     try:
@@ -81,9 +81,21 @@ def inspect_deployment(args, home, python):
         state['count'], state['candidates'], state.get('journal',0), state['tombstones']))
     if state.get('schema') == 1:
         raise ValueError('检测到历史库，未迁移或上传。请改用独立的新库路径')
+    if getattr(args,'upgrade_local',False) and not args.check:
+        receipt=call('upgrade-local')
+        state=call('status')
+        if state['engine']!='sqlite' or not receipt.get('verified'):
+            raise ValueError('本机 SQLite 回读失败')
+        print('本机 SQLite 已逐项核对')
+    if state.get('engine')=='sqlite':
+        print('离线记忆 · SQLite', state['store'])
+    elif state.get('store_exists'):
+        print('本机仍使用 JSON，授权迁移时加 --upgrade-local')
     if args.connect:
         if state['connected']:
             store = Path(state['store'])
+            if store.suffix.lower()=='.sqlite3':
+                store=store.with_suffix('.json')
             profile = store.with_suffix(store.suffix + '.dropbox.json')
             binding = json.loads(profile.read_text(encoding='utf8'))
             if not isinstance(binding, dict) or binding.get('app_key') != args.connect:
@@ -94,9 +106,27 @@ def inspect_deployment(args, home, python):
             state = call('status')
     restore = args.restore_first and not args.check
     remote = None
-    if args.check_cloud or args.connect or (restore and state['connected'] and eligible(state)):
+    enable=getattr(args,'enable_auto',False) and not args.check
+    if restore and state['connected'] and eligible(state):
+        # Read all objects once. An invalid or absent index never creates an empty remote.
+        receipt=call('restore','--if-present')
+        if receipt.get('status')=='missing':
+            remote={'status':'missing'}
+        else:
+            state=call('status')
+            if (receipt.get('status')!='restored' or not state['has_sync_state']
+                    or receipt['remote_rev']!=state['last_rev']):
+                raise ValueError('恢复结果待核对，未启用自动记忆')
+            remote=dict(state,status='valid',remote_rev=state['last_rev'],protocol=state.get('sync_protocol'))
+            print('已只下载并回读本机记忆，没有上传文件')
+            if state.get('engine')=='sqlite':
+                print('恢复位置 · SQLite',state['store'])
+    elif args.check_cloud or args.connect or (enable and state['connected']):
         remote = call('cloud-status')
+    if remote:
         if remote['status'] == 'valid':
+            if remote.get('protocol')==3:
+                print('Dropbox · 增量索引已校验，记录文件', remote.get('files',state.get('remote_files')))
             print('Dropbox · 只读访问成功，快照有效，正式 {} 条，候选 {} 条，手记 {} 则'.format(
                 remote['count'], remote['candidates'], remote.get('journal',0)))
         elif remote['status'] == 'missing':
@@ -109,17 +139,18 @@ def inspect_deployment(args, home, python):
         print('Dropbox · 仅本机模式，未请求云端访问')
     else:
         print('Dropbox · 尚未连接。使用同一应用的公开 App key 加 --connect APP_KEY 进行本机授权')
-    if restore and remote and remote['status'] == 'valid' and eligible(state):
-        receipt = call('restore')
-        state = call('status')
-        if receipt.get('status') != 'restored' or not state['has_sync_state']:
-            raise ValueError('恢复结果待核对，未启用自动记忆')
-        print('已只下载并回读本机快照，没有上传文件')
     if state['has_sync_state'] and remote and remote['status'] == 'missing':
         raise ValueError('原云端快照已不存在，请先核对账号和云端文件，勿直接新建')
     if held and state['has_sync_state'] and not args.check:
         install_hooks.save(config, dict(settings, pending_restore=False), raw)
         held = False
+    if enable:
+        if held or not remote or remote.get('status')!='valid' or remote['remote_rev']!=state['last_rev']:
+            raise ValueError('未确认与云端相同的恢复版本，未开启自动同步')
+        call('arm-sync','--rev',state['last_rev'])
+        state=call('status')
+        if not state.get('auto'):
+            raise ValueError('未能核实自动同步开关')
     if held:
         print('自动记忆已暂停，恢复前不会产生候选。')
     if state['has_sync_state']:
@@ -148,4 +179,6 @@ def inspect_deployment(args, home, python):
         print('在私人对话中说「开启本会话记忆」即可为该会话启用')
     if not args.check:
         print('首次安装或更新规则后，请新开一次 Codex 对话')
-    print('本次部署没有上传记忆。')
+    if state.get('sync_protocol')==2:
+        print('Dropbox 仍为旧快照，授权升级时执行 memory.py sync --upgrade-cloud')
+    print('本次部署没有上传记忆')

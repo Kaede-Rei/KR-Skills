@@ -118,7 +118,7 @@ def add_options(parser):
     roots.add_argument('--clear-private-roots', dest='private_root', action='store_const', const=[],
                        help='remove all directory-based opt-ins')
     parser.add_argument('--memory-python', type=Path, help='Python executable for the memory hooks')
-    parser.add_argument('--memory-store', type=Path, help='private memory JSON path outside the skill')
+    parser.add_argument('--memory-store', type=Path, help='private .sqlite3 or legacy .json file outside Git and the skill')
 
 
 def configure(args, home, skill, action='install', preview=False):
@@ -158,6 +158,8 @@ def configure(args, home, skill, action='install', preview=False):
             store = Path(args.memory_store or settings['store']).expanduser().resolve()
             if store.is_dir() or store.is_relative_to(skill.resolve()) or store.is_relative_to(SKILL.resolve()):
                 raise ValueError('Choose a private file outside the skill')
+            if any((p/'.git').exists() for p in store.parents):
+                raise ValueError('Private memory cannot be stored in a Git working tree')
             new['store'] = str(store)
         hook = skill / 'memory' / 'hook.py'
         entry = SKILL / 'memory' / 'hook.py' if preview or args.dry_run else hook
