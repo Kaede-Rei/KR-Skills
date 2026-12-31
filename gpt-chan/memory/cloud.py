@@ -28,7 +28,7 @@ class Changed(Exception):
 
 
 def snapshot(data):
-    return {k: data[k] for k in ("schema_version", "records", "tombstones","morning") if k in data}
+    return {k: data[k] for k in ("schema_version", "records", "tombstones","morning","episodes") if k in data}
 
 
 def entries(doc):
@@ -69,11 +69,15 @@ def merge(local, remote, resolutions):
     receipts=[d['morning'] for d in (local,remote) if d.get('morning')]
     if receipts:
         result['morning']=deepcopy(max(receipts,key=lambda m:(m['day'],bool(m['finished']),m['at'])))
+    import episodic
+    episodes=episodic.merge(local,remote)
+    if episodes:
+        result['episodes']=episodes
     return result, conflicts
 
 
 def _validate_snapshot(doc):
-    if (not isinstance(doc, dict) or set(doc)-{"morning"} != {"schema_version", "records", "tombstones"}
+    if (not isinstance(doc, dict) or set(doc)-{"morning","episodes"} != {"schema_version", "records", "tombstones"}
             or doc.get("schema_version") != 2):
         raise SyncError("远端格式不匹配，未覆盖")
     validate(dict(doc, revision=0))
@@ -82,13 +86,14 @@ def _validate_snapshot(doc):
 def _sync_state(doc, account, rev):
     return {"account": account, "rev": rev,
             **({"morning":digest(doc['morning'])} if doc.get('morning') else {}),
+            **({"episodes":digest(doc['episodes'])} if doc.get('episodes') else {}),
             "base": {k: digest(v) for k, v in entries(doc).items()}}
 
 
 def restore(data, backend, *, if_present=False):
     """Seed a fresh v2 store from an existing snapshot. Never create or write remotely."""
     validate(data)
-    if data["schema_version"] != 2 or data["records"] or data["tombstones"] or "_sync" in data:
+    if data["schema_version"] != 2 or data["records"] or data["tombstones"] or data.get("episodes") or "_sync" in data:
         raise SyncError("仅可恢复到尚未同步过的空白 v2 记忆库")
     doc, rev = backend.read()
     if if_present and doc is None and rev is None:
@@ -99,6 +104,9 @@ def restore(data, backend, *, if_present=False):
     restored = deepcopy(doc)
     import delta
     restored["_sync"] = delta.receipt(backend,restored,rev)
+    import episodic,morning
+    episodic.prune(restored)
+    morning.prune(restored)
     validate({**data, **restored})
     data.update(restored)
     return {"status": "restored", "remote_rev": rev, "count": len(data["records"])}
@@ -131,6 +139,8 @@ def synchronize(data, backend, resolutions=None, expected=None):
             if "journal" in row and any(k in combined["tombstones"] for k in row["links"]):
                 combined["records"].remove(row)
                 combined["tombstones"][row["id"]] = digest(row["id"])[:32]
+        import episodic
+        episodic.prune(combined)
         if "morning" in combined:
             import morning
             morning.prune(combined)
@@ -140,6 +150,8 @@ def synchronize(data, backend, resolutions=None, expected=None):
                 rev = backend.write(combined, rev)
             except Changed:
                 continue
+        if not combined.get('episodes'):
+            data.pop('episodes',None)
         data.update(combined)
         data["_sync"] = delta.receipt(backend,combined,rev)
         result={"status": "synced", "remote_rev": rev, "count": len(data["records"])}
@@ -230,7 +242,8 @@ def check(path, *, measure=False):
         layout=dict(protocol=3,files=len(backend.index['files']))
     if measure:
         return {"status": "valid", "remote_bytes": backend.downloaded_bytes, **layout,
-                "matches_local": path.exists() and entries(data)==entries(doc) and data.get('morning')==doc.get('morning')}
+                "matches_local": path.exists() and entries(data)==entries(doc) and data.get('morning')==doc.get('morning')
+                                 and data.get('episodes')==doc.get('episodes')}
     return {"status": "valid", "schema": 2, "remote_rev": rev, **layout,
             "count": len(doc["records"]) - candidates - notes, "candidates": candidates, **({"journal":notes} if notes else {}),
             "tombstones": len(doc["tombstones"])}

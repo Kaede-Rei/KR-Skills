@@ -45,6 +45,7 @@ def layout(data,path):
     largest=max([index_size]+[s[2] for s in specs.values()])
     changed=sum(state.get('base',{}).get(k)!=cloud.digest(v) for k,v in cloud.entries(data).items())
     changed+=int(state.get('morning')!=cloud.digest(data.get('morning')))
+    changed+=int(state.get('episodes')!=cloud.digest(data.get('episodes')))
     if not changed and protocol==3 and state.get('bytes') and state.get('files')==len(current):
         index_size=max(0,state['bytes']-payload)
         largest=max([index_size]+[s[2] for s in specs.values()])
@@ -77,6 +78,11 @@ def measure(data,path=None):
             outstanding['moments']+=1
             outstanding['bytes']+=length
     groups['markers'] = dict(count=len(doc['tombstones']),bytes=len(cloud.wire(doc['tombstones']))-2)
+    import episodic
+    rows=episodic.active(data)
+    short=dict(count=len(rows),waiting=sum('considered_on' not in r for r in rows),
+               bytes=sum(len(cloud.wire(batch)) for _,batch in episodic.groups(data)),
+               files=sum(1 for _ in episodic.groups(data)),days=episodic.TTL.days)
     size = len(cloud.wire(doc))
     for group in groups.values():
         group['average'] = round(group['bytes']/max(group['count'],1))
@@ -84,8 +90,8 @@ def measure(data,path=None):
     # New record cost includes JSON comma and space. No dialogues are collected.
     unit['raw']=2048
     disk=layout(data,path)
-    return dict(bytes=size, disk=disk,limit=disk['limit'], groups=groups, per_entry=unit, outstanding=outstanding,
-                framework=size-sum(g['bytes'] for g in groups.values()),
+    return dict(bytes=size, disk=disk,short=short,limit=disk['limit'], groups=groups, per_entry=unit, outstanding=outstanding,
+                framework=size-sum(g['bytes'] for g in groups.values())-max(0,len(cloud.wire(data.get('episodes',{})))-2),
                 preview_local_bytes=len(cloud.wire(data.get('_previews',{})))-2,
                 marker_per_expiry=len(cloud.wire({'auto-'+'0'*32:'1'*32})),
                 warning=disk["largest"]>=disk["limit"]*.75)

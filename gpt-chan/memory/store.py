@@ -36,6 +36,14 @@ def validate(data):
     if "morning" in data:
         import morning
         morning.validate(data['morning'])
+    if 'episodes' in data or '_episode_device' in data:
+        import episodic
+        if (data['schema_version']!=2 or not isinstance(data.get('episodes',{}),dict)
+                or ('_episode_device' in data and (not isinstance(data['_episode_device'],str)
+                    or not episodic.HEX.fullmatch(data['_episode_device'])))):
+            raise ValueError('短期经历格式无效')
+        for key,row in data.get('episodes',{}).items():
+            episodic.validate(key,row)
     ids = []
     for record in data["records"]:
         if not isinstance(record, dict) or not all(
@@ -100,6 +108,9 @@ def migrate(data, kinds=None):
 
 
 def save_store(path, data):
+    if 'episodes' in data:
+        import episodic
+        episodic.prune(data)
     if "morning" in data:
         import morning
         morning.prune(data)

@@ -14,6 +14,7 @@ if __name__ == "__main__":
 import cloud
 import sqlite_store as db
 import journal
+import episodic
 from observatory import timestamp
 from recall import HALF_LIFE, ID, metrics, promote, recall, reinforce
 from store import atomic_write, migrate, now, read_store, save_store, write_lock
@@ -61,6 +62,9 @@ def parser():
     sub.add_parser("morning",help="只读本次晨间待回看的片刻与关联看法")
     sub.add_parser("distill",help="按批次核对并提炼晨间经验，可不新增任何看法")
     sub.add_parser("cues",help="只按当前话题找本机待核对线索").add_argument("topic")
+    sub.add_parser("episode",help="仅从标准输入接收本轮脱敏的短期经历")
+    sub.add_parser("recent",help="按话题或编号核对近期经历").add_argument("topic")
+    sub.add_parser("forget-episode",help="删除一条短期经历，独立手记另行管理").add_argument("id")
     sub.add_parser("capture",help="从本轮私聊提炼一项观察，按独立事件去重")
     sub.add_parser("storage",help="只读测算本机快照与年度预算").add_argument("--remote", action="store_true",help="核验实际 Dropbox 快照字节数")
     sub.add_parser("cloud-status", help="仅读取和校验 Dropbox 记忆快照，不同步")
@@ -305,12 +309,19 @@ def run(a):
         return hook.dispatch(dict(hook_event_name="UserPromptSubmit",session_id=sid,turn_id=turn,
                                   cwd=os.getcwd(),prompt=text,timestamp=receipt.isoformat()),
                              hook_config(),at,fallback=True)
-    if cmd in ("journal","capture","cues","morning","distill"):
+    if cmd in ("journal","capture","cues","morning","distill","episode","recent","forget-episode"):
         from hook import session_access
         from datetime import datetime, timezone
         sid = os.getenv("CODEX_THREAD_ID")
         if a.store or not sid or not session_access(hook_config(), "status", sid)["scope_enabled"]:
             raise ValueError("仅在启用的本人私聊中可用")
+        if cmd=="recent":
+            import signals
+            at=datetime.now(timezone.utc)
+            signals.current_event(path,sid,at)
+            return episodic.recent(read_store(path),a.topic,at)
+        if cmd=="episode" and not db.sql(path):
+            raise ValueError('请先升级本机 SQLite')
         if cmd=="morning":
             import morning,signals
             signals.current_event(path,sid,datetime.now(timezone.utc))
@@ -318,8 +329,9 @@ def run(a):
         if cmd=="cues":
             import signals
             return {"unconfirmed":signals.pending(read_store(path),a.topic,datetime.now(timezone.utc))}
-        raw = sys.stdin.buffer.read(4097)
-        if len(raw)>4096:
+        limit=65536 if cmd=="distill" else 4096
+        raw = sys.stdin.buffer.read(limit+1) if cmd!="forget-episode" else b"{}"
+        if len(raw)>limit:
             raise ValueError("手记太长")
         entry = json.loads(raw.decode("utf-8-sig"))
     if cmd == "storage":
@@ -346,7 +358,7 @@ def run(a):
                 "remote_files":data.get('_sync',{}).get('files'),"remote_bytes":data.get('_sync',{}).get('bytes'),
                 "store_exists": exists, "has_sync_state": "_sync" in data,
                 "tombstones": len(data.get("tombstones", {})),
-                "count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
+                "short_term":len(episodic.active(data)),"count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
                 "revision": data["revision"], "connected": bool(config),
                 "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}
     if cmd == "connect":
@@ -367,6 +379,7 @@ def run(a):
             if (not config or config.get('account')!=state.get('account') or state.get('rev')!=a.rev
                     or state.get('base')!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
                     or state.get('morning')!=cloud.digest(data.get('morning'))
+                    or state.get('episodes')!=cloud.digest(data.get('episodes'))
                     or not allow_auto()):
                 raise ValueError('本机状态或版本发生变化，未启用自动同步')
             if not config.get('auto'):
@@ -395,7 +408,7 @@ def run(a):
             if a.enable_auto and not allow_auto():
                 raise ValueError("请先切回完整部署并解除恢复等待，再开启自动同步")
             return exchange(data, path, config, a)
-        writing = cmd in ("remember", "reinforce", "forget", "journal","capture","distill")
+        writing = cmd in ("remember", "reinforce", "forget", "journal","capture","distill","episode","forget-episode")
         if writing:
             if cmd == "distill":
                 import signals,morning
@@ -404,6 +417,15 @@ def run(a):
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
                 result=morning.finish(data,entry,at)
+            elif cmd in ("episode","forget-episode"):
+                import signals
+                at=datetime.now(timezone.utc)
+                receipt=signals.current_receipt(path,sid,at)
+                if not session_access(hook_config(),"status",sid)["scope_enabled"]:
+                    raise ValueError("会话记忆已暂停")
+                result=episodic.write(data,entry,receipt,at) if cmd=="episode" else episodic.forget(data,a.id)
+                if result.get("status") in ("duplicate","ignored"):
+                    return result
             elif cmd == "capture":
                 import signals,chronicle,formation
                 at=datetime.now(timezone.utc)

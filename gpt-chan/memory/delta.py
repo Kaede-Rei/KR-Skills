@@ -9,7 +9,7 @@ import cloud
 
 ROOT='/gpt-chan/v3'
 LIMIT=32*1024*1024  # per index or object; never a limit on the entire library
-FAMILIES={'memories','episodes','journal','candidates','deletions','morning'}
+FAMILIES={'memories','episodes','journal','candidates','deletions','morning','short'}
 
 
 def parts(doc):
@@ -22,6 +22,9 @@ def parts(doc):
     for key,value in doc['tombstones'].items():
         slot=cloud.digest(['deletions',cloud.digest(key)[:2]])[:32]
         result.setdefault(slot,('deletions',{}))[1][key]=value
+    import episodic
+    for slot,rows in episodic.groups(doc):
+        result[cloud.digest(['short',*slot])[:32]]=('short',rows)
     if doc.get('morning'):
         result[cloud.digest('morning')[:32]]=('morning',doc['morning'])
     return result
@@ -52,6 +55,10 @@ def assemble(parts_by_slot):
     for _,(family,payload) in sorted(parts_by_slot.items()):
         if family=='deletions':
             doc['tombstones'].update(payload)
+        elif family=='short':
+            if not isinstance(payload,dict) or set(doc.get('episodes',{})).intersection(payload):
+                raise cloud.SyncError('短期经历分组无效')
+            doc.setdefault('episodes',{}).update(payload)
         elif family=='morning':
             doc['morning']=payload
         else:
