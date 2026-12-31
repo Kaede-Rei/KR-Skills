@@ -101,7 +101,7 @@ def state(path, data, sid, offline):
     report['ids']=list(data.get('morning',{}).get('review',{}))
     active={r['id'] for r in journal.active(data['records'])}
     return dict(rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
-                morning=report,capacity=capacity.measure(data),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
+                morning=report,capacity=capacity.measure(data,path),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
 
 
 def mutate(data, op, payload):

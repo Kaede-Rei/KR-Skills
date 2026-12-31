@@ -1,5 +1,7 @@
 """Aggregate sizes only. Never export the text, titles or private file names."""
 import cloud
+import delta
+import sqlite_store as db
 import journal
 from recall import promote
 
@@ -28,7 +30,35 @@ def samples():
     return dict(note=note, fact=fact, digest=brief, pending=pending)
 
 
-def measure(data):
+def layout(data,path):
+    """Expose aggregate counts only. Reading Studio never makes a network request."""
+    local=db.active(path) if path else None
+    state=data.get('_sync',{})
+    protocol=state.get('protocol',2 if state else None)
+    split=protocol!=2
+    current=delta.parts(data)
+    # Length-only approximation until the server assigns real per-file revision IDs.
+    specs={k:[family,'0'*64,len(cloud.wire(value)),'0'*32,'0'*16]
+           for k,(family,value) in current.items()}
+    index_size=len(cloud.wire(dict(schema_version=3,files=specs)))
+    payload=sum(s[2] for s in specs.values())
+    largest=max([index_size]+[s[2] for s in specs.values()])
+    changed=sum(state.get('base',{}).get(k)!=cloud.digest(v) for k,v in cloud.entries(data).items())
+    changed+=int(state.get('morning')!=cloud.digest(data.get('morning')))
+    if not changed and protocol==3 and state.get('bytes') and state.get('files')==len(current):
+        index_size=max(0,state['bytes']-payload)
+        largest=max([index_size]+[s[2] for s in specs.values()])
+    estimate=payload+index_size if split else len(cloud.wire(cloud.snapshot(data)))
+    return dict(engine='SQLite' if local and db.sql(local) else 'JSON',protocol=protocol,
+                local_bytes=local.stat().st_size if local and local.is_file() else 0,
+                dirty_count=changed,cleanup_pending=bool(local and cloud.profile(local).with_suffix('.cleanup.json').exists()),
+                synced_bytes=state.get('bytes'),synced_files=state.get('files'),
+                estimated=estimate,index_bytes=index_size if split else 0,
+                per_index_entry=round((index_size-len(cloud.wire(dict(schema_version=3,files={}))))/len(specs)) if specs and split else 194 if split else 0,
+                largest=largest if split else estimate,limit=delta.LIMIT if split else cloud.MAX_BYTES)
+
+
+def measure(data,path=None):
     if data.get('schema_version')!=2:
         raise ValueError('请先核对记忆库版本')
     doc = cloud.snapshot(data)
@@ -53,8 +83,9 @@ def measure(data):
     unit = {k:len(cloud.wire(v))+2 for k,v in samples().items()}
     # New record cost includes JSON comma and space. No dialogues are collected.
     unit['raw']=2048
-    return dict(bytes=size, limit=cloud.MAX_BYTES, groups=groups, per_entry=unit, outstanding=outstanding,
+    disk=layout(data,path)
+    return dict(bytes=size, disk=disk,limit=disk['limit'], groups=groups, per_entry=unit, outstanding=outstanding,
                 framework=size-sum(g['bytes'] for g in groups.values()),
                 preview_local_bytes=len(cloud.wire(data.get('_previews',{})))-2,
                 marker_per_expiry=len(cloud.wire({'auto-'+'0'*32:'1'*32})),
-                warning=size>=cloud.MAX_BYTES*.75)
+                warning=disk["largest"]>=disk["limit"]*.75)

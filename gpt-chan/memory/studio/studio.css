@@ -251,3 +251,20 @@ dialog footer{flex-wrap:wrap}
  .inputs select{width:109px}.inputs output{min-width:46px}.forecast{gap:6px}.forecast div{padding-left:6px}
 }
 @container (max-width:320px){.inputs{flex-wrap:wrap}.inputs select{width:100%}.forecast{grid-template-columns:1fr}.forecast div{padding:0;border:0;display:flex;justify-content:space-between;align-items:center}}
+.disks{margin:24px 0 10px}
+.transfer,.scopeRows>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;font-size:13.5px}
+.transfer{margin:16px 0 10px;padding:12px 15px;background:var(--soft);border-radius:9px;color:var(--fg)}
+.scopeRows{margin:6px 0 12px}
+.scopeRows>div{padding:10px 0;border-bottom:1px solid var(--edge);color:var(--second)}
+.scopeRows b,.transfer b{font-weight:550;color:var(--fg);font-variant-numeric:tabular-nums}
+@container (max-width:410px){.disks{grid-template-columns:1fr}.disks div{display:flex;justify-content:space-between;align-items:center;padding:0;border:0}}
+@media(max-height:960px){
+ .group{margin-top:15px}.railnote{padding:11px 8px 8px}.railnote svg{margin-bottom:7px}
+}
+@media(max-height:865px){
+ .railnote svg{display:none}.nav{min-height:32px}.group{margin-top:10px}
+}
+@media(max-height:770px){
+ #nav{overflow:auto;flex-shrink:1;min-height:116px}.railnote{padding:7px 8px 5px}
+ #closeStudio{flex-shrink:0}
+}

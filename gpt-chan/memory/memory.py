@@ -326,7 +326,7 @@ def run(a):
         from capacity import measure
         if a.remote and a.offline:
             raise ValueError("离线模式无法核对云端文件")
-        stats = measure(read_store(path))
+        stats = measure(read_store(path),path)
         if a.remote:
             stats["cloud"] = cloud.check(path, measure=True)
         return stats

@@ -34,3 +34,30 @@ class Budget(unittest.TestCase):
         self.assertEqual(current['bytes'],len(cloud.wire(cloud.snapshot(d))))
         records['note']['journal']['shelved']=True
         self.assertEqual(capacity.measure(d)['outstanding']['moments'],0)
+
+    def test_sqlite_and_last_sync_are_distinct(self):
+        import tempfile
+        from test_incremental import Device,Disk
+        from store import save_store
+        from test_memory import add,empty
+        d=empty()
+        add(d,'test','example')
+        files=Disk()
+        files.files_upload(cloud.wire(cloud.snapshot(d)),cloud.REMOTE)
+        cloud.synchronize(d,Device(files,True))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'data.sqlite3'
+            save_store(p,d)
+            budget=capacity.measure(d,p)['disk']
+            self.assertEqual(budget['engine'],'SQLite')
+            self.assertEqual(budget['local_bytes'],p.stat().st_size)
+            self.assertEqual(budget['synced_bytes'],sum(len(raw) for raw,_ in files.data.values()))
+            self.assertEqual(budget['index_bytes'],len(files.data[cloud.REMOTE][0]))
+            self.assertEqual(budget['dirty_count'],0)
+            self.assertNotIn(str(p),str(budget))
+            self.assertNotIn('fake/device',str(budget))
+            add(d,'test','example plus one')
+            dirty=capacity.measure(d,p)['disk']
+            self.assertEqual(dirty['dirty_count'],1)
+            self.assertEqual(dirty['synced_bytes'],budget['synced_bytes'])
+            self.assertGreater(dirty['estimated'],budget['estimated'])

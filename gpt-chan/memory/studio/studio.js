@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s);
 const noteType={moment:'片刻',reflection:'反思',impression:'印象'};
 const noteIcon={moment:'episode',reflection:'edit',impression:'journal'};
 const paths={
+ storage:'M4 6a8 3 0 1 1 16 0 8 3 0 1 1-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
  journal:'M5 20C7 17 5 13 9 8c3-4 8-5 12-5-1 6-4 12-9 13H8M3 22 15 10M13 9v3h3',
  forward:'M9 5l7 7-7 7',
  panel:'M3 4h18v16H3zM9 4v16',moon:'M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z',
@@ -41,6 +42,7 @@ function show(msg){
 
 
 
+names.storage='存储与同步';
 names.morning='晨间整理';
 names.clock='多会话时间';
 const staticPage=location.protocol==='file:';
@@ -105,20 +107,21 @@ async function write(op,r,fields){
 function current(){return all.find(r=>r.id===selected)}
 const pinned=r=>r.kind==='core'||r.pinned;
 const groups=k=>all.filter(r=>r.journal?k==='journal':r.pending?k==='waiting':k==='all'||(k==='pinned'&&pinned(r))||r.kind===k);
-const navPages=['morning','clock','diagnostic'];
+const navPages=['storage','morning','clock','diagnostic'];
 const titleOf=r=>r.pending?r.preview?.title||'待确认 · 无本机摘要':r.title;
 function navigation(){
  const group=(title,items)=>`<div class="group">${title}</div>`+items.map(k=>{
  const i=({all:'library',waiting:'inbox',pinned:'pin',clock:'time',morning:'sun'})[k]||k;
  return `<button class="nav ${k===mode?'selected':''}" data-mode="${k}" ${k===mode?'aria-current="page"':''}>${icon(i)}${names[k]}<span>${navPages.includes(k)?'':groups(k).length}</span></button>`
  }).join('');
- $('#nav').innerHTML=group('记忆库',['all','journal','morning','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
+ $('#nav').innerHTML=group('记忆库',['all','journal','morning','storage','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
  $('#zone').innerHTML=`${icon('time')}<span class="zoneCaption">读取于</span><b><span class="zoneDate">${iso(model.clock.now).slice(0,10)}　</span>${iso(model.clock.now).slice(11)}　${zone==='utc'?'UTC':'本地'}</b>`;
- $('#sync').innerHTML=`<b>${model.offline?'离线管理':model.auto?'Dropbox 自动同步':model.connected?'已绑定 · 手动同步':'本机记忆库'}</b><br>修订 ${model.revision} · ${model.dirty?(model.auto?'待同步':'本机状态'):'与上次同步一致'}`;
+ $('#sync').innerHTML=`<b>${model.offline?'离线管理':model.auto?'Dropbox 自动同步':model.connected?'已绑定 · 手动同步':'本机记忆库'}</b><br>修订 ${model.revision} · ${model.dirty?(model.auto?'待同步':'本机状态'):'无本机变动'}`;
 }
 function rows(){
  const special=navPages.includes(mode),q=$('#search').value.trim().toLowerCase();
- const sys=mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 个片刻待回看':'整理回执与依据'],['space','空间预算','快照 '+unitsize(model.capacity.bytes)+' · 增长估算']]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
+ const budget=['space','空间预算','约 '+unitsize(model.capacity.disk.estimated)+' · 增长估算'];
+ const sys=mode==='storage'?[['devices','同步状态',model.capacity.disk.engine+(model.capacity.disk.protocol===3?' · Dropbox 增量同步':' · 本机副本')],budget]:mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 个片刻待回看':'整理回执与依据'],budget]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
  [['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
  const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
  groups(mode).filter(r=>[titleOf(r),r.text,r.source,r.journal?.why,noteType[r.journal?.type],r.preview?.summary,...(r.facts||[]).map(x=>x.claim),...r.tags].join(' ').toLowerCase().includes(q))
@@ -128,17 +131,17 @@ function rows(){
  $('#search').placeholder=mode==='journal'?'搜索片刻、反思或印象':'搜索标题与来源';
  $('.search').hidden=special;
  $('#list').innerHTML=items.map(r=>`<button data-id="${esc(r.id)}" aria-pressed="${selected===r.id}" class="item ${selected===r.id?'selected':''}">
- <span class="row">${icon(special?mode==='morning'?r.id==='space'?'library':'sun':mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
+ <span class="row">${icon(special?mode==='storage'?r.id==='space'?'library':'storage':mode==='morning'?r.id==='space'?'library':'sun':mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
  <small>${r.journal?noteType[r.journal.type]+' · '+journalLabel(r):r.caption||names[r.preview?.kind||r.kind]}${special?'':`<time>${fmt(r.updated_at,false).slice(0,5)}</time>`}</small></button>`).join('')||
  `<div class="empty">${icon('search')}${q?'没有匹配项':'此处暂无记录'}<br>${q?'<button class="outline" data-act="clear">清空搜索</button>':''}</div>`;
- $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?mode==='morning'?'只读预览':'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
+ $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?['morning','storage'].includes(mode)?'只读预览':'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
 }
 function render(){
  navigation();rows();detail()
 }
 function detail(){
  const d=$('#detail'), r=current();
- let html=mode==='morning'?morningSheet():mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
+ let html=mode==='storage'?storageSheet():mode==='morning'?morningSheet():mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
  d.innerHTML=`<div class="sheet"><button class="mobile" data-act="back">${icon('arrow')}${names[mode]}</button>${html}</div>`;
  d.scrollTop=0;
  if(r&&!r.journal&&!r.pending&&!navPages.includes(mode))curve(r);
@@ -188,27 +191,53 @@ function morningSheet(){
 const unitsize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB';
 const patterns={note:['片刻手记',4],fact:['正式记忆',2],pending:['短期候选',10],digest:['每日摘要',1],raw:['原文假设',50]};
 let budgetMode='note',daily=4;
+function storageSheet(){
+ if(selected==='space')return spaceSheet();
+ const {disk:d}=model.capacity,segmented=d.protocol===3;
+ const mode=model.offline?'离线管理':model.auto?'自动同步':model.connected?'手动同步':'尚未绑定';
+ const remote=d.synced_bytes==null?'—':unitsize(d.synced_bytes);
+ const ranges=[['本机 '+d.engine,unitsize(d.local_bytes)],['上次同步',remote],['本机待同步',d.dirty_count+' 项']];
+ const rows=[
+  ['正式记忆、手记与整理回执','本机和云端'],
+  ['候选标记与删除标记','本机和云端'],
+  ['候选预览、活动时间线与触发诊断','只在本机'],
+  ['Dropbox 离线授权凭据','系统凭据库']
+ ];
+ return `<div class="heading"><span class="tag">${icon('storage')}同步状态</span><span class="space"></span><span class="muted">${mode}</span></div>
+ <h2 class="intro">${!d.protocol?'尚无同步记录':model.dirty?'本机有待同步的改动':'本机与上次同步一致'}</h2>
+ <div class="forecast disks">${ranges.map(([title,v])=>`<div>${title}<b>${v}</b></div>`).join('')}</div>
+ <p class="footnote">按本机回执显示，刷新不会访问 Dropbox</p>
+ ${d.cleanup_pending?'<p class="danger">有旧文件待核对，下次同步会重试清理</p>':''}
+ <section class="block"><h3>${segmented?'Dropbox 增量同步':d.protocol===2?'Dropbox 旧版快照':'首次连接'}</h3>
+ ${segmented?`<p class="bodycopy">应用文件夹里有 ${d.synced_files} 个数据文件和 1 份索引，改动一条记忆时只上传这条记录和新索引</p>
+ <div class="transfer"><span>没有本机改动且云端版本不变</span><b>下载 ${model.dirty?'约 ':''}${unitsize(d.index_bytes)}　上传 0 B</b></div>`:
+ d.protocol===2?'<p class="bodycopy">仍在使用单文件，升级后可按记录同步</p>':'<p class="bodycopy">已有记忆时先从同一个 Dropbox 应用恢复，再开启自动同步</p>'}
+ <p class="footnote">本机保留完整记忆，断网也能查阅和编辑，联网后由同步流程合并改动</p></section>
+ <section class="block"><h3>启用同步后的存放范围</h3><div class="scopeRows">${rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></section>
+ <p class="footnote">私人库与技能目录分开存放，程序未对 SQLite 或同步文件另加端到端加密</p>`
+}
 function estimate(){
  const c=model.capacity,{groups:g,per_entry:u}=c;
  const avg=budgetMode==='note'?g.journal:budgetMode==='fact'?g.formal:null;
- const unit=avg?.count?avg.average+2:u[budgetMode];
+ const indexCost=c.disk.per_index_entry;
+ const unit=(avg?.count?avg.average+2:u[budgetMode])+indexCost;
  const cost=d=>daily*(budgetMode==='pending'?Math.min(d,7)*unit+Math.max(0,d-7)*c.marker_per_expiry:d*unit);
- const forecast=c.bytes+cost(365);
+ const forecast=c.disk.estimated+cost(365);
  const note=budgetMode==='pending'?'仅计算候选标记，假定 7 天全过期并保留删除标记，摘要留在本机':
   budgetMode==='raw'?'仅供对照，每条假设 2 KiB，未收集对话原文':
   budgetMode==='digest'?'以虚构摘要模拟替换原记录，实际整理会保留依据':
   (avg?.count?'采用当前库的平均大小':'采用虚构样本大小')+'，按持续新增、不删除估算';
  return `<div class="forecast">${[['每条约',unitsize(unit)],['7 天新增',unitsize(cost(7))],['一年后总计',unitsize(forecast)]].map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
  <p class="footnote">${note}</p>
- <p class="footnote ${forecast>=c.limit?'danger':''}">${forecast>=c.limit?'预计达到程序上限，需调整同步方式':'预计占程序上限的 '+(100*forecast/c.limit).toFixed(2)+'%'}，约占 1 GB 的 ${(forecast/1e7).toFixed(3)}%</p>`
+ <p class="footnote ${forecast>=1e9?'danger':''}">${indexCost?'每份新记录计入约 '+indexCost+' B 索引，':''}预计占 1 GB 的 ${(forecast/1e7).toFixed(3)}%</p>`
 }
 function spaceSheet(){
- const c=model.capacity,g=c.groups,ratio=100*c.bytes/c.limit;
- const rows=[['正式记忆',g.formal],['我的手记',g.journal],['候选标记',g.candidate],['删除标记',g.markers],['结构与回执',{bytes:c.framework}]];
- return `<div class="heading"><span class="tag">${icon('library')}空间预算</span><span class="space"></span><span class="muted">按本机数据模拟 Dropbox 快照</span></div>
- <div class="row budget"><h2>${unitsize(c.bytes)}</h2><span class="muted">/ ${unitsize(c.limit)}　单文件上限</span><span class="space"></span><b>${ratio.toFixed(2)}%</b></div>
+ const c=model.capacity,g=c.groups,d=c.disk,ratio=100*d.largest/d.limit;
+ const rows=[['正式记忆',g.formal],['我的手记',g.journal],['候选标记',g.candidate],['删除标记',g.markers],['结构、索引与回执',{bytes:d.estimated-c.bytes+c.framework}]];
+ return `<div class="heading"><span class="tag">${icon('library')}空间预算</span><span class="space"></span><span class="muted">${d.protocol===3&&!model.dirty?'上次同步的有效文件':'按本机内容估算'}</span></div>
+ <div class="row budget"><h2>${unitsize(d.estimated)}</h2><span class="muted">Dropbox 总量</span><span class="space"></span><b>最大单文件 ${unitsize(d.largest)}</b></div>
  <div class="gauge" aria-hidden="true"><i style="width:${Math.min(100,ratio)}%"></i></div>
- ${c.warning?'<p class="danger">已接近或达到同步上限，请先核对云端状态</p>':''}
+ ${c.warning?'<p class="danger">单个文件接近程序保护上限，请先核对同步状态</p>':''}
  <div class="breakdown">${rows.map(([name,v])=>`<div class="row"><span>${name}</span><small>${v.count===undefined?'':v.count+' 项'}</small><span class="space"></span>${unitsize(v.bytes)}</div>`).join('')}</div>
  <p class="footnote">其中 ${c.outstanding.candidates} 条候选、${c.outstanding.moments} 个未回看片刻共占 ${unitsize(c.outstanding.bytes)}，整理后会保留片刻依据<br>候选摘要仅在本机，约 ${unitsize(c.preview_local_bytes)}，已排除在上表之外</p>
  <section class="block planner"><h3>如果每天新增</h3>
@@ -216,8 +245,8 @@ function spaceSheet(){
  <input type="range" id="rate" min="1" max="100" value="${daily}" aria-label="每天新增条数"><output for="rate" id="quantity">${daily} 条</output></div>
  <div id="estimate" aria-live="polite">${estimate()}</div></section>
  <section class="block"><h3>空间与流量</h3>
- <p class="bodycopy">每次内容变动并上传时会重传整份快照，按当前大小上传 10 次约 ${unitsize(c.bytes*10)}</p>
- <p class="footnote">只计当前数据文件，不含网络开销、下载或历史版本，容量上限由同步程序设定</p></section>`
+ <p class="bodycopy">${d.protocol===2?'旧版上传时会重传整份快照':'增量同步只传有变化的数据文件和索引，索引约 '+unitsize(d.index_bytes)}，每个文件的程序保护上限为 ${unitsize(d.limit)}</p>
+ <p class="footnote">仅统计当前有效文件，未计历史版本、待清理文件与网络开销，1 GB 为比较基准</p></section>`
 }
 $('#detail').addEventListener('input',e=>{
  if(e.target.id==='scenario'){
