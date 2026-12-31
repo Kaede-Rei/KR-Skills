@@ -108,10 +108,11 @@ class ProfileTests(unittest.TestCase):
         data = self.file.read_text(encoding='utf8')
         for ref in ['references/identity/persona.md', 'references/interaction/conversation.md',
                     'references/interaction/dispatch.md', 'references/interaction/voice-reply.md',
-                    'memory/README.md']:
+                    'memory/README.md', 'memory/CONSOLIDATION.md']:
             self.assertIn(str(self.skill / ref), data)
         for rule in ('龙族的骄傲', 'project-management', 'scope_enabled', '--offline recall',
-                     '只查开关', '只在本人要求管理记忆时', '审核链接'):
+                     '只查开关', '只在本人要求管理记忆时', '审核链接', '--offline morning', 'distill',
+                     '--offline cues', 'capture', 'experience'):
             self.assertIn(rule, data)
         for private in ('IELTS', 'companion-memory', 'reply04.py'):
             self.assertNotIn(private, data)
