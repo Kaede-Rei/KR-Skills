@@ -207,7 +207,8 @@ def dispatch(event, config, at=None, *, fallback=False):
     turn = fingerprint(sid, event.get('turn_id'))
     session = clock.fingerprint(sid)
     source = 'manual' if fallback else 'hook'
-    cache = path.with_suffix(path.suffix+'.hooks.json')
+    from sqlite_store import sidecar
+    cache = sidecar(path).with_suffix(sidecar(path).suffix+'.hooks.json')
     prompt = event.get('prompt')
     if name == 'Stop' and event.get('stop_hook_active'):
         return {}

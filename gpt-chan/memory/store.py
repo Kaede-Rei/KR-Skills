@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from recall import ID, validate_record
+import sqlite_store as db
 
 
 def now():
@@ -17,6 +18,9 @@ def now():
 
 
 def read_store(path):
+    path=db.active(path)
+    if path.is_file() and db.sql(path):
+        return validate(db.read(path))
     if not path.exists():
         return {"schema_version": 1, "revision": 0, "records": []}
     data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -105,11 +109,18 @@ def save_store(path, data):
     validate(data)
     data["revision"] += 1
     data["updated_at"] = now()
-    atomic_write(path, data)
+    path=db.active(path)
+    db.private(path)
+    if db.sql(path):
+        db.write(path,data)
+    else:
+        atomic_write(path, data)
 
 
 @contextmanager
 def write_lock(path):
+    db.private(path)
+    path=db.sidecar(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with path.with_suffix(path.suffix + ".lock").open("a+b") as handle:
         if handle.tell() == 0:

@@ -6,7 +6,7 @@ import sys
 import getpass
 import re
 
-from store import read_store, validate
+from store import read_store, validate, db
 
 REMOTE = "/gpt-chan-v2.json"
 MAX_BYTES = 8 * 1024 * 1024
@@ -140,6 +140,7 @@ def synchronize(data, backend, resolutions=None, expected=None):
 
 
 def profile(path):
+    path=db.sidecar(path)
     return path.with_suffix(path.suffix + ".dropbox.json")
 
 

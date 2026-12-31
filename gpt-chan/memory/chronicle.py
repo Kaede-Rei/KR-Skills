@@ -57,6 +57,8 @@ def topic_for(prompt):
 
 
 def file(path):
+    from sqlite_store import sidecar
+    path=sidecar(path)
     return path.with_suffix(path.suffix + '.clock.json')
 
 

@@ -12,6 +12,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
 import cloud
+import sqlite_store as db
 import journal
 from observatory import timestamp
 from recall import HALF_LIFE, ID, metrics, promote, recall, reinforce
@@ -53,6 +54,7 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("list", "status", "pause", "candidates", "restore"):
         sub.add_parser(name)
+    sub.add_parser("upgrade-local",help="事务迁移本机记忆到 SQLite，校验回读，不访问云端")
     sub.add_parser("morning",help="只读本次晨间待回看的片刻与关联看法")
     sub.add_parser("distill",help="按批次核对并提炼晨间经验，可不新增任何看法")
     sub.add_parser("cues",help="只按当前话题找本机待核对线索").add_argument("topic")
@@ -241,6 +243,11 @@ def run(a):
     root = Path(__file__).resolve().parent
     if path.is_relative_to(root.parent if root.name == "memory" else root):
         raise ValueError("私人数据必须保存在技能目录外")
+    db.private(path)
+    if cmd=='upgrade-local':
+        with write_lock(path):
+            return db.upgrade(path)
+    path=db.active(path)
     # Atomic files can be inspected without creating a lock or a new store directory.
     if cmd in ("time","attend","studio","propose"):
         import chronicle
@@ -325,7 +332,7 @@ def run(a):
         notes = sum('journal' in r for r in data['records'])
         count = sum(visible(r) for r in data["records"])
         exists = path.exists()
-        return {"store": str(path), "schema": data["schema_version"] if exists else None,
+        return {"store": str(path), "engine":"sqlite" if db.sql(path) else "json", "schema": data["schema_version"] if exists else None,
                 "store_exists": exists, "has_sync_state": "_sync" in data,
                 "tombstones": len(data.get("tombstones", {})),
                 "count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,

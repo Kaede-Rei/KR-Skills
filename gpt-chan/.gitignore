@@ -1,0 +1,12 @@
+# Local stores and device state never belong in the distributed skill
+*.sqlite*
+*.db
+*.db-*
+records.json*
+*.dropbox.json
+*.clock.json
+*.hooks.json
+.memory-*.tmp
+.db-import-*/
+hooks-config.json
+session-access.json
