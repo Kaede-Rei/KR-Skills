@@ -68,3 +68,18 @@ class DeviceLibrary(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_cli('upgrade-local')
         self.assertFalse(self.new.exists())
+
+    def test_reject_second_database_over_shared_sidecars(self):
+        with self.assertRaises(ValueError):
+            store.read_store(self.new)
+        self.assertFalse(self.new.exists())
+        self.assertEqual(store.read_store(self.old),self.data)
+
+    def test_failed_initial_write_is_retryable(self):
+        blank=self.root/'blank.sqlite3'
+        with patch.object(db,'read',side_effect=ValueError('failed check')):
+            with self.assertRaises(ValueError):
+                db.write(blank,self.data)
+        self.assertFalse(blank.exists())
+        db.write(blank,self.data)
+        self.assertEqual(db.read(blank),self.data)

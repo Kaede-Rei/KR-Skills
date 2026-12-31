@@ -40,6 +40,13 @@ def sidecar(path):
 
 
 def active(path):
+    if sql(path):
+        legacy=sidecar(path)
+        if legacy.exists() and (not path.exists() or active(legacy)!=path):
+            raise ValueError('同名旧库或迁移标记仍在，请通过原 JSON 路径核对并完成迁移')
+        return path
+    if path.suffix=='.json' and not path.exists() and path.with_suffix('.sqlite3').exists():
+        raise ValueError('检测到同名 SQLite，未新建第二份记忆库')
     if path.suffix=='.json' and path.is_file() and path.stat().st_size<=80:
         try:
             marker=json.loads(path.read_text('utf-8-sig'))
@@ -108,6 +115,17 @@ def read(path, *, verify=False):
 
 
 def write(path,data, *, initial=False):
+    private(path)
+    if not initial and not path.exists():
+        # A failed first download or first write must not leave an unopenable shell.
+        path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=path.parent,prefix='.db-import-') as tmp:
+            candidate=Path(tmp)/'initial.sqlite3'
+            write(candidate,data,initial=True)
+            if read(candidate,verify=True)!=data or path.exists():
+                raise ValueError('新库回读失败或路径已被占用，未覆盖')
+            os.replace(candidate,path)
+        return
     if data.get('schema_version')!=2:
         raise ValueError('只接受已校验的第二版记录')
     settings={k:v for k,v in data.items() if k not in ('records','tombstones','_previews')}

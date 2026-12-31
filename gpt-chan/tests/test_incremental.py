@@ -167,3 +167,36 @@ class Incremental(unittest.TestCase):
         self.disk.data[cloud.REMOTE]=(cloud.wire(head),'other')
         with self.assertRaises(cloud.SyncError):
             cloud.restore(empty(),Device(self.disk))
+
+    def test_hook_to_second_sqlite_and_studio_back(self):
+        import hook,memory,studio_server
+        from store import atomic_write
+        from unittest.mock import patch
+        root=Path(self.temp.name)
+        old=root/'first.json'
+        other=root/'second.sqlite3'
+        cfg=root/'hooks-config.json'
+        self.a.pop('_previews')
+        atomic_write(old,self.a)
+        self.assertTrue(memory.db.upgrade(old)['verified'])
+        for db in (old,other):
+            atomic_write(cloud.profile(db),dict(account=self.dev.account,app_key='fake',auto=True))
+        atomic_write(cfg,dict(store=str(old),local_chats=True))
+        def call(db,*args):
+            return memory.run(memory.parser().parse_args(['--store',str(db),*args]))
+        event=dict(session_id='fixture',turn_id='test',cwd=str(root),
+                   hook_event_name='UserPromptSubmit',prompt='我一直喜欢黑咖啡')
+        with patch.object(memory,'hook_config',return_value=cfg),patch.object(
+                cloud,'Dropbox',side_effect=lambda *a,**kw:Device(self.disk)):
+            self.assertEqual(call(old,'sync','--upgrade-cloud')['files'],2)
+            hook.dispatch(event,cfg)
+            hook.dispatch(dict(event,hook_event_name='Stop',prompt=None),cfg)
+            self.assertEqual(call(other,'restore')['count'],3)
+            self.assertNotIn('咖啡',json.dumps(read_store(other),ensure_ascii=False))
+            view=studio_server.api(other,{'op':'read'})
+            r=next(item for item in view['rows'] if item['id']=='coral')
+            report=studio_server.api(other,dict(op='pin',id=r['id'],token=r['token'],reviewed=True))
+            self.assertEqual(report['sync'],'synced')
+            self.assertEqual(call(old,'sync')['transfer']['download_files'],1)
+            self.assertTrue(memory.lookup(read_store(old),'coral')['pinned'])
+            self.assertTrue(read_store(old)['_previews'])

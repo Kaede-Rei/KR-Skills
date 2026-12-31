@@ -90,6 +90,12 @@ class DeployTests(unittest.TestCase):
         self.assertFalse(self.rules.exists())
         self.assertFalse(self.config.exists())
 
+    def test_fresh_sqlite_ready_for_studio(self):
+        db=self.home/'private/new.sqlite3'
+        self.deploy('--memory-store',str(db),'--start-empty','--local-chats')
+        self.assertEqual(store.read_store(db)['records'],[])
+        self.assertIn('SQLite',self.deploy('--check'))
+
     def test_optional_local_upgrade_is_repeatable(self):
         self.assertIn('SQLite',self.deploy('--upgrade-local'))
         db=self.home/'private/records.sqlite3'

@@ -81,7 +81,9 @@ def inspect_deployment(args, home, python):
         state['count'], state['candidates'], state.get('journal',0), state['tombstones']))
     if state.get('schema') == 1:
         raise ValueError('检测到历史库，未迁移或上传。请改用独立的新库路径')
-    if getattr(args,'upgrade_local',False) and not args.check:
+    fresh=(state.get('engine')=='sqlite' and not state.get('store_exists') and not held
+           and (args.local_only or getattr(args,'start_empty',False)))
+    if (getattr(args,'upgrade_local',False) or fresh) and not args.check:
         receipt=call('upgrade-local')
         state=call('status')
         if state['engine']!='sqlite' or not receipt.get('verified'):
