@@ -10,6 +10,8 @@ import secrets
 import time
 import webbrowser
 
+import capacity
+import morning
 import chronicle
 import cloud
 import hook
@@ -49,7 +51,7 @@ def depending(data, row):
 
 
 def change_token(data, row):
-    if 'journal' in row:
+    if 'journal' in row or journal.source(row):
         return cloud.digest([row,depending(data,row)])
     return cloud.digest(row)
 
@@ -57,9 +59,13 @@ def change_token(data, row):
 def present(data, row, active=None):
     public = {k:row[k] for k in ('id','title','kind','tags','text','source','version','created_at',
         'updated_at','last_reinforced','last_recalled_at','half_life_days','links','reinforcements',
-        'facts','proposed_by','confirmed_by','confirmed_on','happened','pinned') if k in row}
+        'facts','proposed_by','confirmed_by','confirmed_on','happened','pinned','origin_kind','considered_on','first_seen') if k in row}
     pending = not memory.visible(row)
     public.update(pending=pending,token=change_token(data,row))
+    if 'evidence' in row:
+        public['evidence_dates']=[m['at'] for m in row['evidence']]
+    if journal.source(row):
+        public['dependent_count']=len(depending(data,row))
     if 'journal' in row:
         public['journal']=dict(row['journal'], dependent_count=len(depending(data,row)),
                                active=row['id'] in active if active is not None else row in journal.active(data['records']))
@@ -89,9 +95,13 @@ def state(path, data, sid, offline):
     clock['windows']=[dict(window=k[:6],value=v) for k,v in windows.items()]
     synced=data.get('_sync',{}).get('base')
     dirty=synced is None or synced!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
+    dirty=dirty or data.get('_sync',{}).get('morning')!=(cloud.digest(data['morning']) if data.get('morning') else None)
+    local=next((e['daily'] for e in reversed(topic_times) if e.get('daily')),None)
+    report=morning.status(data,at,local)
+    report['ids']=list(data.get('morning',{}).get('review',{}))
     active={r['id'] for r in journal.active(data['records'])}
     return dict(rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
-                clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
+                morning=report,capacity=capacity.measure(data),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
 
 
 def mutate(data, op, payload):

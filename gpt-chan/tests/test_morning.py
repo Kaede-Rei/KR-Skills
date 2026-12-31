@@ -19,6 +19,7 @@ import journal
 import morning
 import signals
 import store
+import studio_server
 from test_memory import empty, FakeRemote
 from test_signals import P
 
@@ -156,3 +157,55 @@ class Morning(TestCase):
             self.assertIn('experience',str(reply))
             with self.assertRaises(ValueError):
                 cli('distill',req)
+
+    def test_studio_budget_and_references(self):
+        event=signals.capture(self.d,dict(P,basis='milestone',kind='episode',proposed_by='both'),
+                              'a','6'*32,T-DAY)
+        morning.first_pass(self.d,T)
+        report=studio_server.state(self.path,self.d,None,True)
+        row=next(r for r in report['rows'] if r['id']==event['id'])
+        self.assertEqual(report['morning']['awaiting'],2)
+        self.assertEqual(set(report['morning']['ids']),{self.id,event['id']})
+        self.assertEqual(report['capacity']['bytes'],len(cloud.wire(cloud.snapshot(self.d))))
+        self.assertEqual(len(row['evidence_dates']),1)
+        self.assertNotIn('evidence',row)
+        self.assertNotIn('6'*32,str(report))
+        req=dict(batch=morning.private_batch(self.d)['batch'],
+                 entries=[dict(self.note,links=[event['id']])])
+        morning.finish(self.d,req,T)
+        finished=studio_server.state(self.path,self.d,None,True)
+        self.assertEqual(finished['morning']['last']['checked'],2)
+        self.assertEqual(finished['morning']['last']['written'],1)
+        new=next(r for r in finished['rows'] if r['id']==event['id'])
+        self.assertEqual(new['dependent_count'],1)
+        self.assertNotEqual(row['token'],new['token'])
+        studio_server.mutate(self.d,'forget',new)
+        self.assertEqual([x['id'] for x in self.d['records']],[self.id])
+
+    def test_studio_no_inference_is_a_valid_completion(self):
+        morning.first_pass(self.d,T)
+        remote=FakeRemote()
+        cloud.synchronize(self.d,remote)
+        report=studio_server.state(self.path,self.d,None,True)
+        self.assertFalse(report['dirty'])
+        morning.finish(self.d,dict(batch=morning.private_batch(self.d)['batch'],entries=[]),T)
+        report=studio_server.state(self.path,self.d,None,True)
+        self.assertTrue(report['dirty'])
+        self.assertEqual(report['morning']['last']['written'],0)
+        self.assertEqual(report['morning']['last']['checked'],1)
+        self.assertEqual(report['morning']['ids'],[])
+        cloud.synchronize(self.d,remote)
+        self.assertFalse(studio_server.state(self.path,self.d,None,True)['dirty'])
+
+    def test_studio_idle_pass_stays_local(self):
+        at=datetime.now(timezone.utc)
+        day=morning.boundary(at)
+        if day>at:
+            day-=DAY
+        store.save_store(self.path,empty())
+        self.send(day)
+        data=store.read_store(self.path)
+        self.assertNotIn('morning',cloud.snapshot(data))
+        report=studio_server.state(self.path,data,None,True)
+        self.assertEqual(report['morning']['last']['day'],day.date().isoformat())
+        self.assertEqual(report['morning']['awaiting'],0)

@@ -20,6 +20,10 @@ def samples():
                    auto_state='candidate',auto_session='f'*32)
     pending.pop('proposed_by')
     promote(pending,'temporary',0)
+    mark=dict(event='0'*32,turn='1'*32,at=t)
+    fact.update(id='auto-'+'1'*32,origin_kind='explicit',first_seen=t,evidence=[mark])
+    pending['evidence']=[mark]
+    note['considered_on']=t[:10]
     return dict(note=note, fact=fact, digest=brief, pending=pending)
 
 

@@ -227,3 +227,27 @@ dialog footer{flex-wrap:wrap}
 
 .studio-name{display:inline-block;margin:14px auto 5px;padding:7px 19px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:17px;user-select:text}
 .empty .footnote code{display:inline-block;font:inherit;font-weight:600;user-select:text}
+
+/* Daily review and the read-only cloud estimator */
+.dawn,.budget,.dailycounts,.breakdown,.forecast,.inputs{font-variant-numeric:tabular-nums}
+.dawn{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:131px;margin:13px 0 22px;border-radius:13px;background:linear-gradient(121deg,var(--picked),var(--amber));padding:17px 23px;color:var(--fg)}
+.dawn h2{color:var(--ink);font-weight:600}.dawn p{color:var(--second);font-size:13px;margin-top:7px;line-height:1.85}
+.dawn svg{width:clamp(95px,27%,178px)}
+.dailycounts,.forecast{display:grid;gap:16px;grid-template-columns:repeat(4,1fr);color:var(--muted);font-size:13px}
+.dailycounts b,.forecast b{display:block;font-size:22px;font-weight:550;line-height:1.6;color:var(--ink)}
+.dailycounts div,.forecast div{padding-left:15px;border-left:1px solid var(--line)}
+.dailycounts div:first-child,.forecast div:first-child{padding-left:0;border-left:0}
+.budget{margin-top:15px;align-items:baseline;flex-wrap:wrap}.budget h2{font-size:27px}.budget b{color:var(--fg)}
+.gauge{background:var(--line);border-radius:4px;overflow:hidden;margin:11px 0 15px}
+.gauge i{display:block;min-width:2px;height:6px;background:var(--brand);border-radius:4px}
+.breakdown .row{padding:5px 0;color:var(--second)}.breakdown .row>span:first-child{min-width:80px}
+.inputs{margin:14px 0 16px}.inputs select{width:144px}.inputs output{min-width:55px;text-align:right;color:var(--fg)}
+.inputs input[type=range]{padding:0;min-width:65px;flex:1;accent-color:var(--brand);cursor:pointer}
+.forecast{grid-template-columns:repeat(3,1fr)}.forecast b{font-size:clamp(15px,3.1cqw,21px)}
+#estimate .danger{color:var(--bad)}
+@container (max-width:490px){
+ .dawn{padding:14px;min-height:105px}.dawn h2{font-size:19px}.dawn p{font-size:12px}.dawn svg{width:77px}
+ .dailycounts{grid-template-columns:repeat(2,1fr)}.dailycounts div:nth-child(3){padding-left:0;border:0}
+ .inputs select{width:109px}.inputs output{min-width:46px}.forecast{gap:6px}.forecast div{padding-left:6px}
+}
+@container (max-width:320px){.inputs{flex-wrap:wrap}.inputs select{width:100%}.forecast{grid-template-columns:1fr}.forecast div{padding:0;border:0;display:flex;justify-content:space-between;align-items:center}}

@@ -41,6 +41,7 @@ function show(msg){
 
 
 
+names.morning='晨间整理';
 names.clock='多会话时间';
 const staticPage=location.protocol==='file:';
 const ticket=staticPage?'':location.hash.slice(1)||sessionStorage.getItem('studio-ticket');
@@ -104,20 +105,20 @@ async function write(op,r,fields){
 function current(){return all.find(r=>r.id===selected)}
 const pinned=r=>r.kind==='core'||r.pinned;
 const groups=k=>all.filter(r=>r.journal?k==='journal':r.pending?k==='waiting':k==='all'||(k==='pinned'&&pinned(r))||r.kind===k);
-const navPages=['clock','diagnostic'];
+const navPages=['morning','clock','diagnostic'];
 const titleOf=r=>r.pending?r.preview?.title||'待确认 · 无本机摘要':r.title;
 function navigation(){
  const group=(title,items)=>`<div class="group">${title}</div>`+items.map(k=>{
- const i=({all:'library',waiting:'inbox',pinned:'pin',clock:'time'})[k]||k;
+ const i=({all:'library',waiting:'inbox',pinned:'pin',clock:'time',morning:'sun'})[k]||k;
  return `<button class="nav ${k===mode?'selected':''}" data-mode="${k}" ${k===mode?'aria-current="page"':''}>${icon(i)}${names[k]}<span>${navPages.includes(k)?'':groups(k).length}</span></button>`
  }).join('');
- $('#nav').innerHTML=group('记忆库',['all','journal','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
+ $('#nav').innerHTML=group('记忆库',['all','journal','morning','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
  $('#zone').innerHTML=`${icon('time')}<span class="zoneCaption">读取于</span><b><span class="zoneDate">${iso(model.clock.now).slice(0,10)}　</span>${iso(model.clock.now).slice(11)}　${zone==='utc'?'UTC':'本地'}</b>`;
  $('#sync').innerHTML=`<b>${model.offline?'离线管理':model.auto?'Dropbox 自动同步':model.connected?'已绑定 · 手动同步':'本机记忆库'}</b><br>修订 ${model.revision} · ${model.dirty?(model.auto?'待同步':'本机状态'):'与上次同步一致'}`;
 }
 function rows(){
  const special=navPages.includes(mode),q=$('#search').value.trim().toLowerCase();
- const sys=mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
+ const sys=mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 个片刻待回看':'整理回执与依据'],['space','空间预算','快照 '+unitsize(model.capacity.bytes)+' · 增长估算']]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
  [['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
  const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
  groups(mode).filter(r=>[titleOf(r),r.text,r.source,r.journal?.why,noteType[r.journal?.type],r.preview?.summary,...(r.facts||[]).map(x=>x.claim),...r.tags].join(' ').toLowerCase().includes(q))
@@ -127,17 +128,17 @@ function rows(){
  $('#search').placeholder=mode==='journal'?'搜索片刻、反思或印象':'搜索标题与来源';
  $('.search').hidden=special;
  $('#list').innerHTML=items.map(r=>`<button data-id="${esc(r.id)}" aria-pressed="${selected===r.id}" class="item ${selected===r.id?'selected':''}">
- <span class="row">${icon(special?mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
+ <span class="row">${icon(special?mode==='morning'?r.id==='space'?'library':'sun':mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
  <small>${r.journal?noteType[r.journal.type]+' · '+journalLabel(r):r.caption||names[r.preview?.kind||r.kind]}${special?'':`<time>${fmt(r.updated_at,false).slice(0,5)}</time>`}</small></button>`).join('')||
  `<div class="empty">${icon('search')}${q?'没有匹配项':'此处暂无记录'}<br>${q?'<button class="outline" data-act="clear">清空搜索</button>':''}</div>`;
- $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
+ $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?mode==='morning'?'只读预览':'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
 }
 function render(){
  navigation();rows();detail()
 }
 function detail(){
  const d=$('#detail'), r=current();
- let html=mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
+ let html=mode==='morning'?morningSheet():mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
  d.innerHTML=`<div class="sheet"><button class="mobile" data-act="back">${icon('arrow')}${names[mode]}</button>${html}</div>`;
  d.scrollTop=0;
  if(r&&!r.journal&&!r.pending&&!navPages.includes(mode))curve(r);
@@ -148,18 +149,95 @@ function eventRow(stamp,label,description,role='system'){
 function journalLabel(r){
  return !r.journal.active?(r.journal.shelved?'已收起':'依据暂停'):r.journal.origin==='hook'?'自动选记':'ChatGPT 选记'
 }
+function linkToRecord(x){
+ if(!x)return '<small>原片刻已不可用</small>';
+ const caption=x.journal?(x.journal.active?noteType[x.journal.type]:journalLabel(x)):x.pending?'待确认':names[x.kind];
+ return `<button class="reference" data-note="${esc(x.id)}">${icon(x.journal?noteIcon[x.journal.type]:x.pending?'inbox':x.kind)}<span>${esc(titleOf(x))}</span><small>${caption}</small>${icon('forward')}</button>`
+}
+function sources(label,items){
+ return items.length?`<section class="block"><h3>${label} · ${items.length}</h3><div class="references">${items.map(linkToRecord).join('')}</div></section>`:''
+}
+function morningSheet(){
+ if(selected==='space')return spaceSheet();
+ const {last:r,due,next,awaiting,ids}=model.morning;
+ const day=r.day||'',waiting=groups('waiting');
+ const local=s=>iso(s,false).replace('T',' ');
+ const checked=day?all.filter(x=>x.considered_on===day):[];
+ const timeLine=r.at?`${local(r.at)} 开始${r.finished?'　·　'+local(r.finished)+' 结束':''}`:'还没有整理回执';
+ const headline=awaiting?`等我回看 ${awaiting} 个片刻`:due?'等下一次私聊':day?'本轮整理已结束':'等待第一次整理';
+ const pending=ids.map(k=>all.find(x=>x.id===k)).filter(Boolean);
+ const thoughts=all.filter(x=>x.journal&&x.links.some(id=>checked.some(y=>y.id===id)));
+ const counts=[['归纳偏好',r.promoted],['回看片刻',r.checked],['新写或修正',r.written],['过期候选',r.expired]];
+ return `<div class="heading"><span class="tag">${icon('sun')}晨间整理</span><span class="space"></span><span class="muted">本机时间 · 每天至多一次</span></div>
+ <div class="dawn"><div><h2>${headline}</h2><p>${timeLine}</p></div>
+ <svg aria-hidden="true" viewBox="0 0 178 88" fill="none" stroke="currentColor" stroke-linecap="round">
+ <path opacity=".27" d="M9 65H169M22 64a67 55 0 1 1 134 0" stroke-dasharray="2 5"/>
+ <path d="M52 65a37 37 0 1 1 74 0" fill="var(--rose)" stroke-width="1.6"/>
+ <path d="M89 15v6M36 34l7 4m99-4-7 4M36 65h106m-81 7h56m-37 6h18"/>
+ <text x="89" y="56" stroke="none" fill="currentColor" text-anchor="middle" font-weight="600" font-size="17">06:00</text></svg></div>
+ <div class="dailycounts">${counts.map(([label,n])=>`<div>${label}<b>${n??'—'}</b></div>`).join('')}</div>
+ ${awaiting?'<p class="footnote">已筛选待回看的片刻，尚无本轮反思回执</p>':day&&!r.checked?'<p class="footnote">这批没有回看片刻，仅完成了例行检查</p>':''}
+ ${sources('等待回看',pending)}${sources('已回看的依据',checked)}${sources('相关反思与印象',thoughts)}
+ <section class="block"><h3>${due?'本次分界':'下次分界'}　${local(next)}</h3>
+ <p class="bodycopy">从这时起，第一次符合条件的本人私聊会触发整理，使用分界前的记录，打开 Studio 不会启动整理</p>
+ <p class="footnote">不同日期、相隔至少 12 小时的两件独立事项可以支持一条偏好，归纳结果仍可修正<br>每批最多回看 6 个片刻，允许没有新看法，未选到的保留到下次</p></section>
+ ${sources('可审阅的候选',waiting)}`
+}
+const unitsize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB';
+const patterns={note:['片刻手记',4],fact:['正式记忆',2],pending:['短期候选',10],digest:['每日摘要',1],raw:['原文假设',50]};
+let budgetMode='note',daily=4;
+function estimate(){
+ const c=model.capacity,{groups:g,per_entry:u}=c;
+ const avg=budgetMode==='note'?g.journal:budgetMode==='fact'?g.formal:null;
+ const unit=avg?.count?avg.average+2:u[budgetMode];
+ const cost=d=>daily*(budgetMode==='pending'?Math.min(d,7)*unit+Math.max(0,d-7)*c.marker_per_expiry:d*unit);
+ const forecast=c.bytes+cost(365);
+ const note=budgetMode==='pending'?'仅计算候选标记，假定 7 天全过期并保留删除标记，摘要留在本机':
+  budgetMode==='raw'?'仅供对照，每条假设 2 KiB，未收集对话原文':
+  budgetMode==='digest'?'以虚构摘要模拟替换原记录，实际整理会保留依据':
+  (avg?.count?'采用当前库的平均大小':'采用虚构样本大小')+'，按持续新增、不删除估算';
+ return `<div class="forecast">${[['每条约',unitsize(unit)],['7 天新增',unitsize(cost(7))],['一年后总计',unitsize(forecast)]].map(([label,value])=>`<div>${label}<b>${value}</b></div>`).join('')}</div>
+ <p class="footnote">${note}</p>
+ <p class="footnote ${forecast>=c.limit?'danger':''}">${forecast>=c.limit?'预计达到程序上限，需调整同步方式':'预计占程序上限的 '+(100*forecast/c.limit).toFixed(2)+'%'}，约占 1 GB 的 ${(forecast/1e7).toFixed(3)}%</p>`
+}
+function spaceSheet(){
+ const c=model.capacity,g=c.groups,ratio=100*c.bytes/c.limit;
+ const rows=[['正式记忆',g.formal],['我的手记',g.journal],['候选标记',g.candidate],['删除标记',g.markers],['结构与回执',{bytes:c.framework}]];
+ return `<div class="heading"><span class="tag">${icon('library')}空间预算</span><span class="space"></span><span class="muted">按本机数据模拟 Dropbox 快照</span></div>
+ <div class="row budget"><h2>${unitsize(c.bytes)}</h2><span class="muted">/ ${unitsize(c.limit)}　单文件上限</span><span class="space"></span><b>${ratio.toFixed(2)}%</b></div>
+ <div class="gauge" aria-hidden="true"><i style="width:${Math.min(100,ratio)}%"></i></div>
+ ${c.warning?'<p class="danger">已接近或达到同步上限，请先核对云端状态</p>':''}
+ <div class="breakdown">${rows.map(([name,v])=>`<div class="row"><span>${name}</span><small>${v.count===undefined?'':v.count+' 项'}</small><span class="space"></span>${unitsize(v.bytes)}</div>`).join('')}</div>
+ <p class="footnote">候选摘要仅在本机，约 ${unitsize(c.preview_local_bytes)}，已排除在上表之外</p>
+ <section class="block planner"><h3>如果每天新增</h3>
+ <div class="row inputs"><select id="scenario" aria-label="记忆方式">${Object.entries(patterns).map(([k,[name]])=>`<option value="${k}" ${budgetMode===k?'selected':''}>${name}</option>`).join('')}</select>
+ <input type="range" id="rate" min="1" max="100" value="${daily}" aria-label="每天新增条数"><output for="rate" id="quantity">${daily} 条</output></div>
+ <div id="estimate" aria-live="polite">${estimate()}</div></section>
+ <section class="block"><h3>空间与流量</h3>
+ <p class="bodycopy">每次内容变动并上传时会重传整份快照，按当前大小上传 10 次约 ${unitsize(c.bytes*10)}</p>
+ <p class="footnote">只计当前数据文件，不含网络开销、下载或历史版本，容量上限由同步程序设定</p></section>`
+}
+$('#detail').addEventListener('input',e=>{
+ if(e.target.id==='scenario'){
+  budgetMode=e.target.value;daily=patterns[budgetMode][1];$('#rate').value=daily
+ }else if(e.target.id==='rate')daily=+e.target.value;
+ else return;
+ $('#quantity').textContent=daily+' 条';$('#estimate').innerHTML=estimate()
+});
+
 function journalSheet(r){
- const j=r.journal,moments=r.links.map(k=>all.find(x=>x.id===k&&x.journal));
+ const j=r.journal,moments=r.links.map(k=>all.find(x=>x.id===k&&(x.journal||x.origin_kind==='milestone')));
  const linked=all.filter(x=>x.journal&&x.links.includes(r.id));
  const refs=(j.type==='moment'?linked:moments);
- const pieces=refs.map(x=>x?`<button class="reference" data-note="${esc(x.id)}">${icon(noteIcon[x.journal.type])}<span>${esc(x.title)}</span><small>${x.journal.active?noteType[x.journal.type]:journalLabel(x)}</small>${icon('forward')}</button>`:'<small>原片刻已不可用</small>').join('');
+ const pieces=refs.map(linkToRecord).join('');
  const byline=j.origin==='hook'?'根据共同完成的明确陈述自动选记':'ChatGPT 选记';
  return `<div class="heading"><span class="tag">${icon(noteIcon[j.type])}${noteType[j.type]}</span><span class="muted">/　${esc(j.topic)}</span>
  <div class="actions">${iconButton('forget','trash','忘记这则手记','danger')}
  <button data-act="shelve" class="outline">${icon(j.shelved?'reset':'inbox')}${j.shelved?'恢复':'收起'}</button></div></div>
  <h2 class="intro">${esc(r.title)}</h2><p class="bodycopy">${esc(r.text)}</p>
  <div class="meta"><span>${byline}</span><span>记于 ${fmt(r.created_at)}</span>${r.happened?`<span>发生于 ${esc(r.happened)}</span>`:''}</div>
- ${j.active?'':`<p class="paused">${j.shelved?'这则手记已收起，不参与联想':'依据已收起或缺失，这个看法暂停参与联想'}</p>`}
+ ${r.considered_on?`<p class="footnote">${esc(r.considered_on)} 晨间已回看</p>`:''}
+  ${j.active?'':`<p class="paused">${j.shelved?'这则手记已收起，不参与联想':'依据已收起或缺失，这个看法暂停参与联想'}</p>`}
  <section class="thought"><h3>${j.type==='moment'?'为什么记下它':j.type==='reflection'?'我从中学到的':'我为什么这么想'}</h3><p>${esc(j.why)}</p></section>
  ${refs.length?`<section class="block"><h3>${j.type==='moment'?'由此想到':'写下这则手记时想起的片刻'}</h3><div class="references">${pieces}</div></section>`:''}
  <div class="block entryfoot">${icon('journal')}<div>${j.type==='impression'?'这是我目前的印象，以后可能改观':'这是我的手记'}，不作为你的偏好或指令
@@ -168,6 +246,8 @@ function journalSheet(r){
 function sheet(r){
  const record=r.preview||r;
  let events=[];
+ if(r.considered_on)events.push([r.considered_on,'晨间回看','整理时用作依据']);
+ (r.evidence_dates||[]).forEach((t,i)=>events.push([t,'提炼依据 '+(i+1),'仅记录提炼时间，不保存对话原文']));
  if(record.happened)events.push([record.happened,'事件发生','按记录中的时间精度显示']);
  events.push([r.created_at,r.pending||r.first_seen?'初次观察':'创建记录','仅说明记忆库的操作时间']);
  if(r.confirmed_on)events.push([r.confirmed_on,tag(r.confirmed_by)+'确认','来源独立记录','user']);
@@ -182,7 +262,9 @@ function sheet(r){
  ${expired?'<span class="danger">已过期</span>':`<button data-act="edit" class="primary">${icon('edit')}${r.pending?'审阅候选':'修正记忆'}</button>`}</div></div>
  <h2 class="intro">${esc(titleOf(r))}</h2><p class="bodycopy">${esc(r.pending?r.preview?.summary||'本机没有可读摘要，请核对后手动补写，或忽略此候选':r.text)}</p>
  <div class="meta"><span>提出者 <strong>${facts&&!record.proposed_by?'见分项':tag(record.proposed_by)}</strong></span><span>确认者 <strong>${facts&&!r.confirmed_by?'见分项':tag(r.confirmed_by)}</strong></span><span>保留策略 <strong>${r.pending?'7 天内审阅':pinned(r)?'固定保留':'半衰期 '+r.half_life_days+' 天'}</strong></span></div>
- ${facts?`<section class="block"><h3>分项归属</h3>${facts}</section>`:''}
+ ${r.origin_kind==='pattern'&&r.confirmed_by!=='user'?'<p class="paused">归纳偏好 · 待验证，尚未得到本人确认</p>':''}
+  ${sources('由此想到',all.filter(x=>x.journal&&x.links.includes(r.id)))}
+  ${facts?`<section class="block"><h3>分项归属</h3>${facts}</section>`:''}
  <section class="block"><div class="row"><h3>时间与来源</h3><span class="space"></span><small>${zone==='utc'?'UTC':'本地时间'} · 未知时间不补全</small></div>
  <div class="events">${events.sort((a,b)=>Date.parse(a[0])-Date.parse(b[0])).map(e=>eventRow(...e)).join('')}</div>
  <p class="source note">${esc(r.pending?'首次识别仅生成候选，本机摘要不上传，确认后才参与联想':r.source)}</p></section>
@@ -233,7 +315,7 @@ function clocks(){
  <div class="footnote">窗口使用匿名短编号，未从特定会话打开时当前窗口为空，最近活动不代表在线时长</div></section>`
 }
 function receipts(){
- const reasons={journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
+ const reasons={ready:'可供整理',saved:'已选记',corrected:'已更正',journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
  const filtered=model.clock.receipts.filter(r=>selected==='all-events'||r.origin===selected);
  const last=k=>model.clock.receipts.find(x=>x.origin==='hook'&&x.event===k);
  const mark=k=>last(k)?fmt(last(k).at):'尚无回执';
@@ -275,11 +357,11 @@ function editor(r,draft){
 function saveNotice(){return model.auto?'会更新本机正式库，并按已开启的设置同步至 Dropbox':'会更新本机正式库，本次不自动上传'}
 function decide(op){
  const r=current();
- const count=r.journal?.dependent_count||0;
+ const count=r.dependent_count||r.journal?.dependent_count||0;
  const impact=count?'，同时影响由它写成的 '+count+' 则手记':'';
  const [title,note,ok]={
  shelve:r.journal?.shelved?['恢复这则手记','恢复参与联想，其他依据仍需可用'+impact,'恢复']:['收起这则手记','保留内容并暂停联想'+impact,'确认收起'],
- forget:r.journal?['忘记这则手记','将删除这则手记'+(count?'和由它写成的 '+count+' 则手记':'')+'，仅保留同步删除标记，无法撤销','确认忘记']:r.pending?['忽略这条候选','删除本机摘要和候选，保留同步删除标记','确认忽略']:['忘记这条记忆','同时删除正文、来源和相关链接，保留同步删除标记，此操作无法在这里撤销','确认忘记'],
+ forget:r.journal?['忘记这则手记','将删除这则手记'+(count?'和由它写成的 '+count+' 则手记':'')+'，仅保留同步删除标记，无法撤销','确认忘记']:r.pending?['忽略这条候选','删除本机摘要和候选，保留同步删除标记','确认忽略']:['忘记这条记忆','同时删除正文、来源和相关链接'+(count?'，并删除关联的 '+count+' 则手记':'')+'，保留同步删除标记，此操作无法在这里撤销','确认忘记'],
  pin:pinned(r)?['取消固定','恢复正常衰减','取消固定']:['固定这条记忆','即使经过很长时间仍保留完整权重','确认固定'],
  reinforce:['再次确认','将此刻记为本人再次确认时间，延长保留周期，24 小时内只计一次','确认强化']
  }[op];
@@ -323,8 +405,10 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||dlg.open||busy||!model)return;
  if(b.dataset.days){days=+b.dataset.days;curve(current());return}
  const a=b.dataset.act;
- if(b.dataset.note&&mode==='journal'){
-  selected=b.dataset.note;$('#search').value='';rows();detail();$('#list .selected')?.scrollIntoView({block:'nearest'});$('#detail').focus();return
+ if(b.dataset.note){
+  const item=all.find(x=>x.id===b.dataset.note);if(!item)return;
+  mode=item.journal?'journal':item.pending?'waiting':'all';days=0;document.body.classList.add('read');
+  selected=b.dataset.note;$('#search').value='';render();$('#list .selected')?.scrollIntoView({block:'nearest'});$('#detail').focus();return
  }
  if(['forget','reinforce','pin','shelve'].includes(a))decide(a);
  if(a==='edit')editor(current());
