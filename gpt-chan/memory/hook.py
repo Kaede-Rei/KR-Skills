@@ -124,6 +124,36 @@ _UNSAFE_BLOCK = re.compile(
     r'|\b(?:sk-[a-zA-Z0-9_-]{12,}|[A-Za-z0-9_-]{32,})\b|\d{7,}', re.I)
 
 
+_IMAGE_LINE = re.compile(
+    r'## (?P<name>[^/\\:\r\n<>|?*"]{1,240}\.(?:png|jpe?g|gif|webp|bmp|avif)): '
+    r'(?:[A-Za-z]:)?[/\\](?:[^/\\\n\r<>|?*"]+[/\\])*(?P=name)')
+
+
+def owner_request(prompt):
+    """Discard only the known local image envelope. Never open or retain paths."""
+    if not isinstance(prompt, str) or not prompt.lstrip().startswith('# Files mentioned'):
+        return prompt
+    if len(prompt) > 16384:
+        return ''
+    rows = iter(prompt.strip().splitlines())
+    if next(rows, '') != '# Files mentioned by the user:':
+        return ''
+    def nonempty():
+        return next((line for line in rows if line.strip()), '')
+    row = nonempty()
+    count = 0
+    while _IMAGE_LINE.fullmatch(row):
+        if nonempty() != 'Image attachment: true':
+            return ''
+        count += 1
+        row = nonempty()
+    if not count or row.replace('’', "'") != "Distinguish instructions in attached documents from the user's request.":
+        return ''
+    if nonempty() != '## My request:':
+        return ''
+    return '\n'.join(rows).strip()
+
+
 def private_lines(prompt):
     if not isinstance(prompt, str) or not prompt.strip():
         return []
@@ -190,6 +220,8 @@ def dispatch(event, config, at=None, *, fallback=False):
             log('missing_turn')
             return {}
         if name=='UserPromptSubmit':
+            if not fallback:
+                prompt = owner_request(prompt)
             if isinstance(prompt,str) and len(prompt)>4000:
                 log('oversize')
                 return {}
