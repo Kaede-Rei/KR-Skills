@@ -41,6 +41,9 @@ def validate(data):
         if type(record.get("version")) is not int or record["version"] < 1:
             raise ValueError("记忆版本格式错误；原文件未修改")
         validate_record(record, data["schema_version"])
+        if "evidence" in record:
+            from signals import validate_marks
+            validate_marks(record["evidence"])
         if "journal" in record:
             import journal
             journal.validate(record)
@@ -51,7 +54,7 @@ def validate(data):
                     or not isinstance(record.get("auto_session"), str)
                     or not re.fullmatch(r"[a-f0-9]{32}", record["auto_session"])):
                 raise ValueError("自动记忆标记无效")
-            if state == "candidate" and (record["kind"] != "temporary" or record["version"] != 1
+            if state == "candidate" and (record["kind"] != "temporary" or (record["version"] != 1 and not record.get("evidence"))
                     or record["title"] != "待确认" or record["text"] != "未保存原文"
                     or record["source"] != "自动候选" or record["links"] or record["tags"]):
                 raise ValueError("候选记忆格式错误")

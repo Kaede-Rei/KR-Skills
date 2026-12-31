@@ -118,13 +118,36 @@ def expire(data, at) -> int:
     cutoff = _utc(at) - WINDOW
     expired = {row["id"] for row in data["records"]
                if row.get("auto_state") == "candidate" and row["kind"] == "temporary"
-               and row["version"] == 1 and timestamp(row["created_at"]) <= cutoff}
+               and timestamp(row["created_at"]) <= cutoff}
     if expired:
         data["records"][:] = [r for r in data["records"] if r["id"] not in expired]
         data["tombstones"].update({key: _expiry(key) for key in expired})
     for key in expired:
         data.get("_previews", {}).pop(key, None)
     return len(expired)
+
+
+def identity_key(text):
+    # Only this narrow family is unambiguous. Other paraphrases require the
+    # conversational model to compare context, polarity and scope.
+    value = _identity(text)
+    if re.fullmatch(r"(?:我)?(?:喜欢|偏好)简(?:短|洁)的回答", value):
+        value = "我喜欢简洁的回答"
+    return "auto-" + _digest("preference:" + value)
+
+
+def preference_key(data, text):
+    canonical = identity_key(text)
+    aliases = [canonical]
+    if canonical==identity_key("我喜欢简洁的回答"):
+        aliases.extend(["auto-"+_digest("preference:我喜欢简短的回答")])
+    for key in aliases:
+        if key in data["tombstones"] and data["tombstones"][key]!=_expiry(key):
+            return key
+    for row in data["records"]:
+        if row['id'] in aliases:
+            return row['id']
+    return canonical
 
 
 def observe(data, fact, session_id, at) -> str:
@@ -136,7 +159,7 @@ def observe(data, fact, session_id, at) -> str:
     at = _utc(at)
     when = at.isoformat(timespec="seconds")
     normalized = _identity(fact["text"])
-    key = "auto-" + _digest("preference:" + normalized)
+    key = preference_key(data,fact['text'])
     session = _digest("session:" + session_id.strip())
     if key in data["tombstones"] and data["tombstones"][key] != _expiry(key):
         return "ignored"
@@ -154,6 +177,14 @@ def observe(data, fact, session_id, at) -> str:
     state = row.get("auto_state")
     if state not in ("candidate", "confirmed") or not row.get("auto_session"):
         return "ignored"
+    if state == "candidate" and row.get('evidence'):
+        # Model-linked candidates are reviewed by the morning pass, not counted twice.
+        return "duplicate"
+    if state == "candidate" and row.get("proposal_only"):
+        # A proposal is not an observation. Start the real evidence clock now.
+        row.pop("proposal_only")
+        row.update(created_at=when,updated_at=when,auto_session=session)
+        return "candidate"
     if state == "candidate":
         if row["kind"] != "temporary" or row["version"] != 1:
             return "ignored"
@@ -171,7 +202,7 @@ def observe(data, fact, session_id, at) -> str:
         promote(row, "preference")
         result = "promoted"
     else:
-        if row["kind"] != "preference" or _identity(row["text"]) != normalized:
+        if row["kind"] != "preference" or identity_key(row["text"]) != identity_key(fact["text"]):
             return "ignored"
         if not reinforce(row, when):
             return "duplicate"
@@ -227,7 +258,7 @@ def learn(data, prompt, session, at, *, allow_note=True):
     if fact:
         result = observe(data, fact, session, at)
         if result == "candidate":
-            key = "auto-" + _digest("preference:" + _identity(fact["text"]))
+            key = preference_key(data,fact["text"])
             description = _normalize(fact["text"])
             description = re.sub(r"^(?:我|i )", "偏好线索 · ", description)
             data.setdefault("_previews", {})[key] = dict(
@@ -289,6 +320,13 @@ def propose(data, item, session, at):
                     r"\d{6,}|@|://|(?:api|access)[_ -]?key|bearer|口令|私钥|住址|身份证|电话|邮箱|银行卡|[A-Za-z0-9_-]{22,}",value,re.I)):
             raise ValueError("请仅传入简短、无敏感信息的提炼内容")
     key="auto-"+_digest("review:"+kind+"|"+_normalize(item["summary"]))
+    # Share identity with the recogniser without granting the proposal a vote.
+    phrase = item["summary"]
+    if kind=="preference" and (extract(phrase) or identity_key(phrase)==identity_key("我喜欢简洁的回答")):
+        old=key
+        if old in data["tombstones"] and data["tombstones"][old]!=_expiry(old):
+            return "ignored"
+        key=preference_key(data,phrase)
     if key in data['tombstones'] and data['tombstones'][key]!=_expiry(key):
         return "ignored"
     if any(r["id"]==key or _normalize(r["text"])==_normalize(item["summary"]) for r in data["records"]):
@@ -299,5 +337,6 @@ def propose(data, item, session, at):
         created_at=stamp,updated_at=stamp,auto_state="candidate",auto_session=_digest("session:"+session))
     promote(row,"temporary",0)
     data["records"].append(row)
+    row["proposal_only"]=True
     data.setdefault("_previews",{})[key]=item.copy()
     return "candidate"

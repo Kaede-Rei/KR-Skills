@@ -53,6 +53,8 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("list", "status", "pause", "candidates", "restore"):
         sub.add_parser(name)
+    sub.add_parser("cues",help="只按当前话题找本机待核对线索").add_argument("topic")
+    sub.add_parser("capture",help="从本轮私聊提炼一项观察，按独立事件去重")
     sub.add_parser("storage",help="只读测算本机快照与年度预算").add_argument("--remote", action="store_true",help="核验实际 Dropbox 快照字节数")
     sub.add_parser("cloud-status", help="仅读取和校验 Dropbox 记忆快照，不同步")
     sub.add_parser("session").add_argument("action", choices=("on", "off", "status"))
@@ -147,6 +149,8 @@ def modify(data, a):
     for fact in getattr(a,"fact",None) or []:
         if fact not in r.setdefault("facts",[]):
             r["facts"].append(fact)
+    for k in ("proposal_only","origin_kind","evidence"):
+        r.pop(k,None)
     r.pop("auto_state", None)
     r.pop("auto_session", None)
     if a.kind and a.kind != r["kind"]:
@@ -283,12 +287,15 @@ def run(a):
         return hook.dispatch(dict(hook_event_name="UserPromptSubmit",session_id=sid,turn_id=turn,
                                   cwd=os.getcwd(),prompt=text,timestamp=receipt.isoformat()),
                              hook_config(),at,fallback=True)
-    if cmd == "journal":
+    if cmd in ("journal","capture","cues"):
         from hook import session_access
         from datetime import datetime, timezone
         sid = os.getenv("CODEX_THREAD_ID")
         if a.store or not sid or not session_access(hook_config(), "status", sid)["scope_enabled"]:
-            raise ValueError("手记仅在启用的本人私聊中可用")
+            raise ValueError("仅在启用的本人私聊中可用")
+        if cmd=="cues":
+            import signals
+            return {"unconfirmed":signals.pending(read_store(path),a.topic,datetime.now(timezone.utc))}
         raw = sys.stdin.buffer.read(4097)
         if len(raw)>4096:
             raise ValueError("手记太长")
@@ -348,9 +355,19 @@ def run(a):
             if a.enable_auto and not allow_auto():
                 raise ValueError("请先切回完整部署并解除恢复等待，再开启自动同步")
             return exchange(data, path, config, a)
-        writing = cmd in ("remember", "reinforce", "forget", "journal")
+        writing = cmd in ("remember", "reinforce", "forget", "journal","capture")
         if writing:
-            if cmd == "journal":
+            if cmd == "capture":
+                import signals,chronicle,formation
+                at=datetime.now(timezone.utc)
+                turn=signals.current_event(path,sid,at)
+                formation.expire(data,at)
+                result=signals.capture(data,entry,sid,turn,at)
+                if result["status"] in ("duplicate","ignored"):
+                    return result
+                if not session_access(hook_config(),"status",sid)["scope_enabled"]:
+                    raise ValueError("会话记忆已暂停")
+            elif cmd == "journal":
                 if not session_access(hook_config(), "status", sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
                 result = journal.write(data, entry, datetime.now(timezone.utc))
@@ -359,6 +376,11 @@ def run(a):
             if result.get("reinforced") is not False and result.get("journal") not in ("duplicate","ignored"):
                 save_store(path, data)
             result["revision"] = data["revision"]
+            if cmd=="capture":
+                events=chronicle.compact(chronicle.load(path),at)
+                chronicle.stamp(events,"Capture",chronicle.fingerprint(sid),None,at,
+                                chronicle.fingerprint("capture",turn),result["status"],origin="manual")
+                atomic_write(chronicle.file(path),events[-512:])
         if (not a.offline and config.get("auto") is True
                 and (writing or cmd in ("list","recall","search","show")) and allow_auto()):
             try:
