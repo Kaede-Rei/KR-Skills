@@ -145,6 +145,32 @@ class Episodes(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run('episode')
 
+    def test_english_example_recalled_as_assistant_observation(self):
+        guide=Path(__file__).resolve().parents[1]/'memory'/'CONSOLIDATION.md'
+        section=guide.read_text('utf8').split('## 英语学习\n',1)[1].split('\n## ',1)[0]
+        example=json.loads(section.split('```json\n',1)[1].split('```',1)[0])
+        cut=morning.boundary(self.at)
+        stamp=cut-timedelta(hours=1)
+        key=episodic.write(self.d,example,dict(time=int(stamp.timestamp()),basis='received'),stamp)['id']
+        topic='英语学习'
+        self.assertEqual(episodic.recent(self.d,topic,stamp)['total'],1)
+        self.assertFalse(self.d['records'])
+        morning.first_pass(self.d,cut)
+        task=morning.private_batch(self.d,cut)
+        observation,=task['groups'][topic]
+        self.assertEqual((observation['proposed_by'],observation['confirmed_by']),('assistant','user'))
+        keep=dict(ids=[key],topic=topic,title=example['title'],text=example['summary'],why=example['outcome'])
+        idea=dict(type='reflection',topic=topic,title='只补缺的表达',
+                  text=example['next'],why=example['outcome'],links=[key])
+        result=morning.finish(self.d,dict(batch=task['batch'],keep=[keep],entries=[idea]),cut)
+        self.assertEqual(result['written'],2)
+        store.validate(self.d)
+        query=memory.parser().parse_args(['--offline','recall',topic])
+        matches=memory.read(self.d,query)['matches']
+        self.assertCountEqual([r['note_type'] for r in matches],['moment','reflection'])
+        self.assertTrue(all(r['authority']=='tentative' for r in matches))
+        self.assertTrue(all('journal' in r and 'confirmed_by' not in r for r in self.d['records']))
+
     def test_grouped_cutoff_and_atomic_distill(self):
         cut=morning.boundary(self.at)
         ids=[add(self.d,cut-timedelta(minutes=1),i) for i in range(20)]
