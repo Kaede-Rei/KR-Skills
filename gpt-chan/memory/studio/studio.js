@@ -165,6 +165,7 @@ function morningSheet(){
  const checked=day?all.filter(x=>x.considered_on===day):[];
  const timeLine=r.at?`${local(r.at)} 开始${r.finished?'　·　'+local(r.finished)+' 结束':''}`:'还没有整理回执';
  const headline=awaiting?`等我回看 ${awaiting} 个片刻`:due?'等下一次私聊':day?'本轮整理已结束':'等待第一次整理';
+ const unselected=Math.max(0,model.capacity.outstanding.moments-awaiting);
  const pending=ids.map(k=>all.find(x=>x.id===k)).filter(Boolean);
  const thoughts=all.filter(x=>x.journal&&x.links.some(id=>checked.some(y=>y.id===id)));
  const counts=[['归纳偏好',r.promoted],['回看片刻',r.checked],['新写或修正',r.written],['过期候选',r.expired]];
@@ -179,6 +180,7 @@ function morningSheet(){
  ${awaiting?'<p class="footnote">已筛选待回看的片刻，尚无本轮反思回执</p>':day&&!r.checked?'<p class="footnote">这批没有回看片刻，仅完成了例行检查</p>':''}
  ${sources('等待回看',pending)}${sources('已回看的依据',checked)}${sources('相关反思与印象',thoughts)}
  <section class="block"><h3>${due?'本次分界':'下次分界'}　${local(next)}</h3>
+ ${unselected?`<p class="footnote">还有 ${unselected} 个片刻未排入本批，按时间顺序留待后续回看</p>`:''}
  <p class="bodycopy">从这时起，第一次符合条件的本人私聊会触发整理，使用分界前的记录，打开 Studio 不会启动整理</p>
  <p class="footnote">不同日期、相隔至少 12 小时的两件独立事项可以支持一条偏好，归纳结果仍可修正<br>每批最多回看 6 个片刻，允许没有新看法，未选到的保留到下次</p></section>
  ${sources('可审阅的候选',waiting)}`
@@ -208,7 +210,7 @@ function spaceSheet(){
  <div class="gauge" aria-hidden="true"><i style="width:${Math.min(100,ratio)}%"></i></div>
  ${c.warning?'<p class="danger">已接近或达到同步上限，请先核对云端状态</p>':''}
  <div class="breakdown">${rows.map(([name,v])=>`<div class="row"><span>${name}</span><small>${v.count===undefined?'':v.count+' 项'}</small><span class="space"></span>${unitsize(v.bytes)}</div>`).join('')}</div>
- <p class="footnote">候选摘要仅在本机，约 ${unitsize(c.preview_local_bytes)}，已排除在上表之外</p>
+ <p class="footnote">其中 ${c.outstanding.candidates} 条候选、${c.outstanding.moments} 个未回看片刻共占 ${unitsize(c.outstanding.bytes)}，整理后会保留片刻依据<br>候选摘要仅在本机，约 ${unitsize(c.preview_local_bytes)}，已排除在上表之外</p>
  <section class="block planner"><h3>如果每天新增</h3>
  <div class="row inputs"><select id="scenario" aria-label="记忆方式">${Object.entries(patterns).map(([k,[name]])=>`<option value="${k}" ${budgetMode===k?'selected':''}>${name}</option>`).join('')}</select>
  <input type="range" id="rate" min="1" max="100" value="${daily}" aria-label="每天新增条数"><output for="rate" id="quantity">${daily} 条</output></div>

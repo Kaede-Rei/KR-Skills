@@ -1,5 +1,6 @@
 """Aggregate sizes only. Never export the text, titles or private file names."""
 import cloud
+import journal
 from recall import promote
 
 
@@ -32,10 +33,19 @@ def measure(data):
         raise ValueError('请先核对记忆库版本')
     doc = cloud.snapshot(data)
     groups = {k: {'count':0, 'bytes':0} for k in ('formal','journal','candidate','markers')}
+    # A subset of the file, not additional storage or raw conversation history.
+    outstanding = dict(moments=0, candidates=0, bytes=0)
     for r in doc['records']:
         name = 'journal' if 'journal' in r else 'candidate' if r.get('auto_state')=='candidate' else 'formal'
         groups[name]['count'] += 1
-        groups[name]['bytes'] += len(cloud.wire(r))
+        length = len(cloud.wire(r))
+        groups[name]['bytes'] += length
+        if name=='candidate':
+            outstanding['candidates']+=1
+            outstanding['bytes']+=length
+        elif journal.source(r) and not r.get('considered_on') and not r.get('journal',{}).get('shelved'):
+            outstanding['moments']+=1
+            outstanding['bytes']+=length
     groups['markers'] = dict(count=len(doc['tombstones']),bytes=len(cloud.wire(doc['tombstones']))-2)
     size = len(cloud.wire(doc))
     for group in groups.values():
@@ -43,7 +53,7 @@ def measure(data):
     unit = {k:len(cloud.wire(v))+2 for k,v in samples().items()}
     # New record cost includes JSON comma and space. No dialogues are collected.
     unit['raw']=2048
-    return dict(bytes=size, limit=cloud.MAX_BYTES, groups=groups, per_entry=unit,
+    return dict(bytes=size, limit=cloud.MAX_BYTES, groups=groups, per_entry=unit, outstanding=outstanding,
                 framework=size-sum(g['bytes'] for g in groups.values()),
                 preview_local_bytes=len(cloud.wire(data.get('_previews',{})))-2,
                 marker_per_expiry=len(cloud.wire({'auto-'+'0'*32:'1'*32})),
