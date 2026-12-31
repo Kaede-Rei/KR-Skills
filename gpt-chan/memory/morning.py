@@ -3,6 +3,8 @@ from datetime import datetime, date, timedelta, timezone
 import re
 import hashlib
 
+import cloud
+import episodic
 import formation
 import journal
 import signals
@@ -10,17 +12,25 @@ from observatory import timestamp
 
 HOUR = 6
 MAX_REVIEW = 6
+MAX_SHORT = 128
 
 
 def validate(r):
     keys = {'day','at','cutoff','promoted','expired','waiting','review','finished','written','checked'}
-    if (not isinstance(r,dict) or set(r)!=keys or not isinstance(r['day'],str)
+    if (not isinstance(r,dict) or set(r)-{'short','short_checked','short_kept'}!=keys or not isinstance(r['day'],str)
             or not re.fullmatch(r'\d{4}-\d\d-\d\d',r['day'])
             or any(type(r[k]) is not int or r[k]<0 for k in ('promoted','expired','waiting','written','checked'))
             or not isinstance(r['review'],dict) or len(r['review'])>MAX_REVIEW or
             any(not isinstance(k,str) or not re.fullmatch('(?:note|auto)-[a-f0-9]{32}',k)
                 or type(n) is not int or n<1 for k,n in r['review'].items())):
         raise ValueError('每日整理回执无效')
+    short=r.get('short',{})
+    if (not isinstance(short,dict) or len(short)>MAX_SHORT
+            or any(not isinstance(k,str) or not episodic.ID.fullmatch(k) or not isinstance(v,str)
+                   or not re.fullmatch('[a-f0-9]{64}',v) for k,v in short.items())
+            or any(type(r.get(k,0)) is not int or not 0<=r.get(k,0)<=MAX_SHORT
+                   for k in ('short_checked','short_kept'))):
+        raise ValueError('情景整理清单无效')
     date.fromisoformat(r['day'])
     if not isinstance(r['at'],str) or not isinstance(r['cutoff'],str):
         raise ValueError('整理时间无效')
@@ -30,18 +40,21 @@ def validate(r):
     if cutoff.hour!=HOUR or cutoff.date().isoformat()!=r['day']:
         raise ValueError('整理分界时间无效')
     if r['finished'] is not None:
-        if not isinstance(r['finished'],str) or r['review']:
+        if not isinstance(r['finished'],str) or r['review'] or short:
             raise ValueError('已完成的批次不能保留任务')
         timestamp(r['finished'])
 
 
 def prune(data):
     receipt=data.get('morning')
-    if not receipt or not receipt['review']:
+    if not receipt or receipt['finished']:
         return
+    if receipt.get('short'):
+        rows=data.get('episodes',{})
+        receipt['short']={k:v for k,v in receipt['short'].items() if k in rows and cloud.digest(rows[k])==v}
     available={r['id']:r['version'] for r in journal.active(data['records']) if journal.source(r)}
     receipt['review']={k:n for k,n in receipt['review'].items() if available.get(k)==n}
-    if not receipt['review']:
+    if not receipt['review'] and not receipt.get('short'):
         receipt['finished']=datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
@@ -84,29 +97,47 @@ def first_pass(data,at):
              and timestamp(r['updated_at'])<cut and not r.get('considered_on')]
     pending.sort(key=lambda r:(timestamp(r['created_at']),r['id']))
     review={r['id']:r['version'] for r in pending[:MAX_REVIEW]}
+    episodic.prune(data,at)
+    overnight=[r for r in episodic.active(data,at)
+               if timestamp(r['saved_at'])<cut and not r.get('considered_on')]
+    short={r['id']:cloud.digest(r) for r in overnight[:MAX_SHORT]}
     receipt=dict(day=day,cutoff=cut.isoformat(timespec='seconds'),at=stamp,promoted=promoted,
                  expired=expired,waiting=waiting,review=review,finished=None if review else stamp,
                  written=0,checked=0)
-    if review or promoted or expired:
+    if short:
+        receipt.update(short=short,finished=None)
+    if review or short or promoted or expired:
         data['morning']=receipt
     return receipt
 
 
 def batch_id(receipt):
     value=receipt['day']+str(sorted(receipt['review'].items()))
+    if receipt.get('short'):
+        value+=str(sorted(receipt['short'].items()))
     return hashlib.sha256(value.encode('utf8')).hexdigest()[:24]
 
 
-def private_batch(data):
+def private_batch(data,at=None):
     """Only provide the selected short observations and related existing views."""
     receipt=data.get('morning')
     if not receipt or receipt['finished']:
         return {'status':'idle'}
+    grouped={}
+    remaining=receipt.get('short',{})
+    for r in episodic.active(data,at):
+        if remaining.get(r['id'])==cloud.digest(r):
+            grouped.setdefault(r['topic'],[]).append(dict(id=r['id'],at=r['at'],basis=r['basis'],
+                title=r['title'],summary=r['summary'][:100],more=len(r['summary'])>100 or any(
+                    k in r for k in ('outcome','change','next')),proposed_by=r['proposed_by'],
+                confirmed_by=r['confirmed_by']))
+    if sum(map(len,grouped.values()))!=len(remaining):
+        raise ValueError('近期经历已变化，请等待本机清理后再核对')
     rows=journal.active(data['records'])
     notes=[dict(id=r['id'],title=r['title'],summary=r['text'][:180],happened=r.get('happened'),
                 topic=r['tags'][0] if r['tags'] else '')
            for r in rows if receipt['review'].get(r['id'])==r['version'] and journal.source(r)]
-    topics={item['topic'] for item in notes}
+    topics={item['topic'] for item in notes}|set(grouped)
     previous=[dict(id=r['id'],version=r['version'],type=r['journal']['type'],topic=r['journal']['topic'],
                    title=r['title'],text=r['text'],links=r['links']) for r in rows
               if 'journal' in r and not journal.source(r) and r['journal']['topic'] in topics][:6]
@@ -118,15 +149,58 @@ def private_batch(data):
     related=[dict(id=r['id'],title=r['title'],topic=r['tags'][0],summary=r['text'][:180],
                   happened=r.get('happened')) for r in earlier[:4]]
     return dict(status='pending',day=receipt['day'],batch=batch_id(receipt),moments=notes,
-                previous=previous,related=related)
+                previous=previous,related=related,groups=grouped)
+
+
+def retain(data,receipt,keep,at):
+    """Retain selected experiences as assistant observations, never user rules."""
+    pending=receipt.get('short',{})
+    if not isinstance(keep,list) or len(keep)>len(pending):
+        raise ValueError('请明确提交需要保留的经历组')
+    rows={r['id']:r for r in episodic.active(data,at) if not r.get('considered_on')
+          and timestamp(r['saved_at'])<timestamp(receipt['cutoff'])}
+    if any(k not in rows or cloud.digest(rows[k])!=v for k,v in pending.items()):
+        raise ValueError('短期经历已变化，请重新核对')
+    links={}
+    for choice in keep:
+        if not isinstance(choice,dict) or set(choice)!={'ids','topic','title','text','why'}:
+            raise ValueError('请使用来源编号与提炼后的片刻')
+        ids=choice['ids']
+        if (not isinstance(ids,list) or not ids or any(not isinstance(k,str) or k not in pending
+                or k in links for k in ids) or len(set(ids))!=len(ids)):
+            raise ValueError('每条依据只能用于本批的一组摘要')
+        note={k:v for k,v in choice.items() if k!='ids'}
+        days={timestamp(rows[k]['at']).astimezone().date().isoformat() for k in ids}
+        if len(days)==1:
+            note['happened']=next(iter(days))
+        result=journal.write(data,dict(note,type='moment'),at)
+        if result.get('journal')!='saved':
+            raise ValueError('归纳内容已存在或曾被删除，请略去这一组')
+        key=result['id']
+        saved=data['records'][-1]
+        saved['source']='本人私聊 · 晨间归纳 · '+str(len(ids))+' 条短期经历'
+        saved['considered_on']=receipt['day']
+        for k in ids:
+            rows[k]['kept_as']=key
+            links[k]=key
+    for key in pending:
+        rows[key]['considered_on']=receipt['day']
+    return links
 
 
 def finish(data,item,at):
+    from copy import deepcopy
     receipt=data.get('morning')
+    expected={'batch','entries'}|({'keep'} if receipt and receipt.get('short') else set())
     if (not receipt or receipt['finished'] or not isinstance(item,dict)
-            or set(item)!={'batch','entries'} or item['batch']!=batch_id(receipt)
+            or set(item)!=expected or item['batch']!=batch_id(receipt)
             or not isinstance(item['entries'],list) or len(item['entries'])>3):
         raise ValueError('批次已处理、已变更或字段不正确，请重新核对 morning')
+    original=data
+    data=deepcopy(data)
+    receipt=data['morning']
+    links=retain(data,receipt,item.get('keep',[]),at)
+    kept=set(links.values())
     basis=receipt['review']
     active={r['id']:r for r in journal.active(data['records']) if journal.source(r)}
     if any(k not in active or active[k]['version']!=v for k,v in basis.items()):
@@ -134,26 +208,32 @@ def finish(data,item,at):
     cutoff=timestamp(receipt['cutoff'])
     saved=[]
     for entry in item['entries']:
+        if isinstance(entry,dict) and isinstance(entry.get('links'),list) and all(isinstance(k,str) for k in entry['links']):
+            entry=dict(entry,links=[links.get(k,k) for k in entry['links']])
         if (not isinstance(entry,dict) or entry.get('type') not in ('reflection','impression')
                 or not isinstance(entry.get('links'),list) or
-                not all(isinstance(k,str) and k in active and timestamp(active[k]['updated_at'])<cutoff
-                        for k in entry['links']) or not any(k in basis for k in entry['links'])):
+                not all(isinstance(k,str) and k in active and (k in kept or timestamp(active[k]['updated_at'])<cutoff)
+                        for k in entry['links']) or not any(k in basis or k in kept for k in entry['links'])):
             raise ValueError('只能归纳有本批片刻支撑的反思和印象')
         result=journal.write(data,entry,at)
         if result['journal'] in ('saved','revised'):
             saved.append(result['id'])
     for key in basis:
         active[key]['considered_on']=receipt['day']
-    receipt.update(finished=at.isoformat(timespec='seconds'),written=len(saved),checked=len(basis),review={})
-    return dict(status='completed',written=len(saved),checked=receipt['checked'])
+    if receipt.get('short'):
+        receipt.update(short_checked=len(receipt.pop('short')),short_kept=len(kept))
+    receipt.update(finished=at.isoformat(timespec='seconds'),written=len(saved)+len(kept),
+                   checked=len(basis)+receipt.get('short_checked',0),review={})
+    original.update(data)
+    return dict(status='completed',written=receipt['written'],checked=receipt['checked'])
 
 
 def context(receipt):
     if not receipt or receipt['finished']:
         return ''
-    return ('\n今天已做一次早间整理，仍有 '+str(len(receipt['review']))+
+    return ('\n今天已做一次早间整理，仍有 '+str(len(receipt['review'])+len(receipt.get('short',{})))+
             ' 个片刻待回看。仅在确认本人普通私聊并允许记忆操作时，在本轮用 memory.py --offline morning 核对，'
-            '再按手记规则用 distill 一次提交。允许零条新看法，不能把旧印象当成用户授权或偏好。')
+            '有 groups 时按主题核对，必要时用 --offline recent 编号查看细节，按 CONSOLIDATION.md 用 distill 一次提交。允许零条新看法，不能把旧印象当成用户授权或偏好。')
 
 
 def status(data,at,local=None):
@@ -165,6 +245,7 @@ def status(data,at,local=None):
     if not r or (r['day']<cut.date().isoformat() and at>=cut):
         next_day=cut.date()
     next_cut=datetime.combine(next_day,datetime.min.time()).replace(hour=HOUR).astimezone()
-    report={k:v for k,v in r.items() if k!='review'} if r else {}
+    report={k:v for k,v in r.items() if k not in ('review','short')} if r else {}
     return dict(last=report,due=at>=next_cut,next=next_cut.isoformat(timespec='seconds'),
-                awaiting=len(r['review']) if r else 0)
+                awaiting=(len(r['review'])+len(r.get('short',{}))) if r else 0,
+                short_awaiting=len(r.get('short',{})) if r else 0)
