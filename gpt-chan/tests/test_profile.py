@@ -59,6 +59,30 @@ class ProfileTests(unittest.TestCase):
         for line in lines + dialogue:
             self.assertTrue(valid(line), line)
 
+    def test_bilingual_guidance_survives_profile_upgrade(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / 'references/interaction/conversation.md').read_text('utf8')
+        skill = (root / 'SKILL.md').read_text('utf8')
+        self.home.mkdir()
+        previous = ('before\n' + profile.BEGIN + '\nold policy\n' + profile.END + '\nafter\n').encode()
+        self.file.write_bytes(previous)
+        self.assertTrue(self.configure())
+        edited = self.file.read_text('utf8')
+        self.assertTrue(edited.startswith('before\n'))
+        self.assertTrue(edited.endswith('after\n'))
+        self.assertNotIn('old policy', edited)
+        self.assertEqual(self.backups()[0].read_bytes(), previous)
+        self.assertFalse(self.configure())
+        for text in (edited, guide, skill):
+            self.assertIn('30–40%', text)
+            self.assertIn('完整英文句子', text)
+            self.assertIn('允许半句', text)
+        for rule in ('不默认逐句翻译', '不要求重说', '不自动开启练习', '可全中文', '默认纯中文'):
+            self.assertIn(rule, edited)
+        for anchor in ('标点与语言', '英语交流与纠错'):
+            self.assertIn('## ' + anchor, guide)
+            self.assertIn('conversation.md#' + anchor, skill)
+
     def test_markdown_review_paths_for_both_platforms(self):
         for path, absolute in (
             (PureWindowsPath("D:/资料 (x)#%[1]/AGENTS.md"), "D:/"),
