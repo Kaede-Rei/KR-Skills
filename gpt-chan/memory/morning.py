@@ -110,7 +110,15 @@ def private_batch(data):
     previous=[dict(id=r['id'],version=r['version'],type=r['journal']['type'],topic=r['journal']['topic'],
                    title=r['title'],text=r['text'],links=r['links']) for r in rows
               if 'journal' in r and not journal.source(r) and r['journal']['topic'] in topics][:6]
-    return dict(status='pending',day=receipt['day'],batch=batch_id(receipt),moments=notes,previous=previous)
+    # Reconsider a few older, related events across mornings, never the full library.
+    earlier=[r for r in rows if journal.source(r) and r.get('considered_on')
+             and r['id'] not in receipt['review'] and r['tags'] and r['tags'][0] in topics
+             and timestamp(r['updated_at'])<timestamp(receipt['cutoff'])]
+    earlier.sort(key=lambda r:(r['considered_on'],timestamp(r['created_at'])),reverse=True)
+    related=[dict(id=r['id'],title=r['title'],topic=r['tags'][0],summary=r['text'][:180],
+                  happened=r.get('happened')) for r in earlier[:4]]
+    return dict(status='pending',day=receipt['day'],batch=batch_id(receipt),moments=notes,
+                previous=previous,related=related)
 
 
 def finish(data,item,at):
@@ -123,10 +131,13 @@ def finish(data,item,at):
     active={r['id']:r for r in journal.active(data['records']) if journal.source(r)}
     if any(k not in active or active[k]['version']!=v for k,v in basis.items()):
         raise ValueError('片刻已更新，请重新核对')
+    cutoff=timestamp(receipt['cutoff'])
     saved=[]
     for entry in item['entries']:
         if (not isinstance(entry,dict) or entry.get('type') not in ('reflection','impression')
-                or not isinstance(entry.get('links'),list) or not any(k in basis for k in entry['links'])):
+                or not isinstance(entry.get('links'),list) or
+                not all(isinstance(k,str) and k in active and timestamp(active[k]['updated_at'])<cutoff
+                        for k in entry['links']) or not any(k in basis for k in entry['links'])):
             raise ValueError('只能归纳有本批片刻支撑的反思和印象')
         result=journal.write(data,entry,at)
         if result['journal'] in ('saved','revised'):

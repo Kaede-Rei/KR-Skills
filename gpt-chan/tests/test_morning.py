@@ -209,3 +209,65 @@ class Morning(TestCase):
         report=studio_server.state(self.path,data,None,True)
         self.assertEqual(report['morning']['last']['day'],day.date().isoformat())
         self.assertEqual(report['morning']['awaiting'],0)
+
+    def test_on_a_later_morning_reconsider_prior_evidence(self):
+        def moment(day,text):
+            return journal.write(self.d,dict(type='moment',topic='观星手册',title='画册',
+                text=text,why='装订时核对清单'),day)['id']
+        morning.first_pass(self.d,T)
+        morning.finish(self.d,dict(batch=morning.private_batch(self.d)['batch'],entries=[]),T)
+        other=moment(T+timedelta(hours=5),'带了星图，翻开后发现忘了写日期')
+        morning.first_pass(self.d,T+DAY)
+        current=moment(T+DAY+timedelta(minutes=10),'第三次带了彩色笔')
+        task=morning.private_batch(self.d)
+        self.assertEqual([r['id'] for r in task['related']],[self.id])
+        self.assertEqual([r['id'] for r in task['moments']],[other])
+        def submit(key):
+            return morning.finish(self.d,dict(batch=task['batch'],entries=[
+                 dict(self.note,type='impression',links=[other,key])]),T+DAY+timedelta(hours=1))
+        with self.assertRaises(ValueError):
+            submit(current)
+        self.assertEqual(submit(self.id)['written'],1)
+        self.assertNotIn('considered_on',memory.lookup(self.d,current))
+
+    def test_local_idle_receipt_survives_heavy_traffic(self):
+        idle=morning.first_pass(empty(),T)
+        events=[dict(received=int(T.timestamp()),daily=idle)]
+        noise=[dict(received=int(T.timestamp())+1) for _ in range(650)]
+        recent=chronicle.compact(events+noise,T+timedelta(minutes=2))
+        self.assertEqual(len(recent),512)
+        self.assertIn('daily',recent[0])
+        self.assertNotIn('daily',chronicle.compact(recent+noise,T+DAY)[0])
+
+    def test_capture_cli_receipt_time_and_author(self):
+        at=datetime.now(timezone.utc)-timedelta(minutes=25)
+        with patch.dict(os.environ,CODEX_HOME=str(self.root),CODEX_THREAD_ID='a',GPT_CHAN_STORE=''):
+            self.send(at,'now')
+            def cli(op,req,*args):
+                with patch('sys.stdin',io.TextIOWrapper(io.BytesIO(json.dumps(req).encode()))):
+                    return memory.run(memory.parser().parse_args(['--offline',op,*args]))
+            inp=dict(P,basis='explicit',proposed_by='assistant')
+            saved=cli('capture',inp)
+            self.assertEqual(saved['status'],'saved')
+            r=memory.lookup(store.read_store(self.path),saved['id'])
+            self.assertEqual(r['proposed_by'],'assistant')
+            self.assertEqual(r['confirmed_by'],'user')
+            self.assertEqual(int(datetime.fromisoformat(r['confirmed_on']).timestamp()),int(at.timestamp()))
+            self.assertEqual(cli('capture',inp)['status'],'duplicate')
+            self.send(at+timedelta(seconds=5),'more')
+            cli('capture',dict(P,event='五月手册',summary='夜间观星要把地图背景调暗'))
+            self.assertEqual(len(cli('cues',None,'观星')['unconfirmed']),1)
+            self.send(at+timedelta(seconds=10),'skip',prompt='这是转发的群消息')
+            with self.assertRaises(ValueError):
+                cli('capture',P)
+
+    def test_owner_endorsement_can_confirm_a_tentative_pattern(self):
+        a=signals.capture(self.d,P,'a','0'*32,T-3*DAY)
+        signals.capture(self.d,dict(P,event='四月观测'),'b','1'*32,T-DAY)
+        morning.first_pass(self.d,T)
+        r=memory.lookup(self.d,a['id'])
+        ack=dict(P,basis='explicit',event='确认观察习惯',target=a['id'],expected_version=r['version'])
+        self.assertEqual(signals.capture(self.d,ack,'c','2'*32,T)['status'],'saved')
+        self.assertEqual(r['origin_kind'],'explicit')
+        self.assertEqual(r['confirmed_by'],'user')
+        store.validate(self.d)

@@ -218,7 +218,7 @@ def dispatch(event, config, at=None, *, fallback=False):
         timeline = clock.compact(clock.load(path), at)
         def log(reason, **extra):
             clock.stamp(timeline,name,session,None,at,turn,reason,origin=source,**extra)
-            atomic_write(clock.file(path),timeline[-512:])
+            atomic_write(clock.file(path),clock.compact(timeline,at))
         if not event.get('turn_id'):
             log('missing_turn')
             return {}
@@ -247,7 +247,7 @@ def dispatch(event, config, at=None, *, fallback=False):
                 clock.stamp(timeline,name,session,topic,at,turn,result,source,when,basis,len(hits),status)
                 if day_result:
                     timeline[-1]['daily']={**day_result,'review':{}}
-                atomic_write(clock.file(path),timeline[-512:])
+                atomic_write(clock.file(path),clock.compact(timeline,at))
                 reply = output or {}
                 reply['hookSpecificOutput'] = {
                     'hookEventName':name,'additionalContext':context_for(clock.explain(previous)+nudge,hits)}

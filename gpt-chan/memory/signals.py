@@ -12,7 +12,7 @@ LIMIT = 8
 KINDS = ('preference','episode','project')
 
 
-def current_event(path, sid, now):
+def current_receipt(path, sid, now):
     # Same window only. Do not borrow evidence from an older allowed turn.
     last = next((r for r in reversed(chronicle.load(path))
                  if r['session']==chronicle.fingerprint(sid) and r['event']=='UserPromptSubmit'), None)
@@ -20,7 +20,11 @@ def current_event(path, sid, now):
             or last['result'] in ('stale','conflict','time_only')
             or not 0<=now.timestamp()-last['time']<21600):
         raise ValueError('缺少本窗口可用的本人消息回执')
-    return last['turn'][:32]
+    return last
+
+
+def current_event(path, sid, now):
+    return current_receipt(path,sid,now)['turn'][:32]
 
 
 def validate_marks(marks):
@@ -81,13 +85,13 @@ def activate(data,row,preview,mode,at,author):
         row.pop(k,None)
     row['reinforcements']=0
     if row['confirmed_by']=='user':
-        row['confirmed_on']=stamp
+        row['confirmed_on']=row['evidence'][-1]['at']
     if preview.get('happened'):
         row['happened']=preview['happened']
     data.get('_previews',{}).pop(row['id'],None)
 
 
-def capture(data, input_, session, turn, at):
+def capture(data, input_, session, turn, at, *, observed=None):
     """Interpretation is supplied by the main assistant, evidence limits are local."""
     allowed={'title','summary','topic','kind','event','basis','proposed_by','target','expected_version','happened'}
     if not isinstance(input_,dict) or set(input_)-allowed:
@@ -97,7 +101,8 @@ def capture(data, input_, session, turn, at):
     kind,mode,author=(input_.get(k) for k in ('kind','basis','proposed_by'))
     if (kind not in KINDS or mode not in ('pattern','explicit','correction','milestone') or
             (mode=='milestone' and (kind!='episode' or author not in ('both','user'))) or
-            (mode!='milestone' and (author!='user' or kind=='episode')) or
+            (mode!='milestone' and (author not in ('user','assistant','both') or kind=='episode')) or
+            (mode in ('pattern','correction') and author!='user') or
             (mode=='pattern' and kind!='preference')):
         raise ValueError('不能用助手猜测代替用户陈述，片刻与印象请写入手记')
     p.update(kind=kind,proposed_by=author)
@@ -108,7 +113,8 @@ def capture(data, input_, session, turn, at):
             raise ValueError('请核对事件日期')
         p['happened']=when
     stamp=at.isoformat(timespec='seconds')
-    mark=dict(event=learn._digest(journal.norm(event)),turn=turn,at=stamp)
+    mark=dict(event=learn._digest(journal.norm(event)),turn=turn,
+              at=observed.isoformat(timespec='seconds') if observed else stamp)
     validate_marks([mark])
     target=input_.get('target')
     if mode=='correction' and not target:
@@ -145,7 +151,9 @@ def capture(data, input_, session, turn, at):
     marks=r.get('evidence',[])
     if any(m['turn']==turn or m['event']==mark['event'] for m in marks):
         return {'status':'duplicate','id':key}
-    if not is_pending and mode!='correction':
+    endorsement=(target and not is_pending and mode=='explicit' and r.get('origin_kind')=='pattern'
+                 and r.get('confirmed_by')!='user' and not r.get('facts'))
+    if not is_pending and mode!='correction' and not endorsement:
         if (not target or mode!='pattern' or r.get('origin_kind') not in ('pattern','explicit','correction')
                 or not independent(marks[-1:]+[mark]) or not reinforce(r,stamp)):
             return {'status':'duplicate','id':key}
@@ -155,7 +163,8 @@ def capture(data, input_, session, turn, at):
         raise ValueError('请用 remember 按版本修正含历史来源的记录，保留原有归属')
     r['evidence']=([mark] if mode=='correction' else (marks+[mark])[-LIMIT:])
     if mode=='pattern':
-        r.pop('proposal_only',None)
+        if r.pop('proposal_only',False):
+            r['created_at']=stamp
         if existing:
             r.update(version=r['version']+1,updated_at=stamp)
         data.setdefault('_previews',{})[key]=p

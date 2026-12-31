@@ -226,7 +226,7 @@ $('#detail').addEventListener('input',e=>{
 });
 
 function journalSheet(r){
- const j=r.journal,moments=r.links.map(k=>all.find(x=>x.id===k&&(x.journal||x.origin_kind==='milestone')));
+ const j=r.journal,moments=r.links.map(k=>all.find(x=>x.id===k&&!x.pending));
  const linked=all.filter(x=>x.journal&&x.links.includes(r.id));
  const refs=(j.type==='moment'?linked:moments);
  const pieces=refs.map(linkToRecord).join('');
@@ -247,7 +247,7 @@ function sheet(r){
  const record=r.preview||r;
  let events=[];
  if(r.considered_on)events.push([r.considered_on,'晨间回看','整理时用作依据']);
- (r.evidence_dates||[]).forEach((t,i)=>events.push([t,'提炼依据 '+(i+1),'仅记录提炼时间，不保存对话原文']));
+ (r.evidence_dates||[]).forEach((t,i)=>events.push([t,'依据 '+(i+1),'消息或接收时间，不保存对话原文']));
  if(record.happened)events.push([record.happened,'事件发生','按记录中的时间精度显示']);
  events.push([r.created_at,r.pending||r.first_seen?'初次观察':'创建记录','仅说明记忆库的操作时间']);
  if(r.confirmed_on)events.push([r.confirmed_on,tag(r.confirmed_by)+'确认','来源独立记录','user']);

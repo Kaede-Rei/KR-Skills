@@ -273,7 +273,7 @@ def run(a):
                 events=chronicle.compact(chronicle.load(path),at)
                 chronicle.stamp(events,"Propose",chronicle.fingerprint(sid),None,at,
                                 chronicle.fingerprint("review",sid,now()),status,origin="manual")
-                atomic_write(chronicle.file(path),events[-512:])
+                atomic_write(chronicle.file(path),chronicle.compact(events,at))
                 return {"review":status,"revision":data["revision"]}
         if a.store or a.offline:
             raise ValueError("补充入口仅适用于当前配置的私聊库")
@@ -373,9 +373,11 @@ def run(a):
             elif cmd == "capture":
                 import signals,chronicle,formation
                 at=datetime.now(timezone.utc)
-                turn=signals.current_event(path,sid,at)
+                receipt=signals.current_receipt(path,sid,at)
+                turn=receipt['turn'][:32]
                 formation.expire(data,at)
-                result=signals.capture(data,entry,sid,turn,at)
+                result=signals.capture(data,entry,sid,turn,at,
+                                       observed=datetime.fromtimestamp(receipt['time'],timezone.utc))
                 if result["status"] in ("duplicate","ignored"):
                     return result
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
@@ -393,7 +395,7 @@ def run(a):
                 events=chronicle.compact(chronicle.load(path),at)
                 chronicle.stamp(events,"Capture",chronicle.fingerprint(sid),None,at,
                                 chronicle.fingerprint("capture",turn),result["status"],origin="manual")
-                atomic_write(chronicle.file(path),events[-512:])
+                atomic_write(chronicle.file(path),chronicle.compact(events,at))
         if (not a.offline and config.get("auto") is True
                 and (writing or cmd in ("list","recall","search","show")) and allow_auto()):
             try:

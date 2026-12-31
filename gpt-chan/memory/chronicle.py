@@ -96,7 +96,14 @@ def observation(event, at):
 
 def compact(events, at):
     cut = int(at.timestamp()) - 120 * 86400
-    return [e for e in events if e['received'] >= cut][-512:]
+    live = [e for e in events if e['received'] >= cut]
+    if len(live)>512 and not any('daily' in e for e in live[-512:]):
+        # Preserve today's local-only idle receipt even during very busy sessions.
+        day=at.astimezone().date().isoformat()
+        marker=next((e for e in reversed(live[:-512]) if e.get('daily',{}).get('day')==day),None)
+        if marker:
+            return [marker,*live[-511:]]
+    return live[-512:]
 
 
 def stamp(events, name, session, topic, at, turn, result, origin='hook', when=None,
