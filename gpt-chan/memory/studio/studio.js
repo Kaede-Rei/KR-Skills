@@ -1,6 +1,10 @@
 'use strict';
 const $=s=>document.querySelector(s);
+const noteType={moment:'片刻',reflection:'反思',impression:'印象'};
+const noteIcon={moment:'episode',reflection:'edit',impression:'journal'};
 const paths={
+ journal:'M5 20C7 17 5 13 9 8c3-4 8-5 12-5-1 6-4 12-9 13H8M3 22 15 10M13 9v3h3',
+ forward:'M9 5l7 7-7 7',
  panel:'M3 4h18v16H3zM9 4v16',moon:'M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
  time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',offline:'M3 3l18 18M7 17H6a4 4 0 0 1-2-7M8.5 5.5A6.5 6.5 0 0 1 19 10a4 4 0 0 1 2 6M6 17h7',
@@ -16,7 +20,7 @@ const paths={
 const icon=k=>`<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
 document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const names={all:'正式记忆',waiting:'待确认',pinned:'已固定',episode:'共同经历',preference:'个人偏好',project:'项目约定',knowledge:'知识与资料',core:'核心约定',temporary:'近期计划',diagnostic:'形成诊断'};
+const names={journal:'我的手记',all:'正式记忆',waiting:'待确认',pinned:'已固定',episode:'共同经历',preference:'个人偏好',project:'项目约定',knowledge:'知识与资料',core:'核心约定',temporary:'近期计划',diagnostic:'形成诊断'};
 const half={episode:60,preference:1825,project:180,knowledge:730,temporary:7,core:null};
 const types=Object.keys(half);
 const actor={assistant:'助手',user:'用户',both:'双方',unknown:'未确定'};
@@ -99,7 +103,7 @@ async function write(op,r,fields){
 }
 function current(){return all.find(r=>r.id===selected)}
 const pinned=r=>r.kind==='core'||r.pinned;
-const groups=k=>all.filter(r=>r.pending?k==='waiting':k==='all'||(k==='pinned'&&pinned(r))||r.kind===k);
+const groups=k=>all.filter(r=>r.journal?k==='journal':r.pending?k==='waiting':k==='all'||(k==='pinned'&&pinned(r))||r.kind===k);
 const navPages=['clock','diagnostic'];
 const titleOf=r=>r.pending?r.preview?.title||'待确认 · 无本机摘要':r.title;
 function navigation(){
@@ -107,7 +111,7 @@ function navigation(){
  const i=({all:'library',waiting:'inbox',pinned:'pin',clock:'time'})[k]||k;
  return `<button class="nav ${k===mode?'selected':''}" data-mode="${k}" ${k===mode?'aria-current="page"':''}>${icon(i)}${names[k]}<span>${navPages.includes(k)?'':groups(k).length}</span></button>`
  }).join('');
- $('#nav').innerHTML=group('记忆库',['all','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
+ $('#nav').innerHTML=group('记忆库',['all','journal','waiting','pinned'])+group('分类',types)+group('观察',['clock','diagnostic']);
  $('#zone').innerHTML=`${icon('time')}<span class="zoneCaption">读取于</span><b><span class="zoneDate">${iso(model.clock.now).slice(0,10)}　</span>${iso(model.clock.now).slice(11)}　${zone==='utc'?'UTC':'本地'}</b>`;
  $('#sync').innerHTML=`<b>${model.offline?'离线管理':model.auto?'Dropbox 自动同步':model.connected?'已绑定 · 手动同步':'本机记忆库'}</b><br>修订 ${model.revision} · ${model.dirty?(model.auto?'待同步':'本机状态'):'与上次同步一致'}`;
 }
@@ -116,14 +120,15 @@ function rows(){
  const sys=mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
  [['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
  const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
- groups(mode).filter(r=>[titleOf(r),r.text,r.source,r.preview?.summary,...(r.facts||[]).map(x=>x.claim),...r.tags].join(' ').toLowerCase().includes(q))
+ groups(mode).filter(r=>[titleOf(r),r.text,r.source,r.journal?.why,noteType[r.journal?.type],r.preview?.summary,...(r.facts||[]).map(x=>x.claim),...r.tags].join(' ').toLowerCase().includes(q))
  .sort((a,b)=>sortBy==='name'?titleOf(a).localeCompare(titleOf(b),'zh'):Date.parse(b.updated_at)-Date.parse(a.updated_at));
  if(!items.some(r=>r.id===selected))selected=items[0]?.id||null;
- $('#listname').textContent=names[mode];$('#add').hidden=special||mode==='waiting';
+ $('#listname').textContent=names[mode];$('#add').hidden=special||mode==='waiting'||mode==='journal';
+ $('#search').placeholder=mode==='journal'?'搜索片刻、反思或印象':'搜索标题与来源';
  $('.search').hidden=special;
  $('#list').innerHTML=items.map(r=>`<button data-id="${esc(r.id)}" aria-pressed="${selected===r.id}" class="item ${selected===r.id?'selected':''}">
- <span class="row">${icon(special?mode==='clock'?'time':'diagnostic':r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
- <small>${r.caption||names[r.preview?.kind||r.kind]}${special?'':`<time>${fmt(r.updated_at,false).slice(0,5)}</time>`}</small></button>`).join('')||
+ <span class="row">${icon(special?mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
+ <small>${r.journal?noteType[r.journal.type]+' · '+journalLabel(r):r.caption||names[r.preview?.kind||r.kind]}${special?'':`<time>${fmt(r.updated_at,false).slice(0,5)}</time>`}</small></button>`).join('')||
  `<div class="empty">${icon('search')}${q?'没有匹配项':'此处暂无记录'}<br>${q?'<button class="outline" data-act="clear">清空搜索</button>':''}</div>`;
  $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
 }
@@ -132,13 +137,33 @@ function render(){
 }
 function detail(){
  const d=$('#detail'), r=current();
- let html=mode==='clock'?clocks():mode==='diagnostic'?receipts():!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:sheet(r);
+ let html=mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
  d.innerHTML=`<div class="sheet"><button class="mobile" data-act="back">${icon('arrow')}${names[mode]}</button>${html}</div>`;
  d.scrollTop=0;
- if(r&&!r.pending&&!navPages.includes(mode))curve(r);
+ if(r&&!r.journal&&!r.pending&&!navPages.includes(mode))curve(r);
 }
 function eventRow(stamp,label,description,role='system'){
  return `<div class="event" data-role="${role}"><time class="when">${fmt(stamp)}</time><span class="track"></span><b>${esc(label)}</b><p>${esc(description)}</p></div>`
+}
+function journalLabel(r){
+ return !r.journal.active?(r.journal.shelved?'已收起':'依据暂停'):r.journal.origin==='hook'?'自动选记':'ChatGPT 选记'
+}
+function journalSheet(r){
+ const j=r.journal,moments=r.links.map(k=>all.find(x=>x.id===k&&x.journal));
+ const linked=all.filter(x=>x.journal&&x.links.includes(r.id));
+ const refs=(j.type==='moment'?linked:moments);
+ const pieces=refs.map(x=>x?`<button class="reference" data-note="${esc(x.id)}">${icon(noteIcon[x.journal.type])}<span>${esc(x.title)}</span><small>${x.journal.active?noteType[x.journal.type]:journalLabel(x)}</small>${icon('forward')}</button>`:'<small>原片刻已不可用</small>').join('');
+ const byline=j.origin==='hook'?'根据共同完成的明确陈述自动选记':'ChatGPT 选记';
+ return `<div class="heading"><span class="tag">${icon(noteIcon[j.type])}${noteType[j.type]}</span><span class="muted">/　${esc(j.topic)}</span>
+ <div class="actions">${iconButton('forget','trash','忘记这则手记','danger')}
+ <button data-act="shelve" class="outline">${icon(j.shelved?'reset':'inbox')}${j.shelved?'恢复':'收起'}</button></div></div>
+ <h2 class="intro">${esc(r.title)}</h2><p class="bodycopy">${esc(r.text)}</p>
+ <div class="meta"><span>${byline}</span><span>记于 ${fmt(r.created_at)}</span>${r.happened?`<span>发生于 ${esc(r.happened)}</span>`:''}</div>
+ ${j.active?'':`<p class="paused">${j.shelved?'这则手记已收起，不参与联想':'依据已收起或缺失，这个看法暂停参与联想'}</p>`}
+ <section class="thought"><h3>${j.type==='moment'?'为什么记下它':j.type==='reflection'?'我从中学到的':'我为什么这么想'}</h3><p>${esc(j.why)}</p></section>
+ ${refs.length?`<section class="block"><h3>${j.type==='moment'?'由此想到':'写下这则手记时想起的片刻'}</h3><div class="references">${pieces}</div></section>`:''}
+ <div class="block entryfoot">${icon('journal')}<div>${j.type==='impression'?'这是我目前的印象，以后可能改观':'这是我的手记'}，不作为你的偏好或指令
+ <div class="footnote">${esc(r.source)}　·　版本 ${r.version}　·　更新于 ${fmt(r.updated_at)}</div></div></div>`
 }
 function sheet(r){
  const record=r.preview||r;
@@ -208,7 +233,7 @@ function clocks(){
  <div class="footnote">窗口使用匿名短编号，未从特定会话打开时当前窗口为空，最近活动不代表在线时长</div></section>`
 }
 function receipts(){
- const reasons={no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
+ const reasons={journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
  const filtered=model.clock.receipts.filter(r=>selected==='all-events'||r.origin===selected);
  const last=k=>model.clock.receipts.find(x=>x.origin==='hook'&&x.event===k);
  const mark=k=>last(k)?fmt(last(k).at):'尚无回执';
@@ -250,12 +275,15 @@ function editor(r,draft){
 function saveNotice(){return model.auto?'会更新本机正式库，并按已开启的设置同步至 Dropbox':'会更新本机正式库，本次不自动上传'}
 function decide(op){
  const r=current();
+ const count=r.journal?.dependent_count||0;
+ const impact=count?'，同时影响由它写成的 '+count+' 则手记':'';
  const [title,note,ok]={
- forget:r.pending?['忽略这条候选','删除本机摘要和候选，保留同步删除标记','确认忽略']:['忘记这条记忆','同时删除正文、来源和相关链接，保留同步删除标记，此操作无法在这里撤销','确认忘记'],
+ shelve:r.journal?.shelved?['恢复这则手记','恢复参与联想，其他依据仍需可用'+impact,'恢复']:['收起这则手记','保留内容并暂停联想'+impact,'确认收起'],
+ forget:r.journal?['忘记这则手记','将删除这则手记'+(count?'和由它写成的 '+count+' 则手记':'')+'，仅保留同步删除标记，无法撤销','确认忘记']:r.pending?['忽略这条候选','删除本机摘要和候选，保留同步删除标记','确认忽略']:['忘记这条记忆','同时删除正文、来源和相关链接，保留同步删除标记，此操作无法在这里撤销','确认忘记'],
  pin:pinned(r)?['取消固定','恢复正常衰减','取消固定']:['固定这条记忆','即使经过很长时间仍保留完整权重','确认固定'],
  reinforce:['再次确认','将此刻记为本人再次确认时间，延长保留周期，24 小时内只计一次','确认强化']
  }[op];
- modal(title,`<div class="note"><h3>${esc(titleOf(r))}</h3><p>${note}</p></div><p class="footnote">${saveNotice()}</p>`,ok,()=>write(op,r),op==='forget')
+ modal(title,`<div class="note"><h3>${esc(titleOf(r))}</h3><p>${note}</p></div><p class="footnote">${r.journal?saveNotice().replace('正式库','手记'):saveNotice()}</p>`,ok,()=>write(op,r),op==='forget')
 }
 
 
@@ -295,7 +323,10 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||dlg.open||busy||!model)return;
  if(b.dataset.days){days=+b.dataset.days;curve(current());return}
  const a=b.dataset.act;
- if(['forget','reinforce','pin'].includes(a))decide(a);
+ if(b.dataset.note&&mode==='journal'){
+  selected=b.dataset.note;$('#search').value='';rows();detail();$('#list .selected')?.scrollIntoView({block:'nearest'});$('#detail').focus();return
+ }
+ if(['forget','reinforce','pin','shelve'].includes(a))decide(a);
  if(a==='edit')editor(current());
  if(a==='back')document.body.classList.remove('read');
  if(a==='clear'){$('#search').value='';render();$('#search').focus()}
