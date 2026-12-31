@@ -1,4 +1,4 @@
-"""Single owner, single App Folder snapshot. No credentials or old text in merge metadata."""
+"""Single owner, private Dropbox App Folder. No credentials or old text in merge metadata."""
 from copy import deepcopy
 import hashlib
 import json
@@ -95,7 +95,8 @@ def restore(data, backend):
         raise SyncError("未找到带版本号的远端快照，未创建新文件")
     _validate_snapshot(doc)
     restored = deepcopy(doc)
-    restored["_sync"] = _sync_state(restored, backend.account, rev)
+    import delta
+    restored["_sync"] = delta.receipt(backend,restored,rev)
     validate({**data, **restored})
     data.update(restored)
     return {"status": "restored", "remote_rev": rev, "count": len(data["records"])}
@@ -107,6 +108,10 @@ def synchronize(data, backend, resolutions=None, expected=None):
     state = data.get("_sync", {})
     if state and state["account"] != backend.account:
         raise SyncError("已绑定其他账户或应用，未上传")
+    import delta
+    segmented=getattr(backend,'segmented',False) is True
+    if segmented:
+        backend.local=data
     for _ in range(3):
         doc, rev = backend.read()
         if rev is None:
@@ -128,14 +133,21 @@ def synchronize(data, backend, resolutions=None, expected=None):
             import morning
             morning.prune(combined)
         _validate_snapshot(combined)
-        if combined != doc or not rev:
+        if combined != doc or not rev or (segmented and backend.rewrite):
             try:
                 rev = backend.write(combined, rev)
             except Changed:
                 continue
         data.update(combined)
-        data["_sync"] = _sync_state(combined, backend.account, rev)
-        return {"status": "synced", "remote_rev": rev, "count": len(data["records"])}
+        data["_sync"] = delta.receipt(backend,combined,rev)
+        result={"status": "synced", "remote_rev": rev, "count": len(data["records"])}
+        if segmented and backend.index is not None:
+            try:
+                delta.collect(backend)
+            except Exception:
+                backend.stats['cleanup_pending']='unknown'
+            result.update(protocol=3,files=data['_sync']['files'],transfer=backend.stats)
+        return result
     raise SyncError("远端正在更新，本机修改保持待同步")
 
 
@@ -211,10 +223,13 @@ def check(path, *, measure=False):
         return {"status": "check_failed"}
     notes = sum("journal" in r for r in doc["records"])
     candidates = sum(r.get("auto_state") == "candidate" for r in doc["records"])
+    layout={}
+    if getattr(backend,'segmented',False) is True and backend.index is not None:
+        layout=dict(protocol=3,files=len(backend.index['files']))
     if measure:
-        return {"status": "valid", "remote_bytes": backend.downloaded_bytes,
+        return {"status": "valid", "remote_bytes": backend.downloaded_bytes, **layout,
                 "matches_local": path.exists() and entries(data)==entries(doc) and data.get('morning')==doc.get('morning')}
-    return {"status": "valid", "schema": 2, "remote_rev": rev,
+    return {"status": "valid", "schema": 2, "remote_rev": rev, **layout,
             "count": len(doc["records"]) - candidates - notes, "candidates": candidates, **({"journal":notes} if notes else {}),
             "tombstones": len(doc["tombstones"])}
 
@@ -271,6 +286,9 @@ def connect(app_key, path, state, browser=False):
 
 
 class Dropbox:
+    segmented = True
+    index = None
+    rewrite = False
     def __init__(self, config, *, read_only=False):
         import dropbox
         self.sdk = dropbox
@@ -289,27 +307,9 @@ class Dropbox:
                                       timeout=8, max_retries_on_error=0, max_retries_on_rate_limit=0)
 
     def read(self):
-        try:
-            meta, response = self.client.files_download(REMOTE)
-        except self.sdk.exceptions.ApiError as e:
-            if e.error.is_path() and e.error.get_path().is_not_found():
-                return None, None
-            raise
-        with response:
-            self.downloaded_bytes = meta.size
-            if meta.size > MAX_BYTES:
-                raise SyncError("远端快照过大")
-            return json.loads(response.content.decode("utf8")), meta.rev
+        import delta
+        return delta.read(self)
 
     def write(self, doc, rev):
-        mode = self.sdk.files.WriteMode
-        payload = wire(doc)
-        if len(payload) > MAX_BYTES:
-            raise SyncError("本地快照过大")
-        try:
-            return self.client.files_upload(payload, REMOTE, mode=mode.update(rev) if rev else mode.add,
-                                            strict_conflict=True, autorename=False, mute=True).rev
-        except self.sdk.exceptions.ApiError as e:
-            if e.error.is_path() and e.error.get_path().reason.is_conflict():
-                raise Changed from None
-            raise
+        import delta
+        return delta.write(self,doc,rev)

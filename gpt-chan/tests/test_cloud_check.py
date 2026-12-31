@@ -90,7 +90,7 @@ class CloudCheckTests(unittest.TestCase):
         self.sdk.Dropbox.assert_not_called()
         self.keys.get_password.assert_not_called()
         response = MagicMock(content=json.dumps(cloud.snapshot(data)).encode())
-        self.client.files_download.return_value = (SimpleNamespace(size=512, rev="r2"), response)
+        self.client.files_download.return_value = (SimpleNamespace(size=len(response.content), rev="r2"), response)
         self.assertEqual(self.cli("cloud-status"), dict(status="valid", schema=2, remote_rev="r2",
                                                        count=1, candidates=1, tombstones=1))
         self.assertEqual(self.sdk.Dropbox.call_args.kwargs["scope"], ["files.content.read"])

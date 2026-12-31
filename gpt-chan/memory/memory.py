@@ -95,6 +95,7 @@ def parser():
     connect.add_argument("--app-key", required=True)
     connect.add_argument("--browser", action="store_true", help="在本机浏览器授权")
     sync = sub.add_parser("sync")
+    sync.add_argument("--upgrade-cloud",action="store_true",help="授权把旧版单文件迁移为多文件增量")
     sync.add_argument("--enable-auto", action="store_true", help="成功后开启会话读取和写入同步")
     sync.add_argument("--inspect", metavar="ID", help="仅对照指定编号的两份记录，不上传")
     sync.add_argument("--resolve", action="append", default=[], metavar="ID=local|remote")
@@ -211,8 +212,13 @@ def exchange(data, path, config, a):
             raise ValueError("冲突决策格式为 ID=local 或 ID=remote")
         decisions[key] = side
     backend = cloud.Dropbox(config)
+    if getattr(backend,'segmented',False) is True:
+        backend.queue_path=cloud.profile(path).with_suffix('.cleanup.json')
+        backend.upgrade=bool(getattr(a,'upgrade_cloud',False))
+        if backend.upgrade and not db.sql(db.active(path)):
+            raise ValueError('请先迁移本机 SQLite')
     if getattr(a, "inspect", None):
-        if decisions or a.enable_auto:
+        if decisions or a.enable_auto or getattr(a,'upgrade_cloud',False):
             raise ValueError("只读对照不能同时修改数据")
         doc, rev = backend.read()
         if not rev:
@@ -333,6 +339,8 @@ def run(a):
         count = sum(visible(r) for r in data["records"])
         exists = path.exists()
         return {"store": str(path), "engine":"sqlite" if db.sql(path) else "json", "schema": data["schema_version"] if exists else None,
+                "sync_protocol":data.get('_sync',{}).get('protocol',2 if '_sync' in data else None),
+                "remote_files":data.get('_sync',{}).get('files'),"remote_bytes":data.get('_sync',{}).get('bytes'),
                 "store_exists": exists, "has_sync_state": "_sync" in data,
                 "tombstones": len(data.get("tombstones", {})),
                 "count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
