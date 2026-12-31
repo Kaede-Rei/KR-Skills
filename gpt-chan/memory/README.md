@@ -39,7 +39,7 @@
 
 ## 保存在哪里
 
-在本目录运行以下示例。请将 `python3` 换成安装器打印的记忆解释器，默认位于 Codex 主目录的 `gpt-chan/runtime` 下。Windows 入口是 `Scripts/python.exe`，Linux 是 `bin/python`。默认库为 Windows 的 `%LOCALAPPDATA%\gpt-chan\records.json` 或 Linux 的 `${XDG_DATA_HOME:-~/.local/share}/gpt-chan/records.json`。安装器的 `--memory-store` 会保存到本机配置，CLI 还支持临时的 `--store` 和 `GPT_CHAN_STORE`。不要把路径放入 Git、技能目录或同步盘，不同用户不可共用库。
+在本目录运行以下示例。请将 `python3` 换成安装器打印的记忆解释器，默认位于 Codex 主目录的 `gpt-chan/runtime` 下。Windows 入口是 `Scripts/python.exe`，Linux 是 `bin/python`。新库默认位置为 Windows 的 `%LOCALAPPDATA%\gpt-chan\records.sqlite3` 或 Linux 的 `${XDG_DATA_HOME:-~/.local/share}/gpt-chan/records.sqlite3`。安装器的 `--memory-store` 会保存到本机配置，CLI 还支持临时的 `--store` 和 `GPT_CHAN_STORE`。不要把路径放入 Git、技能目录或同步盘，不同用户不可共用库。
 
 ```sh
 python3 -B memory.py status
@@ -75,9 +75,40 @@ python3 -B memory.py --store ~/example-test.json forget example
 - 自然淡出不删数据。仅在用户明确要求删除时调用 `forget`。删除后保留编号与随机删除标记，防止旧副本静默复活。Dropbox 的历史版本、离线设备和外部备份可能仍有旧内容。不能据此声称彻底擦除。
 - 完整部署会将本机解释器和脚本路径写入全局 `AGENTS.md` 的托管区，库位置由本机配置决定。只安装技能链接时不修改全局指令。
 
+## 本机 SQLite 与 Dropbox 增量同步
+
+每台设备各有一份完整的 SQLite 库，断网仍能读写。Windows 与 Linux 在本机用户目录各自建库，使用 Python 标准库 `sqlite3`，不需要数据库进程或 Dropbox 桌面客户端。用 `memory.py --offline status` 查看当前生效的绝对路径，应用沙盒可能重定向默认目录
+
+| 位置 | 存放内容 |
+| --- | --- |
+| 本机 `records.sqlite3` | 记忆正文、手记、候选与本机预览、删除标记、晨间回执和上次同步的摘要 |
+| 数据目录中的配置与辅助文件 | 设备绑定信息、时间线、触发诊断、锁与待清理文件定位信息。迁移后 `records.json` 仅保留格式标记，原路径继续可用 |
+| Windows 凭据管理器或 Linux Secret Service / KWallet | 本机 Dropbox 刷新令牌 |
+| Dropbox 应用文件夹 | 有效记录及来源、手记、候选标记、删除标记和晨间回执，按需生成。无候选预览、本机时钟或凭据 |
+| Git 工作区 | 程序、说明、资源与虚构测试。不要放入私人记录或完整配置，程序拒绝将私人库写进 Git 工作区或本技能目录 |
+
+本机库与云端文件均包含可读的私人内容，程序没有再做端到端加密。不要共享数据目录、应用文件夹或凭据。部署、恢复、升级与同步不会复制整个 Codex 目录、聊天历史或 SQLite 数据库文件到云端。被选入对话的记忆仍可能由联网模型处理
+
+### 已有库升级
+
+先在两端更新 gpt-chan。开始前用 `status` 核实本机路径，有旧版数据结构时须先按上文执行 `migrate`。已连接可用 `storage --remote` 逐项只读比对。操作期间保留同一份应用绑定，不要手动在同步盘搬运数据库
+
+```sh
+python3 -B memory.py --offline upgrade-local
+python3 -B memory.py sync --upgrade-cloud
+python3 -B memory.py storage --remote
+```
+
+- 只迁移本机用第一行，或在部署脚本加 `--upgrade-local`。先在同目录临时库写入并做完整性检查，所有字段相同后才替换原 JSON 为定位标记。重复执行会核验已有 SQLite。中断时保留原路径重新运行，发现两份数据不一致立即暂停
+- 第二行需要上传授权，迁移同一云端只需一次。先校验旧快照，逐份上传并回读，最后按原版本号切换索引。旧客户端会因格式不匹配暂停。另一台已有记录的设备先迁移本机，核对账号后执行 `sync` 合并，不要用恢复覆盖
+- 全新设备用部署命令 `--restore-first --connect APP_KEY`，已绑定可省去 `--connect APP_KEY`。恢复只下载并回读，未确认远端或本机有数据时不会清空。明确允许后续双向同步时，可同时加 `--enable-auto`。开关只在核验恢复版本后写入，无须当场上传
+- 云端沿用 `/gpt-chan-v2.json` 作为版本入口。升级后它只保存 v3 索引，正文使用随机文件名分布在 `/gpt-chan/v3/` 下的 memories、episodes、journal、candidates 等子目录。删除标记分桶保留，晨间回执单独存放。记忆结构版本与传输协议版本分开编号
+- 普通同步先取索引，复用校验匹配的本机记录，只下载缺少或变动的内容。传输变化对象后再提交整份索引。双方无变化只下载索引。全新恢复、`cloud-status` 与 `storage --remote` 会读取全部有效文件，不请求目录列表
+- 仅清理本机记录的失效文件且检查其版本，失败留待下次同步。断电时上传已完成但本机尚未记录定位信息的对象可能残留。应用清理范围不含服务端历史版本。切换系统前核实同步成功，网络中断、大批变更或 Hook 超时后可重跑 `sync`
+
 ## 可选的 Dropbox 同步
 
-私人库只在显式授权且执行同步后上传。同步的是完整记忆快照，包含正文和来源，未额外做客户端加密。应用密钥、刷新令牌、聊天历史、原生 Codex 目录和本机同步基线均不上传。账号应为同一人的独立应用账号。无需桌面同步客户端。
+私人库只在显式授权且执行同步后上传。请确保每台设备使用同一人的同一个 Dropbox 账号和应用文件夹
 
 1. 在 [Dropbox App Console](https://www.dropbox.com/developers/apps) 选择同一个 Scoped access 应用，首次创建时选 **App folder**。勾选 `files.content.read` 和 `files.content.write`，控制台会保留所需的基础权限。授权程序只请求这两项内容权限。两端使用同一应用的公开 App key 和同一个 Dropbox 账号，不复用其他应用的凭据。
    在该应用的 OAuth 2 设置添加重定向 URI `http://localhost:53682/dropbox/complete`。`--browser` 仅在授权期间监听本机回环地址，使用 PKCE，在 4 分钟内完成授权后自动关闭。无需复制授权码。没有图形界面时可省去 `--browser`，在本人终端输入一次性授权码，勿在聊天里发送。
@@ -94,13 +125,13 @@ python3 -B memory.py restore
 python3 -B memory.py sync --enable-auto
 ```
 
-`status` 只读本机，`connected` 表示发现本机配置。`cloud-status` 限于只读验证应用目录的单个快照，不请求文件列表，不返回正文。`valid` 表示文件有效，`missing` 表示已访问但没有该文件。授权或网络失败会返回非零退出码。若手动执行过 `restore`，再运行一次部署脚本，核对同步基线并解除新机的恢复等待。
+`status` 只读本机，`connected` 表示发现本机配置。`cloud-status` 限于只读验证应用目录的索引和全部引用文件（兼容旧版快照），不请求文件列表，不返回正文。`valid` 表示文件有效，`missing` 表示已访问但没有该文件。授权或网络失败会返回非零退出码。若手动执行过 `restore`，再运行一次部署脚本，核对同步基线并解除新机的恢复等待。
 
 `status` 的 `auto` 是本机保存的开关。仅本地部署或等待恢复时，自动同步始终暂停，手动指定的联网操作仍可单独执行。用 `pause` 可在恢复完整部署前关闭原开关。
 
 `connect` 通过 OAuth PKCE 授权，不上传记忆。单次 `sync` 双向合并。加 `--enable-auto` 后，只有首次交换成功才打开自动模式。查询正式记忆时会同步，写命令先本地落盘再同步。Hook 在符合条件的会话首次输入时同步，后续每隔至少 5 分钟有输入才刷新，本轮自动写入会在 Stop 尝试上传。网络不可用时使用本地数据，后续调用重试。切换系统前可执行 `sync` 并核对成功回执。`pause` 关闭自动模式，`--offline` 只跳过本次联网。可在 Dropbox 已连接应用中撤销授权。
 
-远端使用应用目录内的 `gpt-chan-v2.json`。本地只保留上次同步各条记录的内容摘要与远端修订号。不同编号的变动自动合并，同一编号的并发更改（含删除与改写）会阻止整批上传并返回退出码 2。用以下命令私下查看后选择一方。解决多个冲突时重复传入 `--resolve`。以最新回执的修订号为准。远端再变动会停止覆盖。若要兼取两端内容，先核对并用 `remember` 写出确认过的本地合并版，再选 local。
+本机同步基线仅保存逐条内容摘要、账户绑定、远端修订号及索引摘要与统计。不同编号的变动自动合并，同一编号的并发更改（含删除与改写）会阻止整批上传并返回退出码 2。用以下命令私下查看后选择一方。解决多个冲突时重复传入 `--resolve`。以最新回执的修订号为准。远端再变动会停止覆盖。若要兼取两端内容，先核对并用 `remember` 写出确认过的本地合并版，再选 local。
 
 ```sh
 python3 -B memory.py sync --inspect example

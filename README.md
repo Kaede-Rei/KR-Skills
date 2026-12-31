@@ -17,7 +17,8 @@ python3 -B tools/deploy.py --check
 ```
 
 - **首次部署**　脚本按九项清单核对检出和同名技能，预演全部链接与个人配置后再安装，最后检查全库和 gpt-chan。出现本地副本差异、重复入口或冲突先核对，不自动替换。个人设备可选 `--local-chats`。多人共用时省去该项，按会话启用，或重复传入 `--private-root 绝对路径` 指定范围
-- **换机恢复**　`--restore-first` 在恢复前暂停自动记忆。新设备未授权时，可在本人终端正式部署时加 `--connect APP_KEY` 配合浏览器完成授权。只在本人明确同意后访问云端，空库先只下载，双向同步单独开启。已授权后需要核对远端时使用 `--check --check-cloud`。确认无需恢复才选 `--start-empty`，不导入旧库
+- **换机恢复**　`--restore-first` 在恢复前暂停自动记忆。新设备未授权时，可在本人终端正式部署时加 `--connect APP_KEY` 配合浏览器完成授权。只在本人明确同意后访问云端，空库先只下载，本人明确允许自动同步时可同传 `--enable-auto`，恢复校验通过后打开本机开关。已授权后需要核对远端时使用 `--check --check-cloud`。确认无需恢复才选 `--start-empty`，不导入旧库
+- **记忆存储**　两端各有独立的本机 SQLite 离线库，Dropbox 应用文件夹按记录同步。既有 JSON 用 `--upgrade-local` 在本机迁移，经授权的云端升级与跨端恢复见[记忆库说明](gpt-chan/memory/README.md#本机-sqlite-与-dropbox-增量同步)
 - **本地使用与更新**　仅本地模式用 `python3 -B tools/deploy.py --local-only`，检查时也加 `--local-only`。日常更新重跑原模式，省去范围与首次恢复参数。使用其他 Codex 目录时始终增加 `--codex-home 路径`。单独使用 `--uninstall` 仅移除 gpt-chan 托管的规则和 Hooks，保留技能、依赖和本机数据
 - **全局规则审核**　按[部署后审核说明](gpt-chan/README.md#部署后请用户审核)，在答复中明确说明全局 `AGENTS.md` 是新建、更新还是未更改。附上安装器输出的本机审核链接与本次备份链接（如有）。以正式部署结果为准，勿遗漏后续核查前已写入的改动
 - **部署结束**　分别报告入口检查、Hooks 审阅、Dropbox 绑定、恢复与自动同步、可选功能的实际验证情况。首次或定义有变时，本人在 Codex 的 Settings → Hooks 或 CLI 的 `/hooks` 审阅两项 gpt-chan memory，之后新开对话。SP 桌面 API、[补记插件](workflow/super-productivity/references/agent.md)、飞书账号、04 参考音与机器人界面的最新上游按需另验。全库检查不读 SP 任务、不发桥接请求、不自动安装这些软件或复制凭据
