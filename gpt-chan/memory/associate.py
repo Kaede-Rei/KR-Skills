@@ -86,7 +86,10 @@ def _safe_label(r):
     identifier = r["id"]
     if not ID.fullmatch(identifier) or len(identifier) > 96:
         return None
-    if not re.fullmatch(r"auto-[a-f0-9]{32}", identifier) and _RISK.search(identifier):
+    # Machine-generated hashes may contain seven consecutive digits. Free-form
+    # IDs still pass through the private-identifier filter.
+    generated = r"(?:auto|note)-[a-f0-9]{32}|entry-[a-f0-9]{20}"
+    if not re.fullmatch(generated, identifier) and _RISK.search(identifier):
         return None
     if not _LABEL.fullmatch(title) or _RISK.search(_norm(title)):
         return None
@@ -110,6 +113,8 @@ def suggest(records, prompt, at, recent=()):
     at = timestamp(at) if isinstance(at, str) else at
     skip = set(recent)
     ranked = []
+    import journal
+    records = journal.active(records)
     for r in records:
         if r["id"] in skip or r.get("auto_state") == "candidate":
             continue
@@ -132,6 +137,12 @@ def suggest(records, prompt, at, recent=()):
         action = "ask" if mood else ("tentative" if faded or not lexical else "use")
         reason = "情绪和主题相关，先确认" if mood else ("主题相近" if not lexical else "关键词相关")
         item = dict(id=r["id"], title=title, action=action, reason=reason)
+        if 'journal' in r:
+            item.update(action='tentative', perspective='assistant', reason='手记 · '+journal.TYPES[r['journal']['type']])
+            refs = journal.related(records,r) if substantial and not mood else []
+            if refs:
+                item['review_moments'] = refs
+            score *= .72
         ranked.append((score, substantial, item, r))
     ranked.sort(key=lambda row: (-row[0], row[2]["id"]))
     direct = [row for row in ranked if row[1]]

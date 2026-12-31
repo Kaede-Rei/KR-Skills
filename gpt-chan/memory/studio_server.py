@@ -17,11 +17,12 @@ import memory
 from observatory import timestamp
 from recall import HALF_LIFE, validate_attribution, metrics
 from formation import WINDOW
+import journal
 from store import now, read_store, save_store, write_lock
 
 ROOT = Path(__file__).resolve().parent / 'studio'
 KINDS = set(HALF_LIFE)
-EDITS = {'create','edit','approve','forget','pin','reinforce'}
+EDITS = {'create','edit','approve','forget','pin','reinforce','shelve'}
 
 
 class Changed(Exception):
@@ -42,12 +43,26 @@ def check_scope(sid):
         raise PermissionError('记忆未启用或等待恢复')
 
 
-def present(data, row):
+def depending(data, row):
+    return sorted((r['id'],cloud.digest(r)) for r in data['records']
+                  if 'journal' in r and row['id'] in r['links'])
+
+
+def change_token(data, row):
+    if 'journal' in row:
+        return cloud.digest([row,depending(data,row)])
+    return cloud.digest(row)
+
+
+def present(data, row, active=None):
     public = {k:row[k] for k in ('id','title','kind','tags','text','source','version','created_at',
         'updated_at','last_reinforced','last_recalled_at','half_life_days','links','reinforcements',
         'facts','proposed_by','confirmed_by','confirmed_on','happened','pinned') if k in row}
     pending = not memory.visible(row)
-    public.update(pending=pending,token=cloud.digest(row))
+    public.update(pending=pending,token=change_token(data,row))
+    if 'journal' in row:
+        public['journal']=dict(row['journal'], dependent_count=len(depending(data,row)),
+                               active=row['id'] in active if active is not None else row in journal.active(data['records']))
     if pending:
         public.update(preview=data.get('_previews',{}).get(row['id']))
     else:
@@ -74,7 +89,8 @@ def state(path, data, sid, offline):
     clock['windows']=[dict(window=k[:6],value=v) for k,v in windows.items()]
     synced=data.get('_sync',{}).get('base')
     dirty=synced is None or synced!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
-    return dict(rows=[present(data,r) for r in data['records']],revision=data['revision'],
+    active={r['id'] for r in journal.active(data['records'])}
+    return dict(rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
                 clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
 
 
@@ -82,11 +98,18 @@ def mutate(data, op, payload):
     new=op=='create'
     key='entry-'+secrets.token_hex(10) if new else checked(payload.get('id'),128)
     row=memory.lookup(data,key,pending=True)
-    if not new and (not row or payload.get('token')!=cloud.digest(row)):
+    if not new and (not row or payload.get('token')!=change_token(data,row)):
         raise Changed()
     if not new and not memory.visible(row) and op not in ('approve','forget'):
         raise ValueError('候选请先审阅')
     stamp=now()
+    if row and 'journal' in row:
+        if op=='shelve':
+            row['journal']['shelved']=not row['journal']['shelved']
+            row.update(updated_at=stamp,version=row['version']+1)
+            return key
+        if op!='forget':
+            raise ValueError('手记与用户约定分开，只能收起、恢复或忘记')
     if op=='approve' and (memory.visible(row) or timestamp(row['created_at'])<=timestamp(stamp)-WINDOW):
         raise ValueError('不再是有效候选，请刷新')
     if op=='pin':

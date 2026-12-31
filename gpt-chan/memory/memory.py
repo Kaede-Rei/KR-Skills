@@ -12,6 +12,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
 import cloud
+import journal
 from observatory import timestamp
 from recall import HALF_LIFE, ID, metrics, promote, recall, reinforce
 from store import atomic_write, migrate, now, read_store, save_store, write_lock
@@ -58,6 +59,7 @@ def parser():
     attend = sub.add_parser("attend", help="仅在本人私聊缺少自动回执时，通过标准输入补充当轮的一条无敏感内容线索")
     attend.add_argument("--received-at", help="仅填本轮已核实的本机收到时间，需含时区")
     sub.add_parser("propose", help="通过标准输入提交一项本机待审阅摘要，不直接转正")
+    sub.add_parser("journal", help="从 UTF-8 标准输入写入或更新一则助手手记")
     sub.add_parser("studio", help="打开本机记忆管理界面")
     migration = sub.add_parser("migrate")
     migration.add_argument("--kinds", type=Path, help="本地 JSON 分类表（编号到类型）")
@@ -109,12 +111,16 @@ def modify(data, a):
     if a.command != "remember" and not r:
         raise ValueError("未找到该记忆")
     if a.command == "forget":
-        data["records"].remove(r)
-        data["tombstones"][a.id] = uuid.uuid4().hex
+        gone = {a.id} | {v['id'] for v in data['records'] if 'journal' in v and a.id in v['links']}
+        data["records"] = [v for v in data["records"] if v["id"] not in gone]
+        for key in gone:
+            data["tombstones"][key] = uuid.uuid4().hex
+            data.get("_previews",{}).pop(key,None)
         for row in data["records"]:
-            if a.id in row["links"]:
-                row["links"].remove(a.id)
-        return {"forgotten": a.id}
+            row["links"] = [k for k in row["links"] if k not in gone]
+        return {"forgotten": a.id, **({"derived":len(gone)-1} if len(gone)>1 else {})}
+    if (r and 'journal' in r) or journal.NOTE_ID.fullmatch(a.id):
+        raise ValueError("手记不能作为用户记忆保存或强化")
     when = now()
     if a.command == "reinforce":
         if not reinforce(r, when):
@@ -122,7 +128,7 @@ def modify(data, a):
         return {"reinforced": True, "id": a.id}
     if not ID.fullmatch(a.id):
         raise ValueError("编号只允许小写英文、数字与中划线")
-    if a.link and any(not lookup(data, key) or key == a.id for key in a.link):
+    if a.link and any(not lookup(data, key) or "journal" in lookup(data,key) or key == a.id for key in a.link):
         raise ValueError("关联必须指向其他有效记忆")
     if r is None:
         r = dict(id=a.id, created_at=when, updated_at=when, version=0, tags=[])
@@ -161,7 +167,7 @@ def read(data, a):
     if a.command == "candidates":
         return {"candidates": [{"id": r["id"], "created_at": r["created_at"]}
                                for r in data["records"] if not visible(r)]}
-    rows = [r for r in data["records"] if visible(r)]
+    rows = journal.active([r for r in data["records"] if visible(r)])
     if a.command == "show":
         item = lookup(data, a.id)
         if not item:
@@ -174,7 +180,8 @@ def read(data, a):
         at = timestamp(now())
         ordered = sorted(rows, key=lambda r: (-metrics(r, at)["detail"] * r["importance"], r["id"]))
         return {"revision": data["revision"], "records": [
-            {k: r[k] for k in ("id", "title", "tags", "updated_at", "kind")} for r in ordered]}
+            dict({k: r[k] for k in ("id", "title", "tags", "updated_at", "kind")},
+                 **({"perspective":"assistant"} if "journal" in r else {})) for r in ordered]}
     terms = a.query.casefold().split()
     if not terms:
         raise ValueError("请输入关键词")
@@ -275,6 +282,16 @@ def run(a):
         return hook.dispatch(dict(hook_event_name="UserPromptSubmit",session_id=sid,turn_id=turn,
                                   cwd=os.getcwd(),prompt=text,timestamp=receipt.isoformat()),
                              hook_config(),at,fallback=True)
+    if cmd == "journal":
+        from hook import session_access
+        from datetime import datetime, timezone
+        sid = os.getenv("CODEX_THREAD_ID")
+        if a.store or not sid or not session_access(hook_config(), "status", sid)["scope_enabled"]:
+            raise ValueError("手记仅在启用的本人私聊中可用")
+        raw = sys.stdin.buffer.read(4097)
+        if len(raw)>4096:
+            raise ValueError("手记太长")
+        entry = json.loads(raw.decode("utf-8-sig"))
     if cmd == "cloud-status":
         return cloud.check(path)
     cfg = cloud.profile(path)
@@ -283,12 +300,13 @@ def run(a):
         config = json.loads(cfg.read_text("utf8")) if cfg.is_file() else {}
         if not isinstance(config, dict) or not isinstance(config.get("auto", False), bool):
             raise ValueError("本机 Dropbox 绑定格式错误")
+        notes = sum('journal' in r for r in data['records'])
         count = sum(visible(r) for r in data["records"])
         exists = path.exists()
         return {"store": str(path), "schema": data["schema_version"] if exists else None,
                 "store_exists": exists, "has_sync_state": "_sync" in data,
                 "tombstones": len(data.get("tombstones", {})),
-                "count": count, "candidates": len(data["records"]) - count,
+                "count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
                 "revision": data["revision"], "connected": bool(config),
                 "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}
     if cmd == "connect":
@@ -321,10 +339,15 @@ def run(a):
             if a.enable_auto and not allow_auto():
                 raise ValueError("请先切回完整部署并解除恢复等待，再开启自动同步")
             return exchange(data, path, config, a)
-        writing = cmd in ("remember", "reinforce", "forget")
+        writing = cmd in ("remember", "reinforce", "forget", "journal")
         if writing:
-            result = modify(data, a)
-            if result.get("reinforced") is not False:
+            if cmd == "journal":
+                if not session_access(hook_config(), "status", sid)["scope_enabled"]:
+                    raise ValueError("会话记忆已暂停")
+                result = journal.write(data, entry, datetime.now(timezone.utc))
+            else:
+                result = modify(data, a)
+            if result.get("reinforced") is not False and result.get("journal") not in ("duplicate","ignored"):
                 save_store(path, data)
             result["revision"] = data["revision"]
         if (not a.offline and config.get("auto") is True

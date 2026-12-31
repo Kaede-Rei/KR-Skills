@@ -188,7 +188,7 @@ _OBJECT = (r"(?:自动控制(?:原理)?|线性代数|高数|数学|英语|物理
            r"Python|编程|游泳|跑步|绘画|音乐|钢琴|咖啡|日语|写作|答辩|课程设计|"
            r"笔记|手册|界面|样稿|项目|测试|实验|报告|资料|任务|GUI|主题|的|和| )")
 _EVENT = re.compile(
-    rf"(?P<who>我和你|我们|我)(?P<day>刚刚|刚才|今天|昨天|前天|昨晚|明天|后天|下周|这周|最近)?"
+    rf"(?P<who>我和你|咱俩|我们|我)(?P<day>刚刚|刚才|今天|昨天|前天|昨晚|明天|后天|下周|这周|最近)?"
     rf"(?P<verb>一起完成了|一起做完了|完成了|做完了|考完了|通过了|开始了|准备|打算|计划|约好|决定|定下了|正在)"
     rf"(?P<obj>{_OBJECT}{{1,16}})[。!]?", re.I)
 
@@ -201,10 +201,10 @@ _MIXED = re.compile(
     re.I)
 
 
-def learn_turn(data, lines, session, at):
+def learn_turn(data, lines, session, at, *, allow_note=True):
     """A newline is never evidence by itself. At most one fact per turn."""
     if len(lines) == 1:
-        return learn(data, lines[0], session, at)
+        return learn(data, lines[0], session, at, allow_note=allow_note)
     if _MIXED.search(' '.join(lines)):
         return 'review_skipped'
     matches = [line for line in lines if extract(line) or _EVENT.fullmatch(line)]
@@ -218,10 +218,10 @@ def learn_turn(data, lines, session, at):
                 r'喜欢|偏好|习惯|更爱|^但|^不过|^除非|^只有|^或者|^而是|不再|不喜欢|'
                 r'\b(?:prefer|like|instead|except|only|but|unless|not|no longer)\b',line,re.I):
             return 'review_skipped'
-    return learn(data, matches[0], session, at)
+    return learn(data, matches[0], session, at, allow_note=False)
 
 
-def learn(data, prompt, session, at):
+def learn(data, prompt, session, at, *, allow_note=True):
     """Return an outcome code, never user text. Caller owns the store lock."""
     fact = extract(prompt)
     if fact:
@@ -246,6 +246,10 @@ def learn(data, prompt, session, at):
     who = "user" if match["who"]=="我" else "both"
     shift = {"前天":-2,"昨天":-1,"昨晚":-1,"今天":0,"明天":1,"后天":2,"刚才":0,"刚刚":0}
     happened = (at.astimezone().date()+timedelta(days=shift[day])).isoformat() if day in shift else ""
+    if (allow_note and match["who"] in ("我和你","咱俩") and kind=="episode"
+            and verb in ("一起完成了","一起做完了","完成了","做完了")):
+        from journal import milestone
+        return milestone(data,obj,happened,at)
     key = "auto-" + _digest("|".join([kind,who,verb,_normalize(obj),happened or day]))
     if key in data["tombstones"] and data["tombstones"][key] != _expiry(key):
         return "ignored"

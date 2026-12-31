@@ -108,6 +108,12 @@ def synchronize(data, backend, resolutions=None, expected=None):
         combined, conflicts = merge(data, doc, resolutions or {})
         if conflicts:
             return {"status": "conflict", "ids": conflicts, "remote_rev": rev}
+        # A deletion on one device also erases new interpretations on the other.
+        for row in list(combined["records"]):
+            if "journal" in row and any(k in combined["tombstones"] for k in row["links"]):
+                combined["records"].remove(row)
+                combined["tombstones"][row["id"]] = digest(row["id"])[:32]
+        _validate_snapshot(combined)
         if combined != doc or not rev:
             try:
                 rev = backend.write(combined, rev)
@@ -188,9 +194,10 @@ def check(path):
         if code in (408, 429) or isinstance(code, int) and code >= 500:
             return {"status": "network_error"}
         return {"status": "check_failed"}
+    notes = sum("journal" in r for r in doc["records"])
     candidates = sum(r.get("auto_state") == "candidate" for r in doc["records"])
     return {"status": "valid", "schema": 2, "remote_rev": rev,
-            "count": len(doc["records"]) - candidates, "candidates": candidates,
+            "count": len(doc["records"]) - candidates - notes, "candidates": candidates, **({"journal":notes} if notes else {}),
             "tombstones": len(doc["tombstones"])}
 
 

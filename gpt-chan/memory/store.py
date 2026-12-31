@@ -41,6 +41,9 @@ def validate(data):
         if type(record.get("version")) is not int or record["version"] < 1:
             raise ValueError("记忆版本格式错误；原文件未修改")
         validate_record(record, data["schema_version"])
+        if "journal" in record:
+            import journal
+            journal.validate(record)
         if "auto_state" in record or "auto_session" in record:
             state = record.get("auto_state")
             if (data["schema_version"] != 2 or state not in ("candidate", "confirmed")

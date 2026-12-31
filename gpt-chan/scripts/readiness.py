@@ -47,7 +47,7 @@ def memory_command(home, python, store, operation, *extra):
 
 def eligible(state):
     return (state.get('schema') in (None, 2)
-            and not any(state[k] for k in ('count', 'candidates', 'tombstones', 'has_sync_state')))
+            and not state.get('journal') and not any(state[k] for k in ('count', 'candidates', 'tombstones', 'has_sync_state')))
 
 
 def trust_note(home):
@@ -77,8 +77,8 @@ def inspect_deployment(args, home, python):
     scope = ('本机普通对话' if settings.get('local_chats') else
              '指定工作目录' if settings.get('private_roots') else '仅逐会话开启')
     print('记忆范围 ·', scope)
-    print('本机记忆 · 正式 {} 条，候选 {} 条，删除标记 {} 条'.format(
-        state['count'], state['candidates'], state['tombstones']))
+    print('本机记忆 · 正式 {} 条，候选 {} 条，手记 {} 则，删除标记 {} 条'.format(
+        state['count'], state['candidates'], state.get('journal',0), state['tombstones']))
     if state.get('schema') == 1:
         raise ValueError('检测到历史库，未迁移或上传。请改用独立的新库路径')
     if args.connect:
@@ -97,8 +97,8 @@ def inspect_deployment(args, home, python):
     if args.check_cloud or args.connect or (restore and state['connected'] and eligible(state)):
         remote = call('cloud-status')
         if remote['status'] == 'valid':
-            print('Dropbox · 只读访问成功，快照有效，正式 {} 条，候选 {} 条'.format(
-                remote['count'], remote['candidates']))
+            print('Dropbox · 只读访问成功，快照有效，正式 {} 条，候选 {} 条，手记 {} 则'.format(
+                remote['count'], remote['candidates'], remote.get('journal',0)))
         elif remote['status'] == 'missing':
             print('Dropbox · 只读访问成功，云端尚无记忆快照')
         else:

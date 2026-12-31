@@ -84,6 +84,8 @@ def metrics(r, at):
 
 def recall(records, query, at, include_text=False):
     """Use the observatory's two decay curves, five seeds and up to three neighbours."""
+    import journal
+    records = journal.active(records)
     query = query.strip().casefold()
     ranked = []
     rows = {}
@@ -96,6 +98,10 @@ def recall(records, query, at, include_text=False):
                  if query else (.75 * m["detail"] + .25 * m["gist_retention"]) * r["importance"])
         row = {k: r[k] for k in ("id", "title", "kind", "tags", "updated_at")}
         row.update(m, score=round(score, 5), via=None, reason="线索命中" if query else "当前活跃")
+        if 'journal' in r:
+            row.update(perspective='assistant', note_type=r['journal']['type'], authority='tentative')
+            score *= .72
+            row['score'] = round(score,5)
         if include_text:
             row.update(text=r["text"], source=r["source"])
         rows[r["id"]] = row
