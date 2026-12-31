@@ -303,7 +303,7 @@ def dispatch(event, config, at=None, *, fallback=False):
                 r'我希望|我习惯|平时|一般会|每次|以后|更正|说错|一起做完|定稿|做完了|下次|通常|纠正|偏好|我发现|我更喜欢',prompt):
             nudge+='\n本人私聊提示：若有值得保留的明确偏好、纠正或完整经历，用 cues 查重后按记忆说明主动 capture。临时事项与仅讨论的方案不记。'
         if not fallback and result!='stale':
-            if memory.db.sql(path):
+            if memory.db.sql(memory.db.active(path)):
                 nudge+='\n本人普通私聊中，若本轮有值得回看的具体经历、转折或未解问题，按 CONSOLIDATION.md 查重后用 episode 留下脱敏摘要，不逐轮记录。'
             matches=[r for r in reversed(episodic.active(data,at)) if len(r['topic'])>=2
                      and r['topic'].casefold() in prompt.casefold() and r['id'] not in recent]

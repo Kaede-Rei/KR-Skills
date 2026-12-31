@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 import hashlib
+import json
 import re
 import secrets
 
@@ -34,6 +35,11 @@ def clean(item):
     return out
 
 
+# The same payload passes through store, merge, upload and save validation.
+# Remember only digests in this process, never text or private files.
+_checked=set()
+
+
 def validate(key,r):
     if (not isinstance(key,str) or not ID.fullmatch(key) or not isinstance(r,dict)
             or r.get('id')!=key or not META<=r.keys() or not isinstance(r['device'],str)
@@ -49,8 +55,13 @@ def validate(key,r):
     if r.get('basis') not in ('message','received'):
         raise ValueError('短期经历缺少本人消息时间依据')
     fields={k:v for k,v in r.items() if k not in META|{'basis','considered_on','kept_as'}}
-    if clean(fields)!=fields:
-        raise ValueError('情景字段不规范')
+    digest=hashlib.sha256(json.dumps(fields,sort_keys=True,ensure_ascii=False).encode()).digest()
+    if digest not in _checked:
+        if clean(fields)!=fields:
+            raise ValueError('情景字段不规范')
+        if len(_checked)>=8192:
+            _checked.clear()
+        _checked.add(digest)
     if 'considered_on' in r:
         day=r['considered_on']
         if not isinstance(day,str) or date.fromisoformat(day).isoformat()!=day:

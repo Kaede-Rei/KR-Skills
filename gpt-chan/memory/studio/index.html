@@ -25,7 +25,7 @@
 </header>
 <main>
   <aside id="rail">
-    <div id="nav"></div>
+    <nav id="nav" aria-label="记忆管理"></nav>
     <div class="space"></div>
     <div class="railnote">
       <svg viewBox="0 0 180 55" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
@@ -41,6 +41,10 @@
     <div class="index-top">
       <div class="index-title"><h1 id="listname"></h1><span class="space"></span><button id="add" data-i="plus" title="新建记忆" aria-label="新建记忆"></button></div>
       <div class="search"><span data-i="search"></span><input id="search" type="search" aria-label="搜索当前目录" placeholder="搜索标题与来源" autocomplete="off"><kbd>Ctrl K</kbd></div>
+      <div class="filter-row" hidden>
+        <label for="filter">分类</label>
+        <select id="filter"></select>
+      </div>
     </div>
     <div id="list"></div>
     <div id="listfoot"></div>

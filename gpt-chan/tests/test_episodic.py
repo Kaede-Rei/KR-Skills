@@ -21,6 +21,7 @@ import morning
 import chronicle
 import sqlite_store
 import store
+import studio_server
 
 DAY=timedelta(days=1)
 
@@ -237,3 +238,35 @@ class Episodes(unittest.TestCase):
         cloud.synchronize(self.d,self.dev)
         cloud.synchronize(other,dev)
         self.assertNotIn(sample()['summary'],str(other))
+
+    def test_studio_read_removal_stale_and_privacy(self):
+        key=add(self.d,self.at)
+        store.save_store(self.path,self.d)
+        with patch.dict(os.environ,CODEX_HOME=str(self.path.parent)):
+            api=lambda payload:studio_server.api(self.path,payload,offline=True)
+            snap=api(dict(op='read'))
+            self.assertEqual(snap['capacity']['short']['waiting'],1)
+            self.assertFalse(snap['rows'])
+            self.assertNotIn(self.d['_episode_device'],str(snap))
+            self.assertEqual(snap['episodes'][0]['title'],sample()['title'])
+            req=dict(op='forgetEpisode',id=key,token=snap['episodes'][0]['token'])
+            with self.assertRaises(ValueError):
+                api(req)
+            with self.assertRaises(studio_server.Changed):
+                api(dict(req,reviewed=True,token='stale'))
+            self.assertTrue(api(dict(req,reviewed=True))['saved'])
+            self.assertFalse(api(dict(op='read'))['episodes'])
+            self.assertNotIn(sample()['title'],str(store.read_store(self.path)))
+            with self.assertRaises(studio_server.Changed):
+                api(dict(req,reviewed=True))
+
+    def test_revalidate_after_cached_read(self):
+        key=add(self.d,self.at)
+        store.validate(self.d)
+        self.d['episodes'][key]['summary']='用户：模拟原话'
+        with self.assertRaises(ValueError):
+            store.validate(self.d)
+        self.d['episodes'][key]['summary']=sample()['summary']
+        self.d['episodes'][key]['kept_as']='bogus'
+        with self.assertRaises(ValueError):
+            store.validate(self.d)

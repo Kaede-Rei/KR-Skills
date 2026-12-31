@@ -8,7 +8,7 @@
  --ink:#2e2845;--second:#494465;--muted:#635e80;--soft:#f6f4ff;--on:#fff;--good:#236e4a;--bad:#b33930;--other:#497e99;--shadow:0 0 0 .7px #5c48aa20,inset 0 0 0 1px #ffffff69,0 2px 7px #472c6709;
  --pop:0 2px 4px #3124540b,0 13px 42px #19173324;
  --out:cubic-bezier(.16,1,.3,1);--out:linear(0,.062 5%,.191 10%,.475 20%,.692 30%,.83 40%,.91 50%,.953 60%,.977 70%,.989 80%,.996 90%,1);
- --rail:clamp(175px,15vw,209px);--directory:clamp(270px,23.7vw,368px);
+ --rail:clamp(192px,15vw,208px);--directory:clamp(270px,23.7vw,368px);
  font:14px/1.5 Maple,"Maple Mono CN",system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:light
 }
 html[data-theme=dark]{
@@ -45,10 +45,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) var(--di
 #rail,#index{min-height:0;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--edge)}
 #rail{padding:0 10px 0 12px;overflow:auto}
 .group{color:var(--muted);letter-spacing:.07em;font-size:12px;margin:21px 10px 7px;font-weight:500}
-.nav{width:100%;min-height:35px;padding:0 9px;gap:10px;border-radius:8px;margin:1px 0}
-.nav span{font-size:12px;font-weight:400;color:var(--muted);margin-left:auto}
-.nav.selected,.seg .on{background:var(--paper);box-shadow:var(--shadow);color:var(--fg);font-weight:600}
-[data-theme=dark] .nav.selected{background:color-mix(in srgb,var(--fg) 13%,transparent)}
+.tree-row.selected,.seg .on{background:var(--paper);box-shadow:var(--shadow);color:var(--fg);font-weight:600}
+[data-theme=dark] .tree-row.selected{background:color-mix(in srgb,var(--fg) 13%,transparent)}
 .railnote{padding:22px 10px 15px;color:var(--muted);font-size:12px;line-height:1.8}
 .railnote svg{display:block;color:var(--fg);opacity:.7;width:100%;margin-bottom:13px}
 .railnote b{font-weight:500;color:var(--second)}
@@ -74,8 +72,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) var(--di
 #listfoot{font-size:12px;min-height:46px;color:var(--muted);padding:0 19px;border-top:1px solid var(--edge)}
 #listfoot button{font-size:12px;min-height:26px;padding:0 4px}
 #detail{overflow:auto;padding:22px clamp(19px,2.6vw,48px) 30px;outline:none;container-type:inline-size}
-.sheet{max-width:1150px;margin:auto;animation:incoming 180ms var(--out)}
-@keyframes incoming{from{opacity:.48;transform:translateY(4px)}to{opacity:1;transform:none}}
+.sheet{max-width:1150px;margin:auto}
 .heading{gap:8px;flex-wrap:wrap;min-height:34px}
 .heading .tag{display:inline-flex;gap:6px;align-items:center;color:var(--fg);font-size:12.5px;font-weight:500}
 .heading .tag .ico{width:16px;height:16px}
@@ -169,7 +166,7 @@ dt{color:var(--muted)}
  .block .row .space{display:none}h2{font-size:20px}
 }
 @media(max-width:1130px){
- :root{--rail:165px;--directory:253px}
+ :root{--rail:182px;--directory:253px}
  #detail{padding:17px 18px 25px}.index-top{padding-inline:12px}
  #rail{padding-inline:8px}.nav{gap:7px;padding:0 8px}
  .appname,.zoneCaption{display:none}
@@ -267,4 +264,57 @@ dialog footer{flex-wrap:wrap}
 @media(max-height:770px){
  #nav{overflow:auto;flex-shrink:1;min-height:116px}.railnote{padding:7px 8px 5px}
  #closeStudio{flex-shrink:0}
+}
+
+/* Keep parent actions and disclosure buttons independent, with a stable tree. */
+#rail{overflow:hidden}
+#nav{flex:0 1 auto;overflow:auto;min-height:0;padding:1px 2px 3px}
+#closeStudio,.railnote{flex-shrink:0}
+.tree-row{display:flex;align-items:center;border-radius:8px;margin:1px 0;transition:background-color .17s var(--out)}
+.tree-row:hover:not(.selected){background:color-mix(in srgb,var(--hover) 50%,transparent)}
+.tree-row .nav{flex:1;min-width:0;text-align:left;justify-content:start;min-height:35px;gap:9px;padding:4px 8px}
+.tree-row .nav:only-child{padding-right:12px}
+.tree-item:not(.child)>.tree-row>.nav:only-child{padding-right:38px}
+.tree-row .nav:hover{background:none}
+.tree-row .nav span{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
+.tree-row .nav span:empty{display:none}
+.tree-row .nav:has(.wide-count){gap:5px;padding-inline:5px}
+.tree-row .nav .wide-count{font-size:11px}
+.tree-item:not(.child)>.tree-row>.nav:only-child:has(.wide-count){padding-right:16px}
+.tree-row .nav .attention{color:var(--fg);font-weight:600}
+.tree-row:is(.ancestor,.selected) .nav{font-weight:600;color:var(--fg)}
+.tree-row.ancestor:has([aria-expanded=false]){background:var(--picked)}
+.tree-row .expand{min-height:27px;width:27px;flex-shrink:0;margin:0 3px 0 0;padding:0;color:var(--muted)}
+.expand .ico{width:14px;height:14px;transition:transform 270ms linear(0,.34 9%,.8 18%,1.07 27%,1.13 36%,1.018 57%,.986 70%,.995 85%,1)}
+.expand[aria-expanded=true] .ico{transform:rotate(90deg)}
+.branch{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 255ms var(--out),opacity 160ms ease}
+.branch.open{grid-template-rows:1fr;opacity:1}
+.branch>div{overflow:hidden;position:relative;min-height:0;padding:0 2px 0 18px}
+.branch>div:before{content:'';position:absolute;left:16px;top:0;bottom:14px;border-left:1px solid var(--line)}
+.child .tree-row{margin:2px 0 2px 7px}
+.child .nav{min-height:32px;font-size:13px;gap:7px}
+.child .ico{width:15px;height:15px}
+.filter-row{margin-top:9px;display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted)}
+.filter-row label{flex-shrink:0}
+.filter-row select{width:0;flex:1;min-height:30px;color:var(--second);padding:2px 6px;background-color:color-mix(in srgb,var(--paper) 68%,transparent);border-color:var(--edge)}
+.filter-row option{color:var(--ink);background:var(--surface)}
+.date-stamp{font-size:12px;color:var(--muted);padding:12px 11px 4px;font-weight:500}
+.date-stamp:first-child{padding-top:3px}
+.more{width:100%;font-size:13px;color:var(--fg)}
+.item small{white-space:nowrap}
+.item small span{min-width:0}
+.ellipsis{padding-right:3px}
+@media(max-width:1130px){
+ .tree-row .nav{gap:6px;padding-inline:5px;font-size:13px}
+ .tree-row .expand{margin-right:1px}
+ .tree-item:not(.child)>.tree-row>.nav:only-child{padding-right:33px}
+ .railnote{padding-inline:6px;font-size:11px}
+ .branch>div{padding-left:15px}
+ .branch>div:before{left:13px}
+}
+@media(max-height:650px){
+ .tree-row .nav{min-height:32px}
+ .child .nav{min-height:29px}
+ .railnote{font-size:11px;padding-block:4px 2px}
+ .group{margin-block:8px 4px}
 }

@@ -12,6 +12,7 @@ import webbrowser
 
 import capacity
 import morning
+import episodic
 import chronicle
 import cloud
 import hook
@@ -24,7 +25,7 @@ from store import now, read_store, save_store, write_lock
 
 ROOT = Path(__file__).resolve().parent / 'studio'
 KINDS = set(HALF_LIFE)
-EDITS = {'create','edit','approve','forget','pin','reinforce','shelve'}
+EDITS = {'create','edit','approve','forget','pin','reinforce','shelve','forgetEpisode'}
 
 
 class Changed(Exception):
@@ -52,7 +53,8 @@ def depending(data, row):
 
 def change_token(data, row):
     if 'journal' in row or journal.source(row):
-        return cloud.digest([row,depending(data,row)])
+        sources=sorted(k for k,v in data.get('episodes',{}).items() if v.get('kept_as')==row['id'])
+        return cloud.digest([row,depending(data,row),sources])
     return cloud.digest(row)
 
 
@@ -96,17 +98,32 @@ def state(path, data, sid, offline):
     synced=data.get('_sync',{}).get('base')
     dirty=synced is None or synced!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
     dirty=dirty or data.get('_sync',{}).get('morning')!=(cloud.digest(data['morning']) if data.get('morning') else None)
+    dirty=dirty or data.get('_sync',{}).get('episodes')!=cloud.digest(data.get('episodes'))
     local=next((e['daily'] for e in reversed(topic_times) if e.get('daily')),None)
+    # Expiry also applies to the read-only view, even before the next write.
+    if data.get('episodes'):
+        from copy import deepcopy
+        data=deepcopy(data)
+        episodic.prune(data,at)
+        morning.prune(data)
     report=morning.status(data,at,local)
     report['ids']=list(data.get('morning',{}).get('review',{}))
+    report['short_ids']=list(data.get('morning',{}).get('short',{}))
+    episodes=[dict(episodic.public(r),token=cloud.digest(r)) for r in reversed(episodic.active(data,at))]
     active={r['id'] for r in journal.active(data['records'])}
     return dict(rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
-                morning=report,capacity=capacity.measure(data,path),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
+                episodes=episodes,morning=report,capacity=capacity.measure(data,path),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
 
 
 def mutate(data, op, payload):
     new=op=='create'
     key='entry-'+secrets.token_hex(10) if new else checked(payload.get('id'),128)
+    if op=='forgetEpisode':
+        row=data.get('episodes',{}).get(key)
+        if not row or row.get('removed') or payload.get('token')!=cloud.digest(row):
+            raise Changed()
+        episodic.forget(data,key)
+        return key
     row=memory.lookup(data,key,pending=True)
     if not new and (not row or payload.get('token')!=change_token(data,row)):
         raise Changed()
