@@ -176,6 +176,15 @@ def inspect_deployment(args, home, python):
                   '自动同步 · 关闭。允许上传后，另行执行 memory.py sync --enable-auto')
     elif not args.local_only:
         print('自动同步 · 未开启。绑定并确认恢复后，经本人允许上传才执行 memory.py sync --enable-auto')
+    if state.get('engine')=='sqlite' and state.get('consolidation'):
+        review=state['consolidation']
+        print('近期经历 · {} 条，分轮观察 {} 条，长期生效 {} 条'.format(
+            state.get('short_term',0),review['observations'],review['long_term']))
+        if not held:
+            print('晨间整理 · 每天本地 06:00 分界，任一已启用窗口的本人新消息触发，由当前模型提交判断')
+            print('查看回执 · Studio → 近期经历 → 晨间整理 → 分轮观察')
+            if review['pending']:
+                print('有未提交的回看，下一次符合条件的个人对话会继续提醒')
     print('Hooks ·', trust_note(home))
     if not held and scope == '仅逐会话开启':
         print('在私人对话中说「开启本会话记忆」即可为该会话启用')

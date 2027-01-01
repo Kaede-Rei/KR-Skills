@@ -136,7 +136,8 @@ class ProfileTests(unittest.TestCase):
             self.assertIn(str(self.skill / ref), data)
         for rule in ('龙族的骄傲', 'project-management', 'scope_enabled', '--offline recall',
                      '只查开关', '只在本人要求管理记忆时', '审核链接', '--offline morning', 'distill',
-                     '--offline cues', 'capture', 'experience'):
+                     '--offline cues', 'capture', 'experience', 'episode', '06:00', 'next_page',
+                     '当前模型判断语义', '第 1、3、7、14、30 天', '仅整理回执', '不抄原话'):
             self.assertIn(rule, data)
         for private in ('IELTS', 'companion-memory', 'reply04.py'):
             self.assertNotIn(private, data)

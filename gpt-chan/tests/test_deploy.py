@@ -46,6 +46,8 @@ class DeployTests(unittest.TestCase):
         self.assertNotIn(review, preview)
         self.assertFalse(self.home.exists())
         created = self.deploy("--local-chats")
+        self.assertNotIn("晨间整理自检通过", preview)
+        self.assertIn("晨间整理自检通过", created)
         self.assertIn("已新建", created)
         self.assertIn(review, created)
         self.assertNotIn("变更前备份", created)
@@ -56,6 +58,7 @@ class DeployTests(unittest.TestCase):
         before = [p.stat().st_mtime_ns for p in files]
         self.assertIn("未更改", self.deploy())
         checked = self.deploy("--check")
+        self.assertIn("晨间整理自检通过", checked)
         self.assertIn("检查通过，未改写", checked)
         self.assertIn(review, checked)
         self.assertEqual([p.stat().st_mtime_ns for p in files], before)
@@ -94,7 +97,52 @@ class DeployTests(unittest.TestCase):
         db=self.home/'private/new.sqlite3'
         self.deploy('--memory-store',str(db),'--start-empty','--local-chats')
         self.assertEqual(store.read_store(db)['records'],[])
-        self.assertIn('SQLite',self.deploy('--check'))
+        checked=self.deploy('--check')
+        self.assertIn('SQLite',checked)
+        self.assertIn('近期经历 · 0 条，分轮观察 0 条',checked)
+        self.assertIn('06:00',checked)
+        self.assertIn('由当前模型提交判断',checked)
+        self.assertEqual(store.read_store(db)['records'],[])
+
+    def test_deployed_command_resumes_review_across_windows(self):
+        from datetime import datetime, timedelta
+        import morning
+        from test_episodic import add
+        from test_cycle import note
+        db = self.home/'private/cycle.sqlite3'
+        self.deploy('--memory-store',str(db),'--start-empty','--local-chats')
+        data=store.read_store(db)
+        key=add(data,morning.period(datetime.now().astimezone())-timedelta(minutes=10))
+        store.save_store(db,data)
+        command=json.loads((self.home/'hooks.json').read_bytes())['hooks']['UserPromptSubmit'][0]['hooks'][0]['command']
+        env=dict(os.environ,CODEX_HOME=str(self.home),GPT_CHAN_STORE='',PYTHONIOENCODING='utf-8')
+
+        def send(sid,prompt):
+            env['CODEX_THREAD_ID']=sid
+            turn=dict(session_id=sid,turn_id='sample-turn',cwd=str(self.home),prompt=prompt,
+                      hook_event_name='UserPromptSubmit')
+            out=subprocess.run(command,input=json.dumps(turn),shell=os.name!='nt',env=env,
+                               capture_output=True,encoding='utf8',check=True,timeout=25)
+            return json.loads(out.stdout)['hookSpecificOutput']['additionalContext']
+
+        def cli(*args,payload=None,ok=True):
+            out=subprocess.run([sys.executable,'-B',str(self.skill/'memory/memory.py'),'--offline',*args],
+                               env=env,input=json.dumps(payload),capture_output=True,encoding='utf8',timeout=15)
+            self.assertEqual(out.returncode==0,ok,out.stdout+out.stderr)
+            return json.loads(out.stdout) if ok else None
+
+        self.assertIn('早间整理已启动',send('window-a','请解释 std::vector<int>'))
+        batch=cli('morning')['batch']
+        self.assertEqual(cli('recent',key)['total'],1)
+        cli('recent','观星计划',ok=False)
+        self.assertIn('续办',send('window-b','接着看星图吧'))
+        self.assertEqual(cli('morning')['batch'],batch)
+        done=cli('distill',payload=dict(batch=batch,entries=[],decisions=[note([key])]))
+        self.assertEqual(done['status'],'completed')
+        self.assertEqual(cli('status')['consolidation']['observations'],1)
+        checked=self.deploy('--check')
+        self.assertIn('分轮观察 1 条',checked)
+        self.assertNotIn('星图',checked)
 
     def test_optional_local_upgrade_is_repeatable(self):
         self.assertIn('SQLite',self.deploy('--upgrade-local'))

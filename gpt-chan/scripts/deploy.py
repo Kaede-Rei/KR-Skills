@@ -94,6 +94,9 @@ def deploy(args):
     install_hooks.configure(args, home, target, action=action, preview=True)
     if not args.uninstall and not args.dry_run:
         prepare(python, root, args)
+        # Check real imports, storage and review protocol before changing rules or Hooks.
+        subprocess.run([str(python), '-I', '-B', '-X', 'utf8', str(SKILL / 'scripts/check_cycle.py')],
+                       check=True)
         if args.restore_first and old and not args.check:
             store = args.memory_store or old.get('store')
             current = readiness.memory_command(home, python, store, 'status')

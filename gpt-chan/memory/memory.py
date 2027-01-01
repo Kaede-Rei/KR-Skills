@@ -357,6 +357,9 @@ def run(a):
         config = json.loads(cfg.read_text("utf8")) if cfg.is_file() else {}
         if not isinstance(config, dict) or not isinstance(config.get("auto", False), bool):
             raise ValueError("本机 Dropbox 绑定格式错误")
+        import cycle
+        observations = [r for r in data['records'] if cycle.meta(r)]
+        review = data.get('morning',{})
         notes = sum('journal' in r for r in data['records'])
         count = sum(visible(r) for r in data["records"])
         exists = path.exists()
@@ -364,6 +367,9 @@ def run(a):
                 "sync_protocol":data.get('_sync',{}).get('protocol',2 if '_sync' in data else None),
                 "remote_files":data.get('_sync',{}).get('files'),"remote_bytes":data.get('_sync',{}).get('bytes'),
                 "store_exists": exists, "has_sync_state": "_sync" in data,
+                "consolidation":dict(observations=len(observations),
+                    long_term=sum(cycle.ready(r) and cycle.state(cycle.meta(r))=='long' for r in observations),
+                    pending=bool(review and not review['finished']),steps=list(cycle.STEPS)),
                 "tombstones": len(data.get("tombstones", {})),
                 "short_term":len(episodic.active(data)),"count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
                 "revision": data["revision"], "connected": bool(config),
