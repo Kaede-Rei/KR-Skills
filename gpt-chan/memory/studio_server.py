@@ -10,6 +10,7 @@ import secrets
 import time
 import webbrowser
 
+import quota
 import capacity
 import morning
 import cycle
@@ -130,7 +131,7 @@ def state(path, data, sid, offline):
                     token=cloud.digest(r),due=k in inbox) for k,r in reversed(dialogue.active(data,at))]
     buffer=dict(enabled=hook.read_json(memory.hook_config()).get('stage_dialogue') is True,
                 count=len(summaries),days=dialogue.TTL.days,rows=summaries,bytes=sum(s['size'] for s in summaries))
-    return dict(buffer=buffer,rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
+    return dict(quota=quota.report(memory.hook_config().absolute(),offline),buffer=buffer,rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
                 episodes=episodes,morning=report,capacity=capacity.measure(data,path),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
 
 
@@ -224,6 +225,14 @@ def mutate(data, op, payload):
 def api(path,payload,*,sid=None,offline=False):
     check_scope(sid)
     op=payload.get('op')
+    if op=='sampleQuota':
+        config = memory.hook_config().absolute()
+        if offline or not quota.account_allowed(quota.settings(config)):
+            raise PermissionError('本次未开启账号观测')
+        # Never wait for a CLI process while holding the memory writer lock.
+        quota.sample(config)
+        check_scope(sid)
+        return quota.report(config)
     if op not in EDITS | {'read','readPair'}:
         raise ValueError('未知操作')
     with write_lock(path):

@@ -435,6 +435,8 @@ def run(a):
         if len(raw)>limit:
             raise ValueError("回看数据超出单页上限" if cmd=="distill" else "手记太长")
         entry = json.loads(raw.decode("utf-8-sig"))
+        if cmd in ('distill', 'episode', 'journal', 'capture'):
+            a.submission = raw
     if cmd == "storage":
         from capacity import measure
         if a.remote and a.offline:
@@ -630,9 +632,21 @@ def main():
             p.exit(1, f"记忆操作失败，{e}\n")
         raise
     if a.command=='morning' and result.get('status')=='dialogue':
-        print(json.dumps(result,ensure_ascii=False,separators=(',',':')))
+        output = json.dumps(result,ensure_ascii=False,separators=(',',':'))
     else:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        output = json.dumps(result, ensure_ascii=False, indent=2)
+    print(output)
+    if not a.store and a.command in ('distill','morning','episode','journal','capture',
+                                     'preflight','recall','show','cues','recent','turns','time'):
+        try:
+            import hook, quota
+            sid = os.getenv("CODEX_THREAD_ID")
+            config = hook_config().absolute()
+            if sid and quota.settings(config) and hook.session_access(config, 'status', sid)['scope_enabled']:
+                size = quota.estimate(getattr(a, 'submission', b'').decode('utf-8-sig'))
+                quota.note_cli(config, a.command, output, size)
+        except Exception:
+            pass  # Optional statistics cannot change the CLI result or exit code.
     if a.command == "cloud-status" and result["status"] not in ("valid", "missing"):
         raise SystemExit(1)
     if result.get("status") == "conflict":

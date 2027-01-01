@@ -424,6 +424,13 @@ def main():
     except Exception as exc:
         print('gpt-chan memory skipped: '+type(exc).__name__,file=sys.stderr)
         output = {}
+    context = output.get('hookSpecificOutput', {}).get('additionalContext')
+    if context:
+        try:
+            import quota
+            quota.note_context(args.config.absolute(), context)
+        except Exception:
+            pass  # An unavailable meter must never eat a reply or interrupt pairing.
     print(json.dumps(output,ensure_ascii=True))
 
 
