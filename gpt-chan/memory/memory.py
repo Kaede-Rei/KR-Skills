@@ -336,10 +336,12 @@ def run(a):
             data=read_store(path)
             return {"unconfirmed":signals.pending(data,a.topic,datetime.now(timezone.utc)),
                     "observations":cycle.matching(data,a.topic)}
-        limit=65536 if cmd=="distill" else 4096
+        # One model page can hold 128 independent summaries plus 12 revisions.
+        # Allow JSON escaping of CJK text without increasing per-item limits.
+        limit=1024*1024 if cmd=="distill" else 4096
         raw = sys.stdin.buffer.read(limit+1) if cmd!="forget-episode" else b"{}"
         if len(raw)>limit:
-            raise ValueError("手记太长")
+            raise ValueError("回看数据超出单页上限" if cmd=="distill" else "手记太长")
         entry = json.loads(raw.decode("utf-8-sig"))
     if cmd == "storage":
         from capacity import measure

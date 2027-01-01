@@ -27,6 +27,11 @@ def review_day(stamp):
     return t.date() + timedelta(days=int(t.hour >= 6))
 
 
+def first_day(row, receipt):
+    """First eligible local cutoff, even if no conversation occurred on that date."""
+    return min(review_day(row['saved_at']), day(receipt['day']))
+
+
 def validate(c):
     if (not isinstance(c, dict) or set(c) != {'type','born','history','support'}
             or c['type'] not in TYPES or not isinstance(c['support'],dict) or len(c['support'])>8
@@ -198,13 +203,18 @@ def decide(data, receipt, decisions, at):
             raise ValueError('请仅归纳无敏感信息的观察')
         action=item['state']
         if new:
-            if not ids or action!='watch' or item['type'] not in TYPES:
-                raise ValueError('新观察需有来源，第一轮只可进入观察')
+            if not ids or item['type'] not in TYPES:
+                raise ValueError('新观察需有来源及有效类型')
+            birth=min(first_day(rows[k],receipt) for k in ids)
+            age=(day(receipt['day'])-birth).days+1
+            if ((age<30 and action!='watch') or
+                    (age>=30 and action not in ('long','archive'))):
+                raise ValueError('新观察先进入观察，初次回看就已满第 30 天的需有依据地保留或归档')
             ans=journal.write(data,dict(type='moment',topic=item['topic'],title=title,text=text,why=why),at)
             if ans['journal']!='saved':
                 raise ValueError('该归纳已存在或被删除，请重新核对')
             row=data['records'][-1]
-            c=dict(type=item['type'],born=receipt['day'],history=[],support={})
+            c=dict(type=item['type'],born=birth.isoformat(),history=[],support={})
             row['journal']['cycle']=c
             row['source']='本人私聊 · 助手分轮归纳'
             page['created']+=1

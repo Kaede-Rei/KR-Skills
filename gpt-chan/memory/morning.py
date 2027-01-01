@@ -188,6 +188,7 @@ def private_batch(data,at=None):
     for r in episodic.active(data,at):
         if remaining.get(r['id'])==cloud.digest(r):
             grouped.setdefault(r['topic'],[]).append(dict(id=r['id'],at=r['at'],basis=r['basis'],
+                first_day=cycle.first_day(r,receipt).isoformat(),
                 title=r['title'],summary=r['summary'][:100],more=len(r['summary'])>100 or any(
                     k in r for k in ('outcome','change','next')),proposed_by=r['proposed_by'],
                 confirmed_by=r['confirmed_by']))

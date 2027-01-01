@@ -304,7 +304,7 @@ function morningSheet(){
  const day=r.day||'',waiting=groups('waiting');
  const local=s=>iso(s,false).replace('T',' ');
  const checked=day?all.filter(x=>x.considered_on===day):[];
- const timeLine=r.at?`${local(r.at)} 开始${r.finished?'　·　'+local(r.finished)+' 结束':''}`:'还没有整理回执';
+ const timeLine=r.at?`${due&&!awaiting?'上次整理　':''}${local(r.at)} 开始${r.finished?'　·　'+local(r.finished)+' 结束':''}`:'还没有整理回执';
  const headline=awaiting?`等我回看 ${awaiting} 条记录`:due?'等下一次私聊':day?'本轮整理已结束':'等待第一次整理';
  const picked=new Set(model.morning.short_ids),short=archive().filter(x=>picked.has(x.id));
  const overnight=archive().filter(x=>x.considered_on===day);
@@ -312,8 +312,8 @@ function morningSheet(){
  const pending=ids.map(k=>all.find(x=>x.id===k)).filter(Boolean);
  const thoughts=all.filter(x=>x.journal&&x.links.some(id=>checked.some(y=>y.id===id)));
  const cycles=(model.morning.cycle_ids||[]).map(k=>all.find(x=>x.id===k)).filter(Boolean);
- const counts=[r.cycle?['新增观察',r.cycle.created]:['归纳偏好',r.promoted],['回看合计',r.checked],['新写或修正',r.written],['过期候选',r.expired]];
- return `<div class="heading"><span class="tag">${icon('sun')}晨间整理</span><span class="space"></span><span class="muted">本机时间 · 每天至多一次</span></div>
+ const counts=[model.morning.semantic&&!r.promoted?['新增观察',r.cycle?.created??(day?0:undefined)]:['归纳偏好',r.promoted],['回看合计',r.checked],['新写或修正',r.written],['过期候选',r.expired]];
+ return `<div class="heading"><span class="tag">${icon('sun')}晨间整理</span><span class="space"></span><span class="muted">本机时间 · 每个周期至多一次</span></div>
  <div class="dawn"><div><h2>${headline}</h2><p>${timeLine}</p></div>
  <svg aria-hidden="true" viewBox="0 0 178 88" fill="none" stroke="currentColor" stroke-linecap="round">
  <path opacity=".27" d="M9 65H169M22 64a67 55 0 1 1 134 0" stroke-dasharray="2 5"/>
@@ -420,7 +420,7 @@ function journalSheet(r){
  <button data-act="shelve" class="outline">${icon(j.shelved?'reset':'inbox')}${j.shelved?'恢复':'收起'}</button></div></div>
  <h2 class="intro">${esc(r.title)}</h2><p class="bodycopy">${esc(r.text)}</p>
  <div class="meta"><span>${byline}</span><span>记于 ${fmt(r.created_at)}</span>${r.happened?`<span>发生于 ${esc(r.happened)}</span>`:''}</div>
- ${r.considered_on?`<p class="footnote">${esc(r.considered_on)} 晨间已回看</p>`:''}
+ ${r.considered_on&&!r.journal?.cycle?`<p class="footnote">${esc(r.considered_on)} 晨间已回看</p>`:''}
   ${phaseDetail(r)}
   ${j.active||j.cycle?'':`<p class="paused">${j.shelved?'这则手记已收起，不参与联想':'依据已收起或缺失，这个看法暂停参与联想'}</p>`}
  <section class="thought"><h3>${j.type==='moment'?'为什么记下它':j.type==='reflection'?'我从中学到的':'我为什么这么想'}</h3><p>${esc(j.why)}</p></section>
@@ -432,7 +432,7 @@ function journalSheet(r){
 function sheet(r){
  const record=r.preview||r;
  let events=[];
- if(r.considered_on)events.push([r.considered_on,'晨间回看','整理时用作依据']);
+ if(r.considered_on&&!r.journal?.cycle)events.push([r.considered_on,'晨间回看','整理时用作依据']);
  (r.evidence_dates||[]).forEach((t,i)=>events.push([t,'依据 '+(i+1),'消息或接收时间，不保存对话原文']));
  if(record.happened)events.push([record.happened,'事件发生','按记录中的时间精度显示']);
  events.push([r.created_at,r.pending||r.first_seen?'初次观察':'创建记录','仅说明记忆库的操作时间']);

@@ -195,6 +195,31 @@ class Cycle(TestCase):
         self.assertEqual(morning.private_batch(d,T)['status'],'idle')
         store.validate(d)
 
+    def test_full_chinese_page_fits_real_cli_input(self):
+        import io, json, memory
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,
+                CODEX_HOME=folder,CODEX_THREAD_ID='fiction',GPT_CHAN_STORE=''):
+            path=Path(folder)/'test.sqlite3'
+            cfg=Path(folder)/'gpt-chan/hooks-config.json'
+            store.atomic_write(cfg,dict(local_chats=True,store=str(path)))
+            at=datetime.now(timezone.utc)
+            before=morning.period(at)-timedelta(hours=1)
+            d=empty()
+            keys=[add(d,before,i) for i in range(128)]
+            store.save_store(path,d)
+            hook.dispatch(dict(session_id='fiction',turn_id='one',prompt='观星清单准备好了',
+                hook_event_name='UserPromptSubmit',cwd=folder),cfg,at)
+            opts=memory.parser()
+            batch=memory.run(opts.parse_args(['--offline','morning']))
+            choices=[dict(note([key],typ='moment'),text=f'第{i}号星图'+('南侧区域对比度较低，北侧已有清晰标记'*7))
+                     for i,key in enumerate(keys)]
+            raw=json.dumps(dict(batch=batch['batch'],decisions=choices,entries=[]),ensure_ascii=False).encode()
+            self.assertGreater(len(raw),65536)
+            with patch('sys.stdin',io.TextIOWrapper(io.BytesIO(raw))):
+                result=memory.run(opts.parse_args(['--offline','distill']))
+            self.assertEqual((result['status'],result['written']),('completed',128))
+            self.assertEqual(len(store.read_store(path)['records']),128)
+
     def test_more_than_twelve_due_together(self):
         d=empty()
         choices=[dict(note([add(d,T-D,i)]),text=f'在山顶核对过第{i}条观星路线') for i in range(20)]
@@ -260,6 +285,27 @@ class Cycle(TestCase):
             self.assertIn('续办',send('a','two','我们继续吧'))
             self.assertNotIn('vector',str(store.read_store(path)))
             self.assertEqual(send('a','three','他说怎么解释 std::vector<int>'),'{}')
+
+    def test_delayed_first_review_preserves_age_and_real_history(self):
+        for stage,expected,action in [(7,14,'watch'),(14,30,'watch'),(30,None,'archive')]:
+            with self.subTest(stage=stage):
+                d=empty()
+                key=add(d,T-timedelta(hours=1))
+                at=T+(stage-1)*D
+                morning.first_pass(d,at,semantic=True)
+                group=morning.private_batch(d,at)['groups']['观星计划']
+                self.assertEqual(group[0]['first_day'],T.date().isoformat())
+                if stage==30:
+                    for bad in ('watch','long'):
+                        with self.assertRaises(ValueError):
+                            submit(d,at,[note([key],bad)])
+                submit(d,at,[note([key],action)])
+                c=cycle.public(cycle.meta(d['records'][0]))
+                self.assertEqual(c['born'],T.date().isoformat())
+                self.assertEqual(c['next_stage'],expected)
+                self.assertEqual(c['history'],[dict(day=at.date().isoformat(),state=action)])
+                self.assertEqual(c['support_count'],0)
+                store.validate(d)
 
     def test_no_calendar_votes_on_2am_return(self):
         self.create()
