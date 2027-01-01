@@ -231,6 +231,8 @@ class Decisions(TestCase):
             return studio_server.state(self.path,store.read_store(self.path),'fiction-a',True)['clock']
         before=chronicle.file(self.path).read_bytes()
         receipt=clock()
+        self.assertEqual((receipt['review_window'],receipt['review_hours']),(6,6))
+        self.assertNotIn('retry_enabled',receipt)
         self.assertEqual([r['status'] for r in receipt['decisions']],['quiet','quiet'])
         self.assertEqual(chronicle.file(self.path).read_bytes(),before)
         self.assertEqual(receipt['decisions'][1]['window'],chronicle.fingerprint('fiction-a')[:6])
@@ -238,6 +240,7 @@ class Decisions(TestCase):
             self.assertNotIn(private,json.dumps(receipt,ensure_ascii=False))
         self.send(2,prompt='补查上一轮')
         self.assertEqual(clock()['decisions'][-1]['status'],'offered')
+        self.assertEqual(clock()['decisions'][-1]['trigger'],'request')
         self.cli('episode','--turn',ref,item=sample())
         self.assertEqual(clock()['decisions'][-1]['via'],'later')
 

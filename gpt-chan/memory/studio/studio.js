@@ -189,7 +189,7 @@ function rows(){
  const special=navPages.includes(mode),q=$('#search').value.trim().toLowerCase();
  const budget=['space','空间预算','约 '+unitsize(model.capacity.disk.estimated)+' · 增长估算'];
  const sys=mode==='storage'?[['devices','同步状态',model.capacity.disk.engine+(model.capacity.disk.protocol===3?' · Dropbox 增量同步':' · 本机副本')],budget]:mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 条记录待回看':'整理回执与依据'],['cycles','分轮观察',observations().length+' 条观察 · '+(model.morning.cycle_ids||[]).length+' 条待复查'],budget]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
- [['decisions','逐轮核查',auditCaption()],['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
+ [['decisions','选记与回看',auditCaption()],['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
  const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
  mode==='recent'?archive().filter(r=>(!reviewState||step(r)===reviewState)&&
   [r.title,r.topic,r.summary,r.change,r.outcome,r.next].join(' ').toLowerCase().includes(q))
@@ -501,13 +501,13 @@ function clocks(){
  <div class="footnote">窗口使用匿名短编号，未从特定会话打开时当前窗口为空，最近活动不代表在线时长</div></section>`
 }
 let decisionFilter='', windowFilter='';
-const decisionLabels={saved:'已记录',skipped:'已跳过',pending:'待判断',missing:'未处理'};
-const verdicts={none:'没有新增内容',duplicate:'已有相同记录',excluded:'不适合留存',lost:'原上下文不足，已停止补办'};
+const decisionLabels={saved:'已记录',quiet:'无写入',signal:'有线索',offered:'已提醒'};
+const verdicts={none:'没有新增内容',duplicate:'已有相同记录',excluded:'不适合留存',lost:'原上下文不足'};
 const destinations={episode:'近期经历',capture:'已提炼',journal:'我的手记',remember:'正式记忆',propose:'待确认'};
-const recovered=r=>['retry','later'].includes(r.via)&&['saved','skipped'].includes(r.status);
+const recovered=r=>['retry','later'].includes(r.via)&&r.status==='saved';
 function auditCaption(){
  const rows=model.clock.decisions||[];
- return rows.length?rows.length+' 轮 · '+rows.filter(r=>r.status==='missing').length+' 轮未处理':'等待新版回执'
+ return rows.length?rows.length+' 轮 · '+rows.filter(r=>r.status==='saved').length+' 轮有记录':'等待私聊输入'
 }
 function audit(){
  const rows=model.clock.decisions||[], windows=[...new Set(rows.map(r=>r.window))];
@@ -517,39 +517,41 @@ function audit(){
  const count=key=>pool.filter(r=>matches(key,r)).length;
  const filter=(key,label)=>`<button data-decision="${key}" aria-pressed="${decisionFilter===key}">${label} ${count(key)}</button>`;
  const label=r=>{
-  if(r.reason==='lost')return verdicts.lost;
-  if(r.status==='missing'){
-   const tried=r.offered?'已在下一轮提醒':r.retry?'已请求原轮补办':'缺少判断回执';
-   return tried+(r.may_prompt?' · 尚在时限内':' · 不再自动提醒')
+  const why={request:'主动补查',batch:'集中回看',signal:'上轮提醒'}[r.trigger];
+  if(r.status==='saved'){
+   const via=r.via==='later'?(why||'原窗口回看'):r.via==='retry'?'旧版续行':'当轮写入';
+   return via+' · '+(destinations[r.saved_by]||'已保存')
   }
-  if(r.status==='pending')return '等待本轮判断';
-  const via=r.via==='later'?'下一轮补办':r.via==='retry'?'原轮补办':'当轮';
-  return via+' · '+(verdicts[r.reason]||destinations[r.saved_by]||'已处理')
+  if(r.status==='offered')return (why||'原窗口回看')+(r.expired?' · 已超时':' · 尚无写入');
+  if(r.status==='signal')return r.expired?'已过回看时限':'原窗口优先回看';
+  return verdicts[r.reason]||'无须提交回执'
+
  };
  const list=pool.filter(r=>matches(decisionFilter,r)).map(r=>`
   <div class="decisionRow" data-state="${esc(r.status)}">
-   <time>${fmt(r.at)}</time><span>${r.here?'本窗口 ':'窗口 '}${esc(r.window)}</span>
-   <b>${esc(decisionLabels[r.status])}</b><span>${esc(label(r))}</span>
+   <time>${fmt(r.at)}</time><span>${r.here?'本窗口 ':''}${esc(r.window)}</span>
+   <b>${recovered(r)?'已补记':esc(decisionLabels[r.status])}</b><span>${esc(label(r))}</span>
   </div>`).join('');
- return `<div class="heading"><span class="tag">${icon('diagnostic')}形成诊断 / 逐轮核查</span><span class="space"></span>
-  <small>${model.clock.retry_enabled?'原轮补办已开启':'原轮补办已关闭'}</small></div>
- <div class="auditTitle"><h2 class="intro">${!rows.length?'等待首次判断':decisionFilter?count(decisionFilter)+' 轮'+(decisionFilter==='done'?'已补办':decisionLabels[decisionFilter]):count('missing')?count('missing')+' 轮未处理':count('pending')?count('pending')+' 轮待判断':'每轮都有处理回执'}</h2>
+ return `<div class="heading"><span class="tag">${icon('diagnostic')}形成诊断 / 选记与回看</span><span class="space"></span>
+  <small>只随新消息回看</small></div>
+ <div class="auditTitle"><h2 class="intro">${!rows.length?'等待首次私聊':count('saved')+' 轮有记录 · '+count('done')+' 轮补记'}</h2>
  <select id="decisionWindow" aria-label="按窗口筛选"><option value="">全部窗口</option>${windows.map(id=>`<option value="${esc(id)}" ${id===windowFilter?'selected':''}>窗口 ${esc(id)}</option>`).join('')}</select></div>
- <div class="footnote">仅统计本机收到选记编号的私聊轮次，每轮只算一次，已补办包含在已记录或已跳过中</div>
- <div class="phaseFilters" role="group" aria-label="按处理结果筛选">${filter('','全部')}${Object.entries(decisionLabels).map(([k,v])=>filter(k,v)).join('')}${filter('done','已补办')}</div>
- <div class="auditList">${list||`<div class="auditEmpty">${icon('inbox')}${rows.length?'这个筛选条件下没有回执':'旧会话没有判断编号，不倒推成漏记'}</div>`}</div>
- <details class="reviews auditGuide" ${count('missing')?'open':''}><summary>漏了以后，怎么补</summary>
- <p>${model.clock.retry_enabled?'回复结束时如果缺少回执，Hook 最多请求一次续行，会额外使用模型额度':'当前不会请求额外续行'}，仍有遗漏时，在 6 小时内回原窗口继续私聊或发一句「补查上一轮」，下一轮会再提醒一次</p>
- <p>补办要能核实原来的内容，缺少上下文就保留缺口，跨窗口、关闭记忆或超过时限都不会补写</p>
- <p>这里仅显示本机时间索引中保留的结果，打开或刷新不会启动补办，未触发 Hook 的消息无法统计</p></details>`
+ <div class="footnote">补记计入已记录，提醒不代表已写入，未写入也可能只是没有新内容</div>
+ <div class="phaseFilters" role="group" aria-label="按选记状态筛选">${filter('','全部')}${Object.entries(decisionLabels).map(([k,v])=>filter(k,v)).join('')}${filter('done','已补记')}</div>
+ <details class="reviews auditGuide"><summary>如何补查最近几轮</summary>
+ <p>在原窗口单独发 <strong>补查上一轮</strong> 或 <strong>补查最近几轮</strong>，最多回看前 ${model.clock.review_window} 轮，原消息须在 ${model.clock.review_hours} 小时内</p>
+ <p>上一轮有线索但没记，下次输入会提示回看，连续 ${model.clock.review_window} 轮无写入时，集中提示还未提醒的部分，答复后不自动续行</p>
+ <p>仅在原情境仍清楚时补写，不跨越受限消息或停用边界，这里只统计本机有记录的合格轮次</p></details>
+ <div class="auditList">${list||`<div class="auditEmpty">${icon('inbox')}${rows.length?'这个筛选条件下没有回执':'此处将显示本机收到提示的私聊轮次'}</div>`}</div>`
 }
 document.addEventListener('change',e=>{
  if(e.target.id!=='decisionWindow')return;
  windowFilter=e.target.value;decisionFilter='';detail();$('#decisionWindow').focus({preventScroll:true})
 });
+
 function receipts(){
  if(selected==='decisions')return audit();
- const reasons={semantic:'已请求会话判断',retry:'已请求原轮补办',review_only:'仅触发回看，不收录本条',completed:'已完成本轮整理',next_page:'已完成一页，等待续办',ready:'可供整理',saved:'已选记',corrected:'已更正',journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
+ const reasons={semantic:'已请求会话判断',retry:'旧版续行请求',review_only:'仅触发回看，不收录本条',completed:'已完成本轮整理',next_page:'已完成一页，等待续办',ready:'可供整理',saved:'已选记',corrected:'已更正',journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
  const filtered=model.clock.receipts.filter(r=>selected==='all-events'||r.origin===selected);
  const last=k=>model.clock.receipts.find(x=>x.origin==='hook'&&x.event===k);
  const mark=k=>last(k)?fmt(last(k).at):'尚无回执';
