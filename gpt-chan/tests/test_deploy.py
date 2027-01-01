@@ -133,6 +133,29 @@ class DeployTests(unittest.TestCase):
         self.assertNotEqual(off['stage_generation'],armed['stage_generation'])
         self.assertEqual(original,(self.home/'hooks.json').read_bytes())
 
+    def test_quota_opt_in_preserves_profile_hook_command_and_dialogue(self):
+        preview = self.deploy('--dry-run','--observe-quota')
+        self.assertFalse(self.home.exists())
+        self.assertIn('仅本机计数',preview)
+        self.deploy('--stage-dialogue','--local-chats')
+        hooks=(self.home/'hooks.json').read_bytes()
+        original=self.rules.read_bytes()
+        epoch=json.loads(self.config.read_bytes())['stage_generation']
+        self.assertIn('额度观测自检通过',self.deploy('--observe-quota'))
+        self.assertTrue(json.loads(self.config.read_bytes())['observe_quota'])
+        self.assertIn('本地模式不访问账户',self.deploy('--check'))
+        self.deploy()
+        updated=json.loads(self.config.read_bytes())
+        self.assertTrue(updated['observe_quota'])
+        self.assertEqual(updated['stage_generation'],epoch)
+        self.assertFalse(self.config.with_name('quota.sqlite3').exists())
+        self.assertEqual(original,self.rules.read_bytes())
+        self.assertEqual(hooks,(self.home/'hooks.json').read_bytes())
+        self.deploy('--no-observe-quota')
+        self.deploy('--check','--observe-quota',ok=False)
+        self.deploy('--quota-cli','codex',ok=False)
+        self.assertFalse(json.loads(self.config.read_bytes())['observe_quota'])
+
     def test_fresh_sqlite_ready_for_studio(self):
         db=self.home/'private/new.sqlite3'
         self.deploy('--memory-store',str(db),'--start-empty','--local-chats')

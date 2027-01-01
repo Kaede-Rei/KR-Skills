@@ -110,6 +110,29 @@ def save(path, data, previous):
             tmp.unlink(missing_ok=True)
 
 
+def codex_cli(given=None, previous=None, *, windows=os.name == 'nt'):
+    """Pin an absolute native path at setup. Never look up executables from a chat's cwd."""
+    name = 'codex.exe' if windows else 'codex'
+
+    def valid(path):
+        return (path.is_absolute() and path.name.casefold() == name and path.is_file()
+                and os.access(path, os.X_OK))
+
+    if given is not None:
+        path = Path(given).expanduser()
+        if not valid(path):
+            raise ValueError(f'--quota-cli 需要可执行的 {name} 绝对路径')
+        return str(path)
+    if previous and valid(Path(previous)):
+        return previous
+    # Ignore implicit Windows cwd and empty/relative entries in PATH.
+    for entry in os.get_exec_path():
+        folder = Path(entry.strip('"'))
+        if folder.is_absolute() and folder.resolve() != Path.cwd().resolve() and valid(folder/name):
+            return str(folder/name)
+    return None
+
+
 def add_options(parser):
     roots = parser.add_mutually_exclusive_group()
     roots.add_argument('--local-chats', action='store_true',
@@ -118,6 +141,9 @@ def add_options(parser):
                        help='private directory, repeat to replace the full allowed list')
     roots.add_argument('--clear-private-roots', dest='private_root', action='store_const', const=[],
                        help='remove all directory-based opt-ins')
+    parser.add_argument('--observe-quota', action=argparse.BooleanOptionalAction, default=None,
+                        help='Record local memory counters and sample the shared Codex weekly limit')
+    parser.add_argument('--quota-cli', type=Path, help='Absolute Codex CLI path for weekly sampling')
     parser.add_argument('--stage-dialogue',action=argparse.BooleanOptionalAction,default=None,
                         help='Stage eligible new prompt/final answer pairs in SQLite for morning review and authorized sync')
     parser.add_argument('--no-stop-retry',action='store_true',help=argparse.SUPPRESS)  # legacy no-op
@@ -136,6 +162,18 @@ def configure(args, home, skill, action='install', preview=False):
         config_raw, settings = load(config)
         new = dict(settings)
         new.pop('stop_retry',None)  # Never carry a continuation preference into a new deployment.
+        meter = getattr(args, 'observe_quota', None)
+        cli = getattr(args, 'quota_cli', None)
+        if cli is not None:
+            if meter is False:
+                raise ValueError('--quota-cli conflicts with --no-observe-quota')
+            meter = True
+        if meter is not None:
+            new['observe_quota'] = meter
+        if new.get('observe_quota') is True and (action == 'install' or cli is not None):
+            new['quota_cli'] = codex_cli(cli, settings.get('quota_cli'))
+        elif meter is False:
+            new.pop('quota_cli', None)
         stage=getattr(args,'stage_dialogue',None)
         if stage is not None and new.get('stage_dialogue') is not stage:
             new['stage_dialogue']=stage

@@ -68,6 +68,10 @@ def deploy(args):
         raise ValueError('Check the existing skill location before proceeding: ' + str(target))
     _, old = install_hooks.load(home / 'gpt-chan/hooks-config.json')
     args.full_deployment = True
+    # Fresh personal full deployment only. Preserve explicit choices on updates.
+    if (not old and args.local_chats and not args.local_only and not args.check
+            and not args.uninstall and args.observe_quota is None):
+        args.observe_quota = True
     if args.check or args.uninstall:
         # A check follows the installed mode when no cloud action was requested.
         if old.get('deployment_mode') == 'local' and not (args.check_cloud or args.restore_first):
@@ -126,6 +130,12 @@ def deploy(args):
         print('Skill', target)
         print('Memory interpreter', python)
         if args.dry_run:
+            meter = old.get('observe_quota') if args.observe_quota is None else args.observe_quota
+            if meter or args.quota_cli:
+                print('额度观测 · 仅本机计数' if args.local_only else
+                      '额度观测 · 本机计数与 Codex 周额度只读采样 · 不调用模型 · 关闭用 --no-observe-quota')
+            else:
+                print('额度观测 · 未开启 · 可加 --observe-quota')
             staging=old.get('stage_dialogue') is True if args.stage_dialogue is None else args.stage_dialogue
             if staging:
                 print('对话暂存 · 已选择开启 · SQLite 合格私聊双方正文随已有授权同步，06:00 后回看，Stop 不自动续行')

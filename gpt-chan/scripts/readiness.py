@@ -177,6 +177,20 @@ def inspect_deployment(args, home, python):
                   '自动同步 · 关闭。允许上传后，另行执行 memory.py sync --enable-auto')
     elif not args.local_only:
         print('自动同步 · 未开启。绑定并确认恢复后，经本人允许上传才执行 memory.py sync --enable-auto')
+    if settings.get('observe_quota') is True:
+        cli = Path(settings.get('quota_cli') or '')
+        if held:
+            label = '等待恢复'
+        elif settings.get('deployment_mode') == 'local':
+            label = '仅本机计数 · 本地模式不访问账户'
+        elif not (cli.is_absolute() and cli.is_file() and os.access(cli, os.X_OK)):
+            label = '仅本机计数 · 请用 --quota-cli 指定 Codex 程序绝对路径'
+        else:
+            label = '本机计数与周额度只读采样已配置 · 合格私聊每 30 分钟至多一次，不调用模型'
+        print('额度观测 ·', label)
+        print('Studio → 运行 → 形成诊断 → 额度观测 · 不随 Dropbox 同步 · 关闭用 --no-observe-quota')
+    else:
+        print('额度观测 · 未启用 · 可加 --observe-quota')
     staging=settings.get('stage_dialogue') is True
     if staging:
         message='等待恢复' if held else '需先升级 SQLite' if state.get('engine')!='sqlite' else '已开启'

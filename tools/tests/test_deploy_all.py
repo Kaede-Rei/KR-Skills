@@ -130,7 +130,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_restore_forwarding_without_network_or_authorization(self):
         argv = ['deploy.py', '--codex-home', str(self.home), '--restore-first', '--local-chats',
-                '--no-stop-retry', '--check-cloud', '--connect', 'test_app']
+                '--no-stop-retry', '--observe-quota', '--quota-cli', '/opt/bin/codex', '--check-cloud', '--connect', 'test_app']
         with patch.object(sys, 'argv', argv), patch.object(deploy, 'run') as call, \
                 patch.object(deploy, 'optional_checks'), patch('builtins.print'):
             deploy.main()
@@ -147,6 +147,8 @@ class DeploymentTests(unittest.TestCase):
             self.assertIn('--restore-first', args)
             self.assertIn('--local-chats', args)
             self.assertIn('--no-stop-retry', args)
+            self.assertIn('--observe-quota', args)
+            self.assertEqual(args[args.index('--quota-cli')+1], '/opt/bin/codex')
         self.assertFalse(self.home.exists())
 
     def test_preview_does_not_check_cloud(self):
@@ -169,6 +171,8 @@ class DeploymentTests(unittest.TestCase):
         self.cli(*opts, '--restore-first', '--local-chats', local=False)
         settings = self.home / 'gpt-chan/hooks-config.json'
         self.assertTrue(json.loads(settings.read_bytes())['pending_restore'])
+        self.assertTrue(json.loads(settings.read_bytes())['observe_quota'])
+        self.assertFalse(settings.with_name('quota.sqlite3').exists())
         self.cli('--check', local=False)
         self.assertTrue(json.loads(settings.read_bytes())['pending_restore'])
         self.cli('--start-empty', local=False)

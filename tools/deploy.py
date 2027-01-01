@@ -85,6 +85,9 @@ def main():
     profile_options.add_argument('--local-only', action='store_true', help='skip Dropbox dependencies')
     profile_options.add_argument('--stage-dialogue',action=argparse.BooleanOptionalAction,default=None,
                                  help='Enable or disable private dialogue staging on this device')
+    profile_options.add_argument('--observe-quota',action=argparse.BooleanOptionalAction,default=None,
+                                 help='Collect local memory counts and read the weekly Codex limit')
+    profile_options.add_argument('--quota-cli',metavar='PATH')
     profile_options.add_argument('--no-stop-retry',action='store_true',help=argparse.SUPPRESS)
     profile_options.add_argument('--upgrade-local', action='store_true', help='migrate local JSON to SQLite')
     profile_options.add_argument('--enable-auto', action='store_true', help='allow future sync after --restore-first')
@@ -117,6 +120,10 @@ def main():
     profile = ['gpt-chan/scripts/deploy.py', '--codex-home', str(home)]
     if args.stage_dialogue is not None:
         profile.append('--stage-dialogue' if args.stage_dialogue else '--no-stage-dialogue')
+    if args.observe_quota is not None:
+        profile.append('--observe-quota' if args.observe_quota else '--no-observe-quota')
+    if args.quota_cli:
+        profile.extend(['--quota-cli', args.quota_cli])
     if args.no_stop_retry:
         profile.append('--no-stop-retry')
     for flag in ('local_only', 'local_chats', 'clear_private_roots', 'restore_first', 'start_empty'):

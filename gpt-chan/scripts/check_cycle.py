@@ -125,11 +125,32 @@ def check_dialogue(root):
             raise ValueError('暂存处理后未移除正文')
 
 
+def check_quota(root):
+    """Offline only. Check the CLI schema and local counters, including 0%."""
+    import quota
+    config = root / 'probe/hooks-config.json'
+    store.atomic_write(config,dict(observe_quota=True,deployment_mode='local'))
+    for asset in ('quota.js','studio.js','index.html'):
+        if not (Path(quota.__file__).parent / 'studio' / asset).is_file():
+            raise ValueError('缺少 Studio 额度观测资源')
+    at = 1800000000
+    response = dict(rateLimitsByLimitId=dict(codex=dict(secondary=dict(
+        usedPercent=0, windowDurationMins=10080, resetsAt=at+1800))))
+    if quota.parse_limits(response,at) != (0,at+1800,'Codex'):
+        raise ValueError('无法识别周额度')
+    quota.note_context(config,'clock\nfixture')
+    value = quota.report(config,offline=True)
+    if value['local']['turns'] != 1 or value['can_sample'] or value['history']:
+        raise ValueError('本机额度计数自检失败')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='gpt-chan-check-') as root:
         check(Path(root) / 'fictional.sqlite3')
         check_decisions(Path(root).resolve())
         check_dialogue(Path(root).resolve())
+        check_quota(Path(root).resolve())
+    print('额度观测自检通过 · 模拟周窗口与本机计数 · 未连接账户')
     print('对话暂存自检通过 · 05:59 双方配对 · 06:00 跨窗口回看 · 处理后移除 · 仅用虚构样例')
     print('按需选记自检通过 · 不自动续行 · 原窗口回看 · 窗口隔离 · 仅用虚构样例')
     print('晨间整理自检通过 · SQLite · 06:00 · 第 1/3/7/14/30 天 · 仅用虚构样例')

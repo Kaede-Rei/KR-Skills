@@ -36,6 +36,34 @@ class Meter(unittest.TestCase):
     def window(self, **overrides):
         return dict(dict(usedPercent=31, windowDurationMins=10080, resetsAt=self.now+1000), **overrides)
 
+    def test_stdio_handshake_and_timeout(self):
+        import subprocess
+        cli = self.home/'fake.py'
+        cli.write_text("""
+import time, json, sys
+def reply(i,body):
+    print(json.dumps(dict(id=i,result=body)),flush=True)
+assert json.loads(input())['method']=='initialize'
+reply(1,{'platformOs':'linux'})
+assert json.loads(input())['method']=='initialized'
+q=json.loads(input())
+assert q['method']=='account/rateLimits/read'
+print(json.dumps(dict(method="skills/changed")),flush=True)
+reply(2,dict(rateLimits=dict(primary=dict(windowDurationMins=10080,
+       usedPercent=18,resetsAt=int(time.time())+888))))
+assert not sys.stdin.readline()
+""",encoding='utf-8')
+        popen = subprocess.Popen
+        def launch(args,**kwargs):
+            self.assertEqual(args[1:], ['app-server','--listen','stdio://'])
+            self.assertEqual(kwargs['env']['CODEX_HOME'], str(self.home))
+            return popen([sys.executable,'-B',str(cli)],**kwargs)
+        with patch.object(subprocess,'Popen',side_effect=launch):
+            status,value=quota.read_account('fiction',self.home)
+            self.assertEqual((status,value[0]),('ok',18))
+            cli.write_text('import time;time.sleep(10)',encoding='utf-8')
+            self.assertEqual(quota.read_account('fiction',self.home,timeout=.35),('unavailable',None))
+
     def test_read_selects_weekly_codex_and_never_credits(self):
         other = dict(primary=self.window(usedPercent=90), credits=dict(balance='123'))
         chosen = dict(primary=self.window(windowDurationMins=300),

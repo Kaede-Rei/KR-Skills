@@ -107,11 +107,26 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((other / 'hooks.json').is_file())
         self.assertFalse(self.config.exists())
 
+    def test_native_meter_program_for_each_platform(self):
+        from unittest.mock import patch
+        folder = self.root/'程序 files'
+        folder.mkdir()
+        for name in ('codex', 'codex.exe'):
+            p = folder/name
+            p.touch(mode=0o755)
+            with patch.object(os,'get_exec_path',return_value=['.', '', str(folder)]):
+                self.assertEqual(hooks.codex_cli(windows=name.endswith('.exe')), str(p))
+                self.assertEqual(hooks.codex_cli(given=p,windows=name.endswith('.exe')), str(p))
+                with self.assertRaises(ValueError):
+                    hooks.codex_cli(given=name,windows=name.endswith('.exe'))
+        with patch.object(os,'get_exec_path',return_value=['.', '']):
+            self.assertIsNone(hooks.codex_cli())
+
     def test_posix_private_decision_command(self):
         config = self.root / "fictional '设置'.json"
         db = self.root / 'sample.sqlite3'
         config.write_text(json.dumps(dict(store=str(db), deployment_mode='local',
-                                          local_chats=True, stop_retry=True)),encoding='utf8')
+                                          local_chats=True, stop_retry=True,observe_quota=True)),encoding='utf8')
         cmd = hooks.command(Path(sys.executable), SKILL/'memory/hook.py', config, windows=False)
         argv = ['/bin/sh','-c',cmd] if os.name!='nt' else shlex.split(cmd)
         def send(kind):
@@ -122,6 +137,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(r.stderr,'')
             return json.loads(r.stdout)
         self.assertIn('episode --turn',str(send('UserPromptSubmit')))
+        self.assertTrue((self.root/'quota.sqlite3').is_file())
         self.assertEqual(send('Stop'),{})
         self.assertEqual(send('Stop'),{})
 

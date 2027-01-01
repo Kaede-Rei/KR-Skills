@@ -16,6 +16,7 @@ python3 -B tools/deploy.py --local-chats --restore-first
 python3 -B tools/deploy.py --check
 ```
 
+- **额度观测**　首次个人完整部署选 `--local-chats` 时附带 [Studio 观测页](gpt-chan/memory/README.md#额度观测)，两端只记本机数字。更新保留原选择，显式开启用 `--observe-quota`，关闭用 `--no-observe-quota`，需要指定 Codex 程序时加 `--quota-cli 绝对路径`
 - **可选对话暂存**　经本人授权后在两端部署时追加 `--stage-dialogue`，仅合格新私聊的双方正文随已有授权增量同步，停止新采集用 `--no-stage-dialogue`，详见[范围与清理](gpt-chan/memory/README.md#对话暂存)
 - **首次部署**　脚本按九项清单核对检出和同名技能，预演全部链接与个人配置后再安装，最后检查全库和 gpt-chan。出现本地副本差异、重复入口或冲突先核对，不自动替换。个人设备可选 `--local-chats`。多人共用时省去该项，按会话启用，或重复传入 `--private-root 绝对路径` 指定范围
 - **换机恢复**　`--restore-first` 在恢复前暂停自动记忆。新设备未授权时，可在本人终端正式部署时加 `--connect APP_KEY` 配合浏览器完成授权。只在本人明确同意后访问云端，空库先只下载，本人明确允许自动同步时可同传 `--enable-auto`，恢复校验通过后打开本机开关。已授权后需要核对远端时使用 `--check --check-cloud`。确认无需恢复才选 `--start-empty`，不导入旧库
