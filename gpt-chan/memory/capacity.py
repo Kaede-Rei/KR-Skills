@@ -88,7 +88,7 @@ def measure(data,path=None):
     for group in groups.values():
         group['average'] = round(group['bytes']/max(group['count'],1))
     unit = {k:len(cloud.wire(v))+2 for k,v in samples().items()}
-    # New record cost includes JSON comma and space. No dialogues are collected.
+    # New record cost includes JSON comma and space. The planning slider uses a fixed fictional size.
     unit['raw']=2048
     disk=layout(data,path)
     return dict(bytes=size, disk=disk,short=short,limit=disk['limit'], groups=groups, per_entry=unit, outstanding=outstanding,

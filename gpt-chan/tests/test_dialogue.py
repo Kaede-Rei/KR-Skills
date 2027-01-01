@@ -195,3 +195,29 @@ class Buffer(TestCase):
             store.validate(data)
         self.assertEqual(total,69)
         self.assertTrue(data['morning']['finished'])
+
+    def test_studio_is_private_by_default_and_requires_current_version_for_each_action(self):
+        import studio_server as studio
+        def api(op,**kw):
+            return studio.api(self.path,dict(op=op,**kw),sid='room',offline=True)
+        self.pair()
+        model=api('read')
+        self.assertNotIn('夏季星空',str(model))
+        self.assertNotIn('一起画张',str(model))
+        self.assertTrue(model['buffer']['enabled'])
+        row,=model['buffer']['rows']
+        params=dict(id=row['id'],token=row['token'])
+        self.assertEqual(api('readPair',**params)['user'],'我想观测夏季星空')
+        with self.assertRaises(studio.Changed):
+            api('readPair',id=row['id'],token='stale')
+        with self.assertRaises(ValueError):
+            api('forgetPair',**params)
+        hook.session_access(self.cfg,'off','room')
+        with self.assertRaises(PermissionError):
+            api('readPair',**params)
+        hook.session_access(self.cfg,'on','room')
+        self.assertTrue(api('forgetPair',reviewed=True,**params)['saved'])
+        self.assertEqual(api('read')['buffer']['count'],0)
+        self.assertNotIn('夏季星空',str(self.read()))
+        with self.assertRaises(studio.Changed):
+            api('readPair',**params)

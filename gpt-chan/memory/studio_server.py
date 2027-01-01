@@ -14,6 +14,7 @@ import capacity
 import morning
 import cycle
 import episodic
+import dialogue
 import chronicle
 import turns
 import cloud
@@ -27,7 +28,7 @@ from store import now, read_store, save_store, write_lock
 
 ROOT = Path(__file__).resolve().parent / 'studio'
 KINDS = set(HALF_LIFE)
-EDITS = {'create','edit','approve','forget','pin','reinforce','shelve','forgetEpisode'}
+EDITS = {'create','edit','approve','forget','pin','reinforce','shelve','forgetEpisode','forgetPair'}
 
 
 class Changed(Exception):
@@ -106,11 +107,13 @@ def state(path, data, sid, offline):
     dirty=synced is None or synced!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
     dirty=dirty or data.get('_sync',{}).get('morning')!=(cloud.digest(data['morning']) if data.get('morning') else None)
     dirty=dirty or data.get('_sync',{}).get('episodes')!=cloud.digest(data.get('episodes'))
+    dirty=dirty or data.get('_sync',{}).get('dialogue')!=cloud.digest(data.get('dialogue'))
     local=next((e['daily'] for e in reversed(topic_times) if e.get('daily')),None)
     # Expiry also applies to the read-only view, even before the next write.
-    if data.get('episodes'):
+    if data.get('episodes') or data.get('dialogue'):
         from copy import deepcopy
         data=deepcopy(data)
+        dialogue.prune(data,at)
         episodic.prune(data,at)
         morning.prune(data)
     report=morning.status(data,at,local)
@@ -122,13 +125,30 @@ def state(path, data, sid, offline):
     report['short_ids']=list(data.get('morning',{}).get('short',{}))
     episodes=[dict(episodic.public(r),token=cloud.digest(r)) for r in reversed(episodic.active(data,at))]
     active={r['id'] for r in journal.active(data['records'])}
-    return dict(rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
+    inbox=data.get('morning',{}).get('inbox',{})
+    summaries=[dict(id=k,window=r['window'][:6],at=r['at'],end=r['end'],size=len(cloud.wire(r)),
+                    token=cloud.digest(r),due=k in inbox) for k,r in reversed(dialogue.active(data,at))]
+    buffer=dict(enabled=hook.read_json(memory.hook_config()).get('stage_dialogue') is True,
+                count=len(summaries),days=dialogue.TTL.days,rows=summaries,bytes=sum(s['size'] for s in summaries))
+    return dict(buffer=buffer,rows=[present(data,r,active) for r in data['records']],revision=data['revision'],
                 episodes=episodes,morning=report,capacity=capacity.measure(data,path),clock=clock,auto=auto,connected=bool(cfg),dirty=dirty,offline=offline)
+
+
+def pair_row(data,payload):
+    key=checked(payload.get('id'),128)
+    row=dict(dialogue.active(data,datetime.now(timezone.utc))).get(key)
+    if not row or payload.get('token')!=cloud.digest(row):
+        raise Changed()
+    return row
 
 
 def mutate(data, op, payload):
     new=op=='create'
     key='entry-'+secrets.token_hex(10) if new else checked(payload.get('id'),128)
+    if op=='forgetPair':
+        pair_row(data,payload)
+        dialogue.erase(data,key)
+        return key
     if op=='forgetEpisode':
         row=data.get('episodes',{}).get(key)
         if not row or row.get('removed') or payload.get('token')!=cloud.digest(row):
@@ -204,7 +224,7 @@ def mutate(data, op, payload):
 def api(path,payload,*,sid=None,offline=False):
     check_scope(sid)
     op=payload.get('op')
-    if op not in EDITS | {'read'}:
+    if op not in EDITS | {'read','readPair'}:
         raise ValueError('未知操作')
     with write_lock(path):
         data=read_store(path)
@@ -212,6 +232,10 @@ def api(path,payload,*,sid=None,offline=False):
             raise ValueError('未找到已部署的记忆库，不会新建或迁移')
         if op=='read':
             return state(path,data,sid,offline)
+        if op=='readPair':
+            row=pair_row(data,payload)
+            check_scope(sid)
+            return dict(user=row['user'],assistant=row['assistant'])
         if payload.get('reviewed') is not True:
             raise ValueError('请先审阅改动')
         before=memory.lookup(data,payload.get('id'),pending=True)

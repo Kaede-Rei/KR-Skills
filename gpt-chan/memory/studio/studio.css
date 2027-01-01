@@ -11,6 +11,19 @@
  --rail:clamp(192px,15vw,208px);--directory:clamp(270px,23.7vw,368px);
  font:14px/1.5 Maple,"Maple Mono CN",system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:light
 }
+.pairSummary,.pairHead{display:flex;align-items:center;gap:12px}
+.pairSummary{margin-top:26px;justify-content:space-between;flex-wrap:wrap}
+.pairSummary h2{margin:0}.pairSummary b{color:var(--fg)}
+.pairList{margin:23px 0 18px;border-top:1px solid var(--edge)}
+.pairRow{padding:14px 0;border-bottom:1px solid var(--edge)}
+.pairHead>div{flex:1}.pairHead time{font-weight:550;font-size:15px}
+.pairHead small,.pairState{display:block;color:var(--muted);font-size:12px}
+.pairHead small{margin-top:4px}.pairHead .outline{font-size:13px}
+.pairContent{margin:14px 0 2px;padding:16px 18px;background:var(--paper);border-radius:12px;border:1px solid var(--edge)}
+.pairContent b{color:var(--fg);font-size:13px}
+.pairContent p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:6px 0 18px;user-select:text;max-height:48vh;overflow:auto}
+.pairContent p:last-child{margin-bottom:0}
+@container(max-width:460px){.pairHead{gap:5px}.pairHead .pairState{display:none}.pairHead small{font-size:11px}.pairSummary{margin-top:15px}.pairContent{padding:10px}}
 .auditTitle{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:16px 0 4px}
 .auditTitle h2.intro{margin:0;flex:auto}
 .auditTitle select{width:auto;font-size:13px;min-width:132px}
