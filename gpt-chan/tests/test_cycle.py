@@ -50,6 +50,22 @@ class Cycle(TestCase):
     def create(self,typ='pattern'):
         return submit(self.d,T,[note([self.key],typ=typ)])
 
+    def test_studio_displays_only_actual_reviews_and_counts(self):
+        self.create()
+        self.start(T+2*D)
+        row=self.d['records'][0]
+        with tempfile.TemporaryDirectory() as home:
+            path=Path(home)/'studio.sqlite3'
+            store.save_store(path,self.d)
+            ui=studio_server.state(path,store.read_store(path),None,True)
+        self.assertEqual(ui['morning']['steps'],[1,3,7,14,30])
+        self.assertEqual(ui['morning']['cycle_ids'],[row['id']])
+        self.assertTrue(ui['morning']['semantic'])
+        c=ui['rows'][0]['journal']['cycle']
+        self.assertEqual((len(c['history']),c['state'],c['next_stage']),(1,'watch',3))
+        self.assertNotIn('support',c)
+        self.assertNotIn(self.key,str(c))
+
     def test_model_owns_all_stages(self):
         self.create()
         row=self.d['records'][0]

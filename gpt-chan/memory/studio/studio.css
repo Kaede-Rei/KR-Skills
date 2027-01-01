@@ -11,6 +11,33 @@
  --rail:clamp(192px,15vw,208px);--directory:clamp(270px,23.7vw,368px);
  font:14px/1.5 Maple,"Maple Mono CN",system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:light
 }
+/* One stable subview in the existing morning list. No additional rail branch. */
+.cycleOpen,.phaseRow{width:100%;text-align:left;justify-content:flex-start;gap:12px;white-space:normal;height:auto}
+.cycleOpen{padding:12px 15px;margin:14px 0 3px;background:var(--picked);color:var(--fg);font-size:13px;border:1px solid var(--edge)}
+.cycleOpen span,.phaseRow span{flex:1;min-width:0;font-weight:550}
+.cycleOpen small,.phaseRow small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-weight:400;white-space:normal}
+.phaseRow{border-bottom:1px solid var(--edge);padding:14px 9px}
+.phaseRow b{font-size:12px;font-weight:500;white-space:nowrap;color:var(--fg)}
+.phaseFilters{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--edge);padding:8px 0}
+.phaseFilters button{font-size:12px;padding:6px 9px;min-height:30px;color:var(--second)}
+.phaseFilters [aria-pressed=true]{background:var(--picked);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg)}
+.cycleRail{display:grid;grid-template-columns:repeat(5,1fr);padding:18px 4px;margin:20px 0 12px;list-style:none;background:linear-gradient(118deg,var(--picked),var(--amber));border-radius:12px}
+.cycleRail li{text-align:center;font-size:13px;color:var(--second);min-width:0}
+.cycleRail strong{font-weight:550}
+.cycleRail small{display:block;color:var(--muted);font-size:12px}
+.cycleRail i{display:grid;height:14px;place-items:center;position:relative;margin:9px 0}
+.cycleRail i:before{content:'';position:absolute;inset:6px 0;border-top:2px solid var(--line)}
+.cycleRail li:first-child i:before{left:50%}.cycleRail li:last-child i:before{right:50%}
+.cycleRail i:after{content:'';width:8px;height:8px;border:2px solid var(--fg);background:var(--surface);border-radius:50%;z-index:1}
+.cycleRail .visited i:after{background:var(--fg)}.cycleRail .next i:after{box-shadow:0 0 0 5px var(--rose)}
+.reviews{margin-top:14px;color:var(--second);font-size:13px}
+.reviews summary{cursor:pointer;color:var(--fg);padding:5px 0}
+.reviews div{display:flex;gap:20px;border-bottom:1px solid var(--edge);padding:7px 0}
+@media(max-width:590px){
+ .phaseRow{gap:6px}.phaseRow>.ico:first-child{display:none}
+ .cycleOpen{flex-wrap:wrap;padding:11px;gap:6px}.cycleOpen span{min-width:115px}
+ .cycleRail li,.cycleRail small{font-size:11px}.cycleRail{padding-inline:0}
+}
 html[data-theme=dark]{
  --rose:#603fa553;--amber:#34488552;--canvas:#1a1925;--page:#1c1b28;--paper:#2a283cf5;--surface:#27263a;
  --brand:#c1b3fa;--fg:#d3c6ff;--picked:#3e3658;--hover:#373451;--edge:#f1effd1f;--line:#f1effd38;--focus:#c1b3fa;

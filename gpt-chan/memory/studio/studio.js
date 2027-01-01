@@ -188,7 +188,7 @@ function rows(){
  filterRows();
  const special=navPages.includes(mode),q=$('#search').value.trim().toLowerCase();
  const budget=['space','空间预算','约 '+unitsize(model.capacity.disk.estimated)+' · 增长估算'];
- const sys=mode==='storage'?[['devices','同步状态',model.capacity.disk.engine+(model.capacity.disk.protocol===3?' · Dropbox 增量同步':' · 本机副本')],budget]:mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 条记录待回看':'整理回执与依据'],budget]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
+ const sys=mode==='storage'?[['devices','同步状态',model.capacity.disk.engine+(model.capacity.disk.protocol===3?' · Dropbox 增量同步':' · 本机副本')],budget]:mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 条记录待回看':'整理回执与依据'],['cycles','分轮观察',observations().length+' 条观察 · '+(model.morning.cycle_ids||[]).length+' 条待复查'],budget]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
  [['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
  const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
  mode==='recent'?archive().filter(r=>(!reviewState||step(r)===reviewState)&&
@@ -224,11 +224,12 @@ function eventRow(stamp,label,description,role='system'){
  return `<div class="event" data-role="${role}"><time class="when">${fmt(stamp)}</time><span class="track"></span><b>${esc(label)}</b><p>${esc(description)}</p></div>`
 }
 function journalLabel(r){
+ if(r.journal.cycle&&!r.journal.shelved)return phaseLabels[r.journal.cycle.state];
  return !r.journal.active?(r.journal.shelved?'已收起':'依据暂停'):r.journal.origin==='hook'?'自动选记':'ChatGPT 选记'
 }
 function linkToRecord(x){
  if(!x)return '<small>原片刻已不可用</small>';
- const caption=x.journal?(x.journal.active?noteType[x.journal.type]:journalLabel(x)):x.pending?'待确认':names[x.kind];
+ const caption=x.journal?(x.journal.active&&!x.journal.cycle?noteType[x.journal.type]:journalLabel(x)):x.pending?'待确认':names[x.kind];
  return `<button class="reference" data-note="${esc(x.id)}">${icon(x.journal?noteIcon[x.journal.type]:x.pending?'inbox':x.kind)}<span>${esc(titleOf(x))}</span><small>${caption}</small>${icon('forward')}</button>`
 }
 function sources(label,items){
@@ -255,7 +256,49 @@ function episodeSheet(r){
 function recentSources(label,rows){
  return rows.length?`<section class="block"><h3>${label} · ${rows.length}</h3><div class="references">${rows.map(r=>`<button class="reference" data-recent="${esc(r.id)}">${icon('recent')}<span>${esc(r.title)}</span><small>${fmt(r.saved_at,false)}</small>${icon('forward')}</button>`).join('')}</div></section>`:''
 }
+const phaseLabels={watch:'观察中',fade:'逐渐淡忘',archive:'已归档',long:'长期保留',withdrawn:'已撤回'};
+const phaseTypes={pattern:'行为规律',moment:'共同经历',practice:'我的做法'};
+const observations=()=>all.filter(r=>r.journal?.cycle);
+let phaseFilter='';
+function progressRail(c){
+ const guide=!c;
+ const mark=model.morning.steps||[1,3,7,14,30];
+ const steps=mark.map((n,i)=>{
+  const when=guide?'':new Date(Date.parse(c.born)+(n-1)*86400000).toISOString().slice(0,10);
+  const record=guide?null:c.history.filter(h=>h.day===when).at(-1);
+  const next=!guide&&n===c.next_stage;
+  const label=guide?['归并','查证','筛选','复核','定去留'][i]:record?phaseLabels[record.state]:next?'待复查':when<=model.morning.period?'未单独复查':'';
+  return `<li class="${record?'visited':next?'next':''}" ${next?'aria-current="step"':''}><strong>第 ${n} 天</strong><i></i><small>${label}</small></li>`
+ }).join('');
+ return `<ol class="cycleRail" aria-label="观察与复查节点">${steps}</ol>`
+}
+function phaseDetail(r){
+ const c=r.journal.cycle;
+ if(!c)return '';
+ const next=c.next_day&&!r.journal.shelved?`下一次复查 · ${esc(c.next_day)}`:
+   r.journal.shelved?'收起期间暂停复查':({archive:'仅在明确检索时可找回',withdrawn:'已停用，不参与联想',long:'可以联想，仍然允许更正'}[c.state]||'等待复核');
+ return `<section class="block"><div class="heading"><h3>${phaseTypes[c.type]} · ${phaseLabels[c.state]}</h3><span class="space"></span><button data-act="cycles" class="outline">${icon('sun')}分轮观察</button></div>
+  ${progressRail(c)}
+  <p class="footnote">${next}　·　本人独立依据 ${c.support_count} 份</p>
+  <details class="reviews"><summary>查看实际判断记录 · ${c.history.length}</summary>
+  ${c.history.map(h=>`<div><time>${esc(h.day)}</time>${phaseLabels[h.state]}</div>`).join('')}</details></section>`
+}
+function phaseList(){
+ const pool=observations(),due=new Set(model.morning.cycle_ids||[]);
+ const filter=[['','全部'],['due','待复查'],...Object.entries(phaseLabels),['shelved','已收起']];
+ const matches=(k,r)=>!k|| (k==='shelved'?r.journal.shelved:!r.journal.shelved&&(k==='due'?due.has(r.id):k===r.journal.cycle.state));
+ const rows=pool.filter(r=>matches(phaseFilter,r)).sort((a,b)=>Number(due.has(b.id))-Number(due.has(a.id))||(a.journal.cycle.next_day||'z').localeCompare(b.journal.cycle.next_day||'z')||b.updated_at.localeCompare(a.updated_at));
+ return `<div class="heading"><span class="tag">${icon('sun')}晨间整理</span><span class="muted">/　分轮观察</span><span class="space"></span><button class="outline" data-act="morning">${icon('arrow')}今日回看</button></div>
+ <h2 class="intro">从短期经历到长期记忆</h2>
+ <p class="bodycopy">早上六点划分日期，由任意窗口的首次本人私聊启动，复查时由我结合新经历和反例判断</p>
+ ${progressRail(null)}
+ <div class="phaseFilters" role="group" aria-label="筛选观察">${filter.map(([k,l])=>`<button data-phase="${k}" aria-pressed="${phaseFilter===k}">${l} ${pool.filter(r=>matches(k,r)).length}</button>`).join('')}</div>
+ <div class="references">${rows.map(r=>`<button class="reference phaseRow" data-note="${esc(r.id)}">${icon('journal')}<span>${esc(r.title)}<small>${esc(r.journal.topic)}　·　${phaseTypes[r.journal.cycle.type]}　·　${r.journal.shelved?'已暂停':due.has(r.id)?'本页待复查':r.journal.cycle.next_day?'下次 '+esc(r.journal.cycle.next_day):esc(r.considered_on||'')}</small></span><b>${journalLabel(r)}</b>${icon('forward')}</button>`).join('')||
+ `<div class="empty">${icon('journal')}${pool.length?'这一类暂时为空':'还没有分轮观察'}<small>${pool.length?'切换筛选可以查看其他状态':'首次回看留下的候选会出现在这里'}</small></div>`}</div>
+ <p class="footnote">归档的观察可凭线索查回，撤回后不再参与联想，长期保留也不会自动变成你确认的约定</p>`
+}
 function morningSheet(){
+ if(selected==='cycles')return phaseList();
  if(selected==='space')return spaceSheet();
  const {last:r,due,next,awaiting,ids}=model.morning;
  const day=r.day||'',waiting=groups('waiting');
@@ -265,10 +308,11 @@ function morningSheet(){
  const headline=awaiting?`等我回看 ${awaiting} 条记录`:due?'等下一次私聊':day?'本轮整理已结束':'等待第一次整理';
  const picked=new Set(model.morning.short_ids),short=archive().filter(x=>picked.has(x.id));
  const overnight=archive().filter(x=>x.considered_on===day);
- const unselected=Math.max(0,model.capacity.outstanding.moments+model.capacity.short.waiting-awaiting);
+ const unselected=Math.max(0,model.capacity.outstanding.moments+model.capacity.short.waiting-short.length-ids.length);
  const pending=ids.map(k=>all.find(x=>x.id===k)).filter(Boolean);
  const thoughts=all.filter(x=>x.journal&&x.links.some(id=>checked.some(y=>y.id===id)));
- const counts=[['归纳偏好',r.promoted],['回看合计',r.checked],['新写或修正',r.written],['过期候选',r.expired]];
+ const cycles=(model.morning.cycle_ids||[]).map(k=>all.find(x=>x.id===k)).filter(Boolean);
+ const counts=[r.cycle?['新增观察',r.cycle.created]:['归纳偏好',r.promoted],['回看合计',r.checked],['新写或修正',r.written],['过期候选',r.expired]];
  return `<div class="heading"><span class="tag">${icon('sun')}晨间整理</span><span class="space"></span><span class="muted">本机时间 · 每天至多一次</span></div>
  <div class="dawn"><div><h2>${headline}</h2><p>${timeLine}</p></div>
  <svg aria-hidden="true" viewBox="0 0 178 88" fill="none" stroke="currentColor" stroke-linecap="round">
@@ -277,14 +321,16 @@ function morningSheet(){
  <path d="M89 15v6M36 34l7 4m99-4-7 4M36 65h106m-81 7h56m-37 6h18"/>
  <text x="89" y="56" stroke="none" fill="currentColor" text-anchor="middle" font-weight="600" font-size="17">06:00</text></svg></div>
  <div class="dailycounts">${counts.map(([label,n])=>`<div>${label}<b>${n??'—'}</b></div>`).join('')}</div>
- ${awaiting?'<p class="footnote">已筛选待回看的片刻，尚无本轮反思回执</p>':day&&!r.checked?'<p class="footnote">这批没有回看片刻，仅完成了例行检查</p>':''}
+ ${awaiting?'<p class="footnote">已启动，正在等待会话提交本页判断</p>':day&&!r.checked?'<p class="footnote">这批没有回看片刻，仅完成了例行检查</p>':''}
+ <button class="cycleOpen" data-act="cycles">${icon('journal')}<span>分轮观察 · ${observations().length} 条<small>第 3、7、14、30 天复查</small></span>${r.cycle?'第 '+r.cycle.page+' 页 · 已复查 '+r.cycle.reviewed+' 条':''}${icon('forward')}</button>
+ ${sources('本页到期观察',cycles)}
  ${recentSources('本批近期经历',short)}${recentSources('已回看的近期经历',overnight)}
- ${r.short_checked?`<p class="footnote">本次回看 ${r.short_checked} 条近期经历，提炼为 ${r.short_kept} 则手记</p>`:''}
+ ${r.short_checked?`<p class="footnote">本次回看 ${r.short_checked} 条近期经历，新建 ${r.short_kept} 条观察</p>`:''}
  ${sources('等待回看',pending)}${sources('已回看的依据',checked)}${sources('相关反思与印象',thoughts)}
  <section class="block"><h3>${due?'本次分界':'下次分界'}　${local(next)}</h3>
  ${unselected?`<p class="footnote">还有 ${unselected} 条记录未排入本批，按时间顺序留待后续回看</p>`:''}
- <p class="bodycopy">从这时起，第一次符合条件的本人私聊会触发整理，使用分界前的记录，打开 Studio 不会启动整理</p>
- <p class="footnote">不同日期、相隔至少 12 小时的两件独立事项可以支持一条偏好，归纳结果仍可修正<br>每批按话题回看至多 128 条近期经历，另选至多 6 个片刻，允许没有新看法</p></section>
+ <p class="bodycopy">从这时起，任一窗口的首次本人私聊都可触发整理，仅使用六点前的记录，打开 Studio 不会启动整理</p>
+ <p class="footnote">本人跨日且间隔至少 12 小时的独立依据才可相互支持，助手示范不加权<br>每页最多 128 条经历、6 个片刻和 12 条到期观察，可在同一轮继续翻页</p></section>
  ${sources('可审阅的候选',waiting)}`
 }
 const unitsize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB';
@@ -375,7 +421,8 @@ function journalSheet(r){
  <h2 class="intro">${esc(r.title)}</h2><p class="bodycopy">${esc(r.text)}</p>
  <div class="meta"><span>${byline}</span><span>记于 ${fmt(r.created_at)}</span>${r.happened?`<span>发生于 ${esc(r.happened)}</span>`:''}</div>
  ${r.considered_on?`<p class="footnote">${esc(r.considered_on)} 晨间已回看</p>`:''}
-  ${j.active?'':`<p class="paused">${j.shelved?'这则手记已收起，不参与联想':'依据已收起或缺失，这个看法暂停参与联想'}</p>`}
+  ${phaseDetail(r)}
+  ${j.active||j.cycle?'':`<p class="paused">${j.shelved?'这则手记已收起，不参与联想':'依据已收起或缺失，这个看法暂停参与联想'}</p>`}
  <section class="thought"><h3>${j.type==='moment'?'为什么记下它':j.type==='reflection'?'我从中学到的':'我为什么这么想'}</h3><p>${esc(j.why)}</p></section>
    ${recentSources('归纳时的近期经历',archive().filter(x=>x.kept_as===r.id))}
   ${refs.length?`<section class="block"><h3>${j.type==='moment'?'由此想到':'写下这则手记时想起的片刻'}</h3><div class="references">${pieces}</div></section>`:''}
@@ -454,7 +501,7 @@ function clocks(){
  <div class="footnote">窗口使用匿名短编号，未从特定会话打开时当前窗口为空，最近活动不代表在线时长</div></section>`
 }
 function receipts(){
- const reasons={ready:'可供整理',saved:'已选记',corrected:'已更正',journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
+ const reasons={semantic:'已触发，等待会话判断',review_only:'仅触发回看，不收录本条',completed:'已完成本轮整理',next_page:'已完成一页，等待续办',ready:'可供整理',saved:'已选记',corrected:'已更正',journal:'自动选记一个片刻',no_match:'未匹配可保存的事实',candidate:'加入候选',promoted:'已转正',reinforced:'已强化',ignored:'已忽略',duplicate:'重复证据',filtered:'来源或内容受限',format:'旧版格式过滤',oversize:'超出长度限制',time_only:'仅记录时间',review_skipped:'含示例或多项陈述，未自动学习',missing_turn:'缺少轮次标识',idle:'无待提交改动',conflict:'同步冲突',flush:'处理同步',legacy:'旧库待迁移',stale:'时间证据不可靠或过旧'};
  const filtered=model.clock.receipts.filter(r=>selected==='all-events'||r.origin===selected);
  const last=k=>model.clock.receipts.find(x=>x.origin==='hook'&&x.event===k);
  const mark=k=>last(k)?fmt(last(k).at):'尚无回执';
@@ -463,7 +510,7 @@ function receipts(){
  <dl><dt>提交消息</dt><dd>${mark('UserPromptSubmit')}</dd><dt>结束回复</dt><dd>${mark('Stop')}</dd></dl>
  <div class="footnote">上方时间仅统计本机自动回执，手动补充单独标记，未记录不代表从未触发</div>
  <section class="block"><h3>${selected==='manual'?'主动补充':selected==='hook'?'自动触发':'全部回执'}　${filtered.length}</h3>
- ${filtered.map(r=>`<div class="receipt"><time>${fmt(r.at)}</time><b>${r.origin==='manual'?'补充':r.event==='Stop'?'结束':'提交'} · ${esc(reasons[r.result]||r.result)}</b><span class="muted">${esc(r.window)} · 联想 ${r.hits} 条${r.sync?' · '+esc(r.sync):''}</span></div>`).join('')||'<div class="empty">此范围暂无回执</div>'}</section>`
+ ${filtered.map(r=>`<div class="receipt"><time>${fmt(r.at)}</time><b>${r.event==='Episode'?'短期经历':r.event==='Distill'?'晨间整理':r.origin==='manual'?'补充':r.event==='Stop'?'结束':'提交'} · ${esc(reasons[r.result]||r.result)}</b><span class="muted">${esc(r.window)} · 联想 ${r.hits} 条${r.sync?' · '+esc(r.sync):''}</span></div>`).join('')||'<div class="empty">此范围暂无回执</div>'}</section>`
 }
 function selectField(k,label,options,val){
  return `<label class="field">${label}<select name="${k}">${Object.entries(options).map(([n,c])=>`<option value="${n}" ${n===val?'selected':''}>${c}</option>`).join('')}</select></label>`;
@@ -594,6 +641,11 @@ document.addEventListener('click',e=>{
  }
  if(b.dataset.recent){switchTo('recent',b.dataset.recent);return}
  if(a==='morning')switchTo('morning');
+ if(a==='cycles'){phaseFilter='';switchTo('morning','cycles');return}
+ if(b.hasAttribute('data-phase')){
+  phaseFilter=b.dataset.phase;const top=$('#detail').scrollTop;detail();$('#detail').scrollTop=top;
+  document.querySelector('[data-phase="'+phaseFilter+'"]')?.focus({preventScroll:true});return
+ }
  if(a==='more'){limit+=80;rows()}
  if(a==='forgetEpisode'){
   const r=current();

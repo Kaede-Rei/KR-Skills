@@ -448,6 +448,12 @@ def run(a):
             if result.get("reinforced") is not False and result.get("journal") not in ("duplicate","ignored"):
                 save_store(path, data)
             result["revision"] = data["revision"]
+            if cmd in ("episode","distill"):
+                import chronicle
+                events=chronicle.compact(chronicle.load(path),at)
+                chronicle.stamp(events,cmd.title(),chronicle.fingerprint(sid),None,at,
+                                chronicle.fingerprint(cmd,at.isoformat()),result['status'],origin="manual")
+                atomic_write(chronicle.file(path),chronicle.compact(events,at))
             if cmd=="capture":
                 events=chronicle.compact(chronicle.load(path),at)
                 chronicle.stamp(events,"Capture",chronicle.fingerprint(sid),None,at,

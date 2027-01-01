@@ -310,6 +310,8 @@ def status(data,at,local=None):
     if not r or (r['day']<cut.date().isoformat() and at>=cut):
         next_day=cut.date()
     next_cut=datetime.combine(next_day,datetime.min.time()).replace(hour=HOUR).astimezone()
+    if at<cut and due(data,at,semantic=True) and (not r or r['day']<period(at).date().isoformat()):
+        next_cut=period(at)
     report={k:v for k,v in r.items() if k not in ('review','short')} if r else {}
     if 'cycle' in report:
         report['cycle']={k:v for k,v in report['cycle'].items() if k!='due'}

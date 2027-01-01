@@ -12,6 +12,7 @@ import webbrowser
 
 import capacity
 import morning
+import cycle
 import episodic
 import chronicle
 import cloud
@@ -71,6 +72,8 @@ def present(data, row, active=None):
     if 'journal' in row:
         public['journal']=dict(row['journal'], dependent_count=len(depending(data,row)),
                                active=row['id'] in active if active is not None else row in journal.active(data['records']))
+        if cycle.meta(row):
+            public['journal']['cycle']=cycle.public(cycle.meta(row))
     if pending:
         public.update(preview=data.get('_previews',{}).get(row['id']))
     else:
@@ -108,6 +111,10 @@ def state(path, data, sid, offline):
         morning.prune(data)
     report=morning.status(data,at,local)
     report['ids']=list(data.get('morning',{}).get('review',{}))
+    report['steps']=list(cycle.STEPS)
+    report['cycle_ids']=list(data.get('morning',{}).get('cycle',{}).get('due',{}))
+    report['period']=morning.period(at).date().isoformat()
+    report['semantic']=memory.db.sql(memory.db.active(path))
     report['short_ids']=list(data.get('morning',{}).get('short',{}))
     episodes=[dict(episodic.public(r),token=cloud.digest(r)) for r in reversed(episodic.active(data,at))]
     active={r['id'] for r in journal.active(data['records'])}
