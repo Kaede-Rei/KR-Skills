@@ -225,6 +225,8 @@ def mutate(data, op, payload):
 def api(path,payload,*,sid=None,offline=False):
     check_scope(sid)
     op=payload.get('op')
+    if op=='readQuota':
+        return quota.report(memory.hook_config().absolute(),offline)
     if op=='sampleQuota':
         config = memory.hook_config().absolute()
         if offline or not quota.account_allowed(quota.settings(config)):
@@ -285,6 +287,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host')!=self.server.hostport:
             return self.send_data(403,{})
         static={'/':('index.html','text/html; charset=utf-8'),'/studio.js':('studio.js','text/javascript; charset=utf-8'),
+                '/quota.js':('quota.js','text/javascript; charset=utf-8'),
                 '/studio.css':('studio.css','text/css; charset=utf-8'),'/dragon-girl.webp':('dragon-girl.webp','image/webp')}
         if self.path in static:
             name,mime=static[self.path]

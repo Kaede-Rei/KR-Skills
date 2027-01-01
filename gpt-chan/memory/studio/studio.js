@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s);
 const noteType={moment:'片刻',reflection:'反思',impression:'印象'};
 const noteIcon={moment:'episode',reflection:'edit',impression:'journal'};
 const paths={
+ quota:'M3 18a10 10 0 1 1 18 0M12 15l5-6m-7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 11l2 1m6-7v2m8 4-2 1',
  recent:'M4 8a9 9 0 1 1-.6 6M4 3v5h5M12 7v5l3 2',
  storage:'M4 6a8 3 0 1 1 16 0 8 3 0 1 1-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
  journal:'M5 20C7 17 5 13 9 8c3-4 8-5 12-5-1 6-4 12-9 13H8M3 22 15 10M13 9v3h3',
@@ -43,6 +44,7 @@ function show(msg){
 
 
 
+names.quota='额度观测';
 names.storage='存储与同步';
 names.morning='晨间整理';
 names.clock='多会话时间';
@@ -82,7 +84,7 @@ async function reload(){
  try{
  const result=await call({op:'read'});
  if(action!==sequence)return false;
- if(!Array.isArray(result.buffer?.rows)||!Array.isArray(result.episodes)||!result.capacity?.short||!Array.isArray(result.clock?.decisions)){
+ if(!Array.isArray(result.quota?.history)||!Array.isArray(result.buffer?.rows)||!Array.isArray(result.episodes)||!result.capacity?.short||!Array.isArray(result.clock?.decisions)){
   shutdown('本机服务版本较早，请从桌面快捷方式重新进入');return false
  }
  model=result;all=result.rows;render();return true;
@@ -112,9 +114,9 @@ async function write(op,r,fields){
 function current(){return (mode==='recent'?archive():all).find(r=>r.id===selected)}
 const pinned=r=>r.kind==='core'||r.pinned;
 const groups=k=>k==='recent'?archive():all.filter(r=>r.journal?k==='journal':r.pending?k==='waiting':k==='all'||(k==='pinned'&&pinned(r))||r.kind===k);
-const navPages=['storage','morning','clock','diagnostic'];
+const navPages=['quota','storage','morning','clock','diagnostic'];
 const titleOf=r=>r.pending?r.preview?.title||'待确认 · 无本机摘要':r.title;
-const branches={all:['pinned','waiting'],recent:['morning']};
+const branches={all:['pinned','waiting'],recent:['morning'],diagnostic:['quota']};
 const owner=k=>Object.keys(branches).find(p=>branches[p].includes(k))||k;
 let expanded='all', category='', reviewState='', limit=80, lastDetail='';
 const archive=()=>model.episodes;
@@ -188,7 +190,7 @@ function rows(){
  filterRows();
  const special=navPages.includes(mode),q=$('#search').value.trim().toLowerCase();
  const budget=['space','空间预算','约 '+unitsize(model.capacity.disk.estimated)+' · 增长估算'];
- const sys=mode==='storage'?[['devices','同步状态',model.capacity.disk.engine+(model.capacity.disk.protocol===3?' · Dropbox 增量同步':' · 本机副本')],budget]:mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 条记录待回看':'整理回执与依据'],['buffer','对话暂存',model.buffer.count+' 轮 · '+unitsize(model.buffer.bytes)],['cycles','分轮观察',observations().length+' 条观察 · '+(model.morning.cycle_ids||[]).length+' 条待复查'],budget]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
+ const sys=mode==='quota'?quotaRows(model.quota):mode==='storage'?[['devices','同步状态',model.capacity.disk.engine+(model.capacity.disk.protocol===3?' · Dropbox 增量同步':' · 本机副本')],budget]:mode==='morning'?[['review','今日回看',model.morning.awaiting?'有 '+model.morning.awaiting+' 条记录待回看':'整理回执与依据'],['buffer','对话暂存',model.buffer.count+' 轮 · '+unitsize(model.buffer.bytes)],['cycles','分轮观察',observations().length+' 条观察 · '+(model.morning.cycle_ids||[]).length+' 条待复查'],budget]:mode==='clock'?[['scope','三个时间范围','最近可见的本人消息'],['windows','按窗口查看','匿名窗口编号'],['subjects','按话题查看','明确匹配的主题']]:
  [['decisions','选记与回看',auditCaption()],['all-events','全部回执','本机最近 60 次'],['hook','自动触发','仅 Codex Hooks'],['manual','主动补充','本人私聊中的补充入口']];
  const items=special?sys.map(([id,title,caption])=>({id,title,caption})):
  mode==='recent'?archive().filter(r=>(!reviewState||step(r)===reviewState)&&
@@ -201,7 +203,7 @@ function rows(){
  $('#search').placeholder=mode==='recent'?'搜索情境与后续':mode==='journal'?'搜索片刻、反思或印象':'搜索标题与来源';
  $('.search').hidden=special;
  $('#list').innerHTML=mode==='recent'?episodeList(items):items.map(r=>`<button data-id="${esc(r.id)}" aria-pressed="${selected===r.id}" class="item ${selected===r.id?'selected':''}">
- <span class="row">${icon(special?mode==='storage'?r.id==='space'?'library':'storage':mode==='morning'?r.id==='buffer'?'chat':r.id==='space'?'library':'sun':mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
+ <span class="row">${icon(special?mode==='quota'?({week:'quota',traffic:'diagnostic',history:'time'})[r.id]:mode==='storage'?r.id==='space'?'library':'storage':mode==='morning'?r.id==='buffer'?'chat':r.id==='space'?'library':'sun':mode==='clock'?'time':'diagnostic':r.journal?noteIcon[r.journal.type]:r.pending?'inbox':r.kind)}<span class="ellipsis">${esc(titleOf(r))}</span>${pinned(r)?icon('pin').replace('ico','ico pinmark'):''}</span>
  <small>${r.journal?noteType[r.journal.type]+' · '+journalLabel(r):r.caption||names[r.preview?.kind||r.kind]}${special?'':`<time>${fmt(r.updated_at,false).slice(0,5)}</time>`}</small></button>`).join('')||
  `<div class="empty">${icon('search')}${q?'没有匹配项':'此处暂无记录'}<br>${q?'<button class="outline" data-act="clear">清空搜索</button>':''}</div>`;
  $('#listfoot').innerHTML=`共 ${items.length} 项<span class="space"></span>${special?mode==='morning'?'按需查看':mode==='storage'?'只读预览':'仅存本机':`<button data-act="sort">${icon('sort')}${sortBy==='time'?'最近更新':'按名称'}</button>`}`;
@@ -211,7 +213,7 @@ function render(){
 }
 function detail(){
  const d=$('#detail'), r=current();
- let html=mode==='recent'?episodeSheet(r):mode==='storage'?storageSheet():mode==='morning'?morningSheet():mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
+ let html=mode==='quota'?quotaSheet(model.quota):mode==='recent'?episodeSheet(r):mode==='storage'?storageSheet():mode==='morning'?morningSheet():mode==='clock'?clocks():mode==='diagnostic'?receipts():!r&&mode==='journal'?`<div class="empty">${icon('journal')}${$('#search').value.trim()?'没有匹配的手记':'还没有手记'}<br><small>片刻、反思和印象会出现在这里</small></div>`:!r?`<div class="empty">${icon('inbox')}${mode==='waiting'?'没有待确认的记忆':'未选中记忆'}<br><button data-act="all" class="outline">查看正式记忆</button></div>`:r.journal?journalSheet(r):sheet(r);
  d.innerHTML=`<div class="sheet"><button class="mobile" data-act="back">${icon('arrow')}${names[mode]}</button>${html}</div>`;
  const key=mode+'/'+selected;
  if(lastDetail&&lastDetail!==key&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -733,6 +735,8 @@ document.addEventListener('click',e=>{
  }
  if(b.dataset.days){days=+b.dataset.days;curve(current());return}
  const a=b.dataset.act;
+ if(a==='sampleQuota'){refreshQuota(true);return}
+ if(a==='quotaTraffic'){switchTo('quota','traffic');return}
  if(b.dataset.note){
   const item=all.find(x=>x.id===b.dataset.note);if(!item)return;
   switchTo(item.journal?'journal':item.pending?'waiting':'all',item.id);return

@@ -143,7 +143,7 @@ def ledger(config, write=False):
 
 
 def account_allowed(cfg):
-    return cfg and cfg.get('deployment_mode') != 'local'
+    return bool(cfg) and cfg.get('deployment_mode') != 'local'
 
 
 def reserve(db, ts, manual=False):
@@ -252,11 +252,21 @@ def report(config, offline=False, now=None):
     status = 'waiting'
     rows = []
     totals = None
+    history = []
     try:
         with ledger(config) as db:
             if db is not None:
                 rows = list(db.execute('SELECT * FROM samples WHERE ts BETWEEN ? AND ? ORDER BY ts',
                                        (now-KEEP, now)))
+                history = sessions(rows)
+                for group in history:
+                    first, last_ts = group['points'][0][0], group['points'][-1][0]
+                    if first < last_ts:
+                        # Same interval as the two account readings. No interpolation.
+                        values = db.execute('SELECT sum(turns),sum(clock+extra+lookup+morning),sum(submitted) '
+                                            'FROM traffic WHERE ts>? AND ts<=?', (first,last_ts)).fetchone()
+                        if values[0] is not None:
+                            group['traffic'] = dict(turns=values[0], inputs=values[1], submitted=values[2])
                 last = db.execute('SELECT ts,status FROM probe WHERE id=1').fetchone()
                 if last:
                     status = last[1]
@@ -270,7 +280,6 @@ def report(config, offline=False, now=None):
     local = None
     if totals and totals[0] is not None:
         local = dict(start=totals[0], end=totals[1], **dict(zip(COLUMNS, totals[2:])))
-    history = sessions(rows)
     current = bool(history and history[-1]['reset'] > now)
     if status == 'ok' and not current:
         status = 'expired'

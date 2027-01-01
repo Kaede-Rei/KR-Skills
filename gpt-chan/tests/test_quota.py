@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import sqlite3
 import sys
 import tempfile
 import unittest
@@ -11,7 +10,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'memory'))
 import hook
-import memory
 import quota
 import studio_server as studio
 
@@ -82,11 +80,13 @@ class Meter(unittest.TestCase):
         self.assertEqual([len(x['points']) for x in groups],[2,1,1,1])
         with quota.ledger(self.cfg, True) as db:
             db.executemany('INSERT INTO samples VALUES (?,?,?,?)', rows)
-            db.executemany('INSERT INTO traffic (ts,turns) VALUES (?,?)', [(ts,5),(ts+72,1)])
+            db.executemany('INSERT INTO traffic (ts,turns) VALUES (?,?)', [(ts,5),(ts+2,3),(ts+72,1)])
             db.execute("INSERT INTO probe VALUES (1,?,'ok')",(ts+77,))
         report=quota.report(self.cfg,now=ts+100)
         self.assertEqual(report['local']['turns'],1)
         self.assertTrue(report['current'])
+        self.assertEqual(report['history'][-1]['traffic']['turns'], 3)
+        self.assertNotIn('traffic', report['history'][0])
         stale=quota.report(self.cfg,now=ts+quota.WEEK+70)
         self.assertEqual(stale['status'],'expired')
         self.assertFalse(stale['current'])
