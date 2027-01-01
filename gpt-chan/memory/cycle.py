@@ -123,6 +123,47 @@ def add_support(c, rows, selected):
             c['support'][k]=stamp
 
 
+def matching(data, topic):
+    """Exact topic only, for deduplication and checking a correction, never for use as facts."""
+    rows=[r for r in data['records'] if ready(r) and journal.norm(r['journal']['topic'])==journal.norm(topic)]
+    return [dict(id=r['id'],version=r['version'],state=state(meta(r)),title=r['title'])
+            for r in sorted(rows,key=lambda r:timestamp(r['updated_at']),reverse=True)[:8]]
+
+
+def transition(row,day_key,action):
+    c=meta(row)
+    c['history'].append(dict(day=day_key,state=action))
+    if len(c['history'])>32:
+        del c['history'][1]
+    validate(c)
+    row['considered_on']=day_key
+    row['importance']={'watch':.34,'fade':.12,'archive':.05,'withdrawn':0,'long':.6}[action]
+    row['half_life_days']=min(360,60+30*len(c['support'])) if action=='long' else 8
+
+
+def record_episode(data, item, receipt, at):
+    """A confirmed counterexample can retire an inference immediately, in the same write."""
+    if not isinstance(item,dict) or 'withdraw' not in item:
+        return episodic.write(data,item,receipt,at)
+    target=item['withdraw']
+    if (not isinstance(target,dict) or set(target)!={'id','version'} or type(target['version']) is not int
+            or item.get('proposed_by')!='user' or item.get('confirmed_by')!='user'):
+        raise ValueError('立即撤回只适用于本人明确更正，请核对编号和版本')
+    row=next((r for r in data['records'] if r['id']==target['id']),None)
+    if (not row or not ready(row) or row['version']!=target['version']
+            or row['journal']['topic']!=item.get('topic')):
+        raise ValueError('请重新核对同主题的有效观察及版本')
+    day_key=at.astimezone().date().isoformat()
+    if day_key<meta(row)['history'][-1]['day']:
+        raise ValueError('本机日期早于上次复查，请核对时区')
+    result=episodic.write(data,{k:v for k,v in item.items() if k!='withdraw'},receipt,at)
+    if result['status']=='saved':
+        transition(row,day_key,'withdrawn')
+        row.update(version=row['version']+1,updated_at=at.isoformat(timespec='seconds'))
+        result['withdrawn']=row['id']
+    return result
+
+
 def decide(data, receipt, decisions, at):
     """Validate and apply a complete page inside morning.finish's isolated working copy."""
     page=receipt['cycle']
@@ -181,18 +222,14 @@ def decide(data, receipt, decisions, at):
                 raise ValueError('长期保留需满第 30 天，到期请明确保留、归档或撤回')
             if state(c)=='archive' and action=='long' and not ids:
                 raise ValueError('重新启用归档需要新依据')
+            if journal.note_key('moment',text) in data['tombstones']:
+                raise ValueError('不能通过复查恢复已删除的手记')
             if any(r is not row and journal.norm(r['text'])==journal.norm(text) for r in data['records']):
                 raise ValueError('已存在相同摘要')
             row.update(title=title,text=text,updated_at=at.isoformat(timespec='seconds'),version=row['version']+1)
             row['journal']['why']=why
         add_support(c, rows, support)
-        c['history'].append(dict(day=receipt['day'],state=action))
-        if len(c['history'])>32:
-            del c['history'][1]
-        validate(c)
-        row['considered_on']=receipt['day']
-        row['importance']={'watch':.34,'fade':.12,'archive':.05,'withdrawn':0,'long':.6}[action]
-        row['half_life_days']=min(360,60+30*len(c['support'])) if action=='long' else 8
+        transition(row,receipt['day'],action)
         for k in ids:
             rows[k]['kept_as']=row['id']
     if not set(page['due'])<=addressed:

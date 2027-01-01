@@ -168,6 +168,16 @@ def batch_id(receipt):
     return hashlib.sha256(value.encode('utf8')).hexdigest()[:24]
 
 
+def detail(data,key,at):
+    """Syntax-only turns can only resolve exact episode ids on the current page."""
+    receipt=data.get('morning',{})
+    if not receipt.get('finished') and key in receipt.get('short',{}):
+        for row in episodic.active(data,at):
+            if row['id']==key and cloud.digest(row)==receipt['short'][key]:
+                return dict(total=1,episodes=[episodic.public(row)])
+    raise ValueError('此轮仅可查看本批待整理的短期经历编号')
+
+
 def private_batch(data,at=None):
     """Only provide the selected short observations and related existing views."""
     receipt=data.get('morning')

@@ -86,6 +86,26 @@ class Cycle(TestCase):
         self.assertEqual(cycle.public(cycle.meta(row))['support_count'],2)
         self.assertTrue(self.start(T+30*D)['finished'])
 
+    def test_explicit_correction_suppresses_both_layers_now(self):
+        self.create()
+        target=self.d['records'][0]
+        cue=cycle.matching(self.d,'观星计划')[0]
+        payload=dict(sample(45),proposed_by='user',withdraw=dict(id=cue['id'],version=cue['version']))
+        receipt=dict(time=int(T.timestamp()),basis='message')
+        for bad in (dict(payload,proposed_by='assistant'),dict(payload,confirmed_by='none'),
+                    dict(payload,topic='旅行安排'),dict(payload,withdraw=dict(id=cue['id'],version=9))):
+            before=deepcopy(self.d)
+            with self.assertRaises(ValueError):
+                cycle.record_episode(self.d,bad,receipt,T)
+            self.assertEqual(self.d,before)
+        self.assertEqual(cycle.record_episode(self.d,payload,receipt,T)['withdrawn'],target['id'])
+        self.assertFalse(cycle.matching(self.d,'观星计划'))
+        self.assertFalse(journal.active([target],cue=True))
+        self.assertEqual(episodic.recent(self.d,self.key,T)['total'],0)
+        self.assertEqual(episodic.recent(self.d,'观星计划',T)['total'],1)
+        self.assertFalse(cycle.due(self.d,(T+3*D).date().isoformat()))
+        store.validate(self.d)
+
     def test_archive_is_cued_only_and_correction_stops_recall(self):
         self.create()
         self.start(T+6*D)
@@ -108,6 +128,41 @@ class Cycle(TestCase):
         submit(self.d,T+29*D,[note([],'long',self.d['records'][0])])
         self.assertEqual(len(cycle.meta(self.d['records'][0])['history']),2)
         self.assertTrue(journal.active(self.d['records']))
+
+    def test_long_practice_is_usable_but_never_a_user_rule(self):
+        import associate
+        self.create('practice')
+        def ask(at):
+            return associate.suggest(self.d['records'],'下次观星计划怎么准备',at)
+        self.assertEqual(ask(T),[])
+        at=T+29*D
+        self.start(at)
+        submit(self.d,at,[note([],'long',self.d['records'][0])])
+        hit=ask(at)[0]
+        self.assertEqual((hit['action'],hit['perspective']),('tentative','assistant'))
+        self.assertEqual(hit['experience'],self.d['records'][0]['text'])
+        self.d['records'][0]['journal']['shelved']=True
+        self.assertEqual(ask(at),[])
+
+    def test_review_may_not_restore_deleted_summary(self):
+        self.create()
+        text='这是先前已删除的星图记录'
+        self.d['tombstones'][journal.note_key('moment',text)]={}
+        self.start(T+2*D)
+        before=deepcopy(self.d)
+        with self.assertRaisesRegex(ValueError,'已删除'):
+            submit(self.d,T+2*D,[dict(note([],target=self.d['records'][0]),text=text)])
+        self.assertEqual(self.d,before)
+
+    def test_review_only_detail_scoped_to_frozen_page(self):
+        other=add(self.d,T,41)
+        self.assertEqual(morning.detail(self.d,self.key,T)['episodes'][0]['id'],self.key)
+        for q in ('观星计划',other):
+            with self.assertRaises(ValueError):
+                morning.detail(self.d,q,T)
+        self.create()
+        with self.assertRaises(ValueError):
+            morning.detail(self.d,self.key,T)
 
     def test_no_automatic_promotion_or_replay(self):
         before=deepcopy(self.d)

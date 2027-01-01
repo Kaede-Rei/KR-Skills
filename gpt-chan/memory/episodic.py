@@ -168,6 +168,9 @@ def recent(data,query,at):
     q=journal.norm(query)
     if len(q)<2:
         raise ValueError('请给出具体话题或短期经历编号')
-    matches=[public(r) for r in reversed(active(data,at)) if r['id']==query
-             or any(q in journal.norm(r.get(k,'')) for k in LIMITS)]
+    import cycle
+    hidden={r['id'] for r in data['records'] if r.get('journal',{}).get('shelved')
+            or cycle.meta(r) and cycle.state(cycle.meta(r))=='withdrawn'}
+    matches=[public(r) for r in reversed(active(data,at)) if r.get('kept_as') not in hidden
+             and (r['id']==query or any(q in journal.norm(r.get(k,'')) for k in LIMITS))]
     return dict(total=len(matches),episodes=matches[:8])

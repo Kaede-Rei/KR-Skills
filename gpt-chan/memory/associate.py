@@ -141,7 +141,8 @@ def suggest(records, prompt, at, recent=()):
             item.update(reason='根据不同场合归纳，未逐字确认',action='tentative')
         if 'journal' in r:
             item.update(action='tentative', perspective='assistant', reason='手记 · '+journal.TYPES[r['journal']['type']])
-            if r['journal']['type']=='reflection' and substantial and not mood:
+            practice=r['journal'].get('cycle',{}).get('type')=='practice'
+            if (r['journal']['type']=='reflection' or practice) and substantial and not mood:
                 try:
                     item['experience']=journal.summary(r['text'],180)
                 except ValueError:

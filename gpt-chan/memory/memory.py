@@ -319,8 +319,12 @@ def run(a):
         if cmd=="recent":
             import signals
             at=datetime.now(timezone.utc)
-            signals.current_event(path,sid,at)
-            return episodic.recent(read_store(path),a.topic,at)
+            receipt=signals.current_receipt(path,sid,at,review=True)
+            data=read_store(path)
+            if receipt['result']=='review_only':
+                import morning
+                return morning.detail(data,a.topic,at)
+            return episodic.recent(data,a.topic,at)
         if cmd=="episode" and not db.sql(path):
             raise ValueError('请先升级本机 SQLite')
         if cmd=="morning":
@@ -328,8 +332,10 @@ def run(a):
             signals.current_receipt(path,sid,datetime.now(timezone.utc),review=True)
             return morning.private_batch(read_store(path))
         if cmd=="cues":
-            import signals
-            return {"unconfirmed":signals.pending(read_store(path),a.topic,datetime.now(timezone.utc))}
+            import signals,cycle
+            data=read_store(path)
+            return {"unconfirmed":signals.pending(data,a.topic,datetime.now(timezone.utc)),
+                    "observations":cycle.matching(data,a.topic)}
         limit=65536 if cmd=="distill" else 4096
         raw = sys.stdin.buffer.read(limit+1) if cmd!="forget-episode" else b"{}"
         if len(raw)>limit:
@@ -424,7 +430,8 @@ def run(a):
                 receipt=signals.current_receipt(path,sid,at)
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
-                result=episodic.write(data,entry,receipt,at) if cmd=="episode" else episodic.forget(data,a.id)
+                import cycle
+                result=cycle.record_episode(data,entry,receipt,at) if cmd=="episode" else episodic.forget(data,a.id)
                 if result.get("status") in ("duplicate","ignored"):
                     return result
             elif cmd == "capture":

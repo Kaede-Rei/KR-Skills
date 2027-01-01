@@ -83,6 +83,10 @@ def related(records, row):
     return [r['id'] for r in sorted(candidates, key=lambda x:x['created_at'], reverse=True)[:4]]
 
 
+def note_key(kind,text):
+    return 'note-'+hashlib.sha256((kind+'|'+norm(text)).encode()).hexdigest()[:32]
+
+
 def write(data, item, at, *, automatic=False):
     if not isinstance(item, dict) or set(item)-{'type','topic','title','text','why','links','happened',
                                                 'id','expected_version'}:
@@ -112,9 +116,9 @@ def write(data, item, at, *, automatic=False):
                 or old['version']!=item['expected_version'] or old['journal']['topic']!=topic
                 or not set(links).difference(old['links'])):
             raise ValueError('改观需要最新版本和新的片刻，已收起的手记不能自动改写')
-    digest = hashlib.sha256((kind+'|'+norm(text)).encode()).hexdigest()[:32]
-    key = old['id'] if old else 'note-'+digest
-    if key in data['tombstones'] or 'note-'+digest in data['tombstones']:
+    derived = note_key(kind,text)
+    key = old['id'] if old else derived
+    if key in data['tombstones'] or derived in data['tombstones']:
         return {'journal':'ignored'}
     if any(r is not old and (r['id']==key or norm(r['text'])==norm(text)) for r in rows):
         return {'journal':'duplicate'}
