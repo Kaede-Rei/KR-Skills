@@ -85,8 +85,8 @@ def metrics(r, at):
 def recall(records, query, at, include_text=False):
     """Use the observatory's two decay curves, five seeds and up to three neighbours."""
     import journal
-    records = journal.active(records)
     query = query.strip().casefold()
+    records = journal.active(records,cue=bool(query))
     ranked = []
     rows = {}
     for r in records:
@@ -102,6 +102,10 @@ def recall(records, query, at, include_text=False):
             row.update(authority='tentative',reason='独立事件归纳，未逐字确认')
         if 'journal' in r:
             row.update(perspective='assistant', note_type=r['journal']['type'], authority='tentative')
+            if 'cycle' in r['journal']:
+                row['stage']=r['journal']['cycle']['history'][-1]['state']
+                if row['stage']=='archive':
+                    row['reason']='仅凭线索查回的旧观察，需重新核对'
             score *= .72
             row['score'] = round(score,5)
         if include_text:
@@ -121,7 +125,7 @@ def recall(records, query, at, include_text=False):
             continue
         for b in records:
             key = b["id"]
-            if key in seeds:
+            if key in seeds or rows[key].get('stage')=='archive':
                 continue
             shared = sorted(set(a["tags"]) & set(b["tags"]))
             explicit = key in a["links"] or a["id"] in b["links"]

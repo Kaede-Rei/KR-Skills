@@ -35,13 +35,18 @@ def check_links(kind, links):
 
 def validate(row):
     j = row.get('journal')
-    if (not isinstance(j, dict) or set(j) != {'type','why','topic','shelved','origin'}
+    if (not isinstance(j, dict) or set(j)-{'cycle'} != {'type','why','topic','shelved','origin'}
             or not isinstance(j.get('type'), str) or j.get('type') not in TYPES or j.get('origin') not in ('assistant','hook')
             or type(j.get('shelved')) is not bool or not NOTE_ID.fullmatch(row['id'])
             or row.get('proposed_by') != 'assistant' or row.get('kind') != 'episode'
             or any(k in row for k in ('confirmed_by','confirmed_on','auto_state','pinned','facts'))
             or row['tags'] != [j['topic']]):
         raise ValueError('手记归属或分类无效')
+    if 'cycle' in j:
+        import cycle
+        if j['type']!='moment' or j['origin']!='assistant':
+            raise ValueError('多轮整理仅适用于助手观察')
+        cycle.validate(j['cycle'])
     check_links(j['type'], row['links'])
     for value, limit in ((j['why'],120),(j['topic'],24),(row['title'],40),(row['text'],180)):
         if not isinstance(value, str) or not 2 <= len(value) <= limit or not value.isprintable():
@@ -54,9 +59,13 @@ def source(r):
              and re.fullmatch('auto-[a-f0-9]{32}',r['id'])))
 
 
-def active(records):
-    """Shelving a source suspends its derivatives, including during a cross-device merge."""
-    moments = {r['id'] for r in records if source(r) and not r.get('journal',{}).get('shelved')}
+def active(records, *, cue=False):
+    """Non-final observations cannot drive a response or support an impression."""
+    import cycle
+    allowed = ('long','archive') if cue else ('long',)
+    records=[r for r in records if not cycle.meta(r) or cycle.state(cycle.meta(r)) in allowed]
+    moments = {r['id'] for r in records if source(r) and not r.get('journal',{}).get('shelved')
+               and (not cycle.meta(r) or cycle.state(cycle.meta(r))=='long')}
     return [r for r in records if 'journal' not in r or
             (not r['journal']['shelved'] and moments.issuperset(r['links']))]
 

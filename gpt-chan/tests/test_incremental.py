@@ -190,6 +190,18 @@ class Incremental(unittest.TestCase):
                 cloud,'Dropbox',side_effect=lambda *a,**kw:Device(self.disk)):
             self.assertEqual(call(old,'sync','--upgrade-cloud')['files'],2)
             hook.dispatch(event,cfg)
+            # In SQLite the active assistant, not a regex, has to propose the observation.
+            import signals
+            from datetime import datetime,timezone
+            local=read_store(old)
+            self.assertEqual(len(local['records']),2)
+            now=datetime.now(timezone.utc)
+            turn=signals.current_event(old,'fixture',now)
+            signals.capture(local,dict(basis='pattern',kind='preference',topic='早餐饮品',title='饮品选择',
+                            summary='日常早餐偏爱黑咖啡',event='周末早餐',proposed_by='user'),'fixture',turn,now)
+            from store import save_store
+            save_store(old,local)
+            call(old,'sync')
             hook.dispatch(dict(event,hook_event_name='Stop',prompt=None),cfg)
             self.assertEqual(call(other,'restore')['count'],3)
             self.assertNotIn('咖啡',json.dumps(read_store(other),ensure_ascii=False))

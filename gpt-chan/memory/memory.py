@@ -184,7 +184,8 @@ def read(data, a):
     if a.command == "candidates":
         return {"candidates": [{"id": r["id"], "created_at": r["created_at"]}
                                for r in data["records"] if not visible(r)]}
-    rows = journal.active([r for r in data["records"] if visible(r)])
+    rows = journal.active([r for r in data["records"] if visible(r)],
+                          cue=a.command in ('recall','search') and bool(a.query.strip()))
     if a.command == "show":
         item = lookup(data, a.id)
         if not item:
@@ -324,7 +325,7 @@ def run(a):
             raise ValueError('请先升级本机 SQLite')
         if cmd=="morning":
             import morning,signals
-            signals.current_event(path,sid,datetime.now(timezone.utc))
+            signals.current_receipt(path,sid,datetime.now(timezone.utc),review=True)
             return morning.private_batch(read_store(path))
         if cmd=="cues":
             import signals
@@ -413,7 +414,7 @@ def run(a):
             if cmd == "distill":
                 import signals,morning
                 at=datetime.now(timezone.utc)
-                signals.current_event(path,sid,at)
+                signals.current_receipt(path,sid,at,review=True)
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
                 result=morning.finish(data,entry,at)

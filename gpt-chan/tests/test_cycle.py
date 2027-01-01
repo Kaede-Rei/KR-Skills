@@ -1,0 +1,199 @@
+"""Model decisions supplied by fixtures only. No history, network or real library."""
+import os
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import sys
+import tempfile
+from unittest import TestCase
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'memory'))
+import cloud, cycle, episodic, journal, hook, morning, signals, store, studio_server
+from test_episodic import sample, add
+from test_incremental import Disk, Device, empty
+
+D=timedelta(days=1)
+T=datetime(2030,5,18,6).astimezone()
+
+
+def note(ids, state='watch', target=None, typ='pattern', support=()):
+    item=dict(ids=ids,support=list(support),state=state,title='观星前的准备',
+              text='在野外观察前曾先核对路线图',why='来自不同场合的观测准备记录')
+    if target:
+        item.update(id=target['id'],version=target['version'])
+    else:
+        item.update(topic='观星计划',type=typ)
+    return item
+
+
+def submit(data,t,choices):
+    page=morning.private_batch(data,t)
+    return morning.finish(data,dict(batch=page['batch'],entries=[],decisions=choices),t)
+
+
+def observe(data,t,i):
+    return episodic.write(data,dict(sample(i),proposed_by='user'),
+                          dict(time=int(t.timestamp()),basis='received'),t)['id']
+
+
+class Cycle(TestCase):
+    def setUp(self):
+        self.d=empty()
+        self.key=add(self.d,T-D)
+        self.start(T)
+
+    def start(self,t):
+        return morning.first_pass(self.d,t,semantic=True)
+
+    def create(self,typ='pattern'):
+        return submit(self.d,T,[note([self.key],typ=typ)])
+
+    def test_model_owns_all_stages(self):
+        self.create()
+        row=self.d['records'][0]
+        self.assertFalse(journal.active([row]))
+        for n in (3,7,14,30):
+            at=T+(n-1)*D
+            ids=[observe(self.d,at-D,i=n)] if n in (3,7) else []
+            self.start(at)
+            opts=morning.private_batch(self.d,at)['candidates']
+            self.assertEqual((opts[0]['stage'],opts[0]['required']),(n,True))
+            submit(self.d,at,[note(ids,'long' if n==30 else 'watch',opts[0],support=ids)])
+            store.validate(self.d)
+        row=self.d['records'][0]
+        self.assertEqual(journal.active([row]),[row])
+        self.assertEqual(row['proposed_by'],'assistant')
+        self.assertNotIn('confirmed_by',row)
+        self.assertEqual(len(cycle.meta(row)['history']),5)
+        self.assertEqual(cycle.public(cycle.meta(row))['support_count'],2)
+        self.assertTrue(self.start(T+30*D)['finished'])
+
+    def test_archive_is_cued_only_and_correction_stops_recall(self):
+        self.create()
+        self.start(T+6*D)
+        submit(self.d,T+6*D,[note([],'fade',self.d['records'][0])])
+        self.start(T+29*D)
+        with self.assertRaises(ValueError):
+            submit(self.d,T+29*D,[note([],'long',self.d['records'][0])])
+        submit(self.d,T+29*D,[note([],'archive',self.d['records'][0])])
+        self.assertFalse(journal.active(self.d['records']))
+        self.assertTrue(journal.active(self.d['records'],cue=True))
+        key=observe(self.d,T+30*D,6)
+        self.start(T+31*D)
+        submit(self.d,T+31*D,[note([key],'withdrawn',self.d['records'][0])])
+        self.assertFalse(journal.active(self.d['records'],cue=True))
+
+    def test_first_time_special_moment_after_gap(self):
+        self.create('moment')
+        self.assertTrue(self.start(T+D)['finished'])
+        self.start(T+29*D)
+        submit(self.d,T+29*D,[note([],'long',self.d['records'][0])])
+        self.assertEqual(len(cycle.meta(self.d['records'][0])['history']),2)
+        self.assertTrue(journal.active(self.d['records']))
+
+    def test_no_automatic_promotion_or_replay(self):
+        before=deepcopy(self.d)
+        with self.assertRaises(ValueError):
+            submit(self.d,T,[note([self.key],support=[self.key])])
+        self.assertEqual(before,self.d)
+        self.create()
+        self.start(T+2*D)
+        before=deepcopy(self.d)
+        for choices in [[],[note([],'long',self.d['records'][0])],
+                        [note([],'watch',dict(id=self.d['records'][0]['id'],version=9))]]:
+            with self.assertRaises(ValueError):
+                submit(self.d,T+2*D,choices)
+            self.assertEqual(before,self.d)
+
+    def test_backlog_resumes_and_survives_merge(self):
+        d=empty()
+        for i in range(260):
+            add(d,T-D,i)
+        morning.first_pass(d,T,semantic=True)
+        before=deepcopy(d)
+        first=morning.private_batch(d,T)
+        self.assertEqual(submit(d,T,[])['status'],'next_page')
+        newer,_=cloud.merge(d,before,{})
+        self.assertEqual(newer['morning']['cycle']['page'],2)
+        with self.assertRaises(ValueError):
+            morning.finish(d,dict(batch=first['batch'],decisions=[],entries=[]),T)
+        self.assertEqual(submit(d,T,[])['status'],'next_page')
+        self.assertEqual(submit(d,T,[])['checked'],260)
+        self.assertEqual(morning.private_batch(d,T)['status'],'idle')
+        store.validate(d)
+
+    def test_more_than_twelve_due_together(self):
+        d=empty()
+        choices=[dict(note([add(d,T-D,i)]),text=f'在山顶核对过第{i}条观星路线') for i in range(20)]
+        morning.first_pass(d,T,semantic=True)
+        submit(d,T,choices)
+        morning.first_pass(d,T+2*D,semantic=True)
+        for size in [12,8]:
+            due=[r for r in morning.private_batch(d,T+2*D)['candidates'] if r['required']]
+            self.assertEqual(len(due),size)
+            submit(d,T+2*D,[dict(note([],'watch',r),text=r['text']) for r in due])
+        self.assertTrue(d['morning']['finished'])
+
+    def test_06_splits_evidence_but_not_independence(self):
+        items=empty()
+        times=[T-timedelta(minutes=1),T,T+timedelta(hours=12)]
+        keys=[observe(items,when,i) for i,when in enumerate(times)]
+        c={'support':{}}
+        cycle.add_support(c,items['episodes'],keys[:2])
+        self.assertEqual(len(c['support']),1)
+        cycle.add_support(c,items['episodes'],keys[2:])
+        self.assertEqual(len(c['support']),2)
+
+    def test_real_sqlite_remote_roundtrip(self):
+        now=datetime.now(timezone.utc)
+        start=morning.period(now)
+        d=empty()
+        k=add(d,start-D)
+        morning.first_pass(d,start,semantic=True)
+        submit(d,start,[note([k])])
+        disk=Disk()
+        disk.files_upload(cloud.wire(cloud.snapshot(empty())),cloud.REMOTE)
+        first=Device(disk,True)
+        second=Device(disk)
+        with tempfile.TemporaryDirectory() as folder:
+            first.queue_path=Path(folder)/'one.queue'
+            second.queue_path=Path(folder)/'two.queue'
+            cloud.synchronize(d,first)
+            other=empty()
+            cloud.restore(other,second)
+            path=Path(folder)/'private.sqlite3'
+            store.save_store(path,other)
+            self.assertEqual(cycle.meta(store.read_store(path)['records'][0]),cycle.meta(d['records'][0]))
+
+    def test_three_new_windows_and_trigger_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'private.sqlite3'
+            cfg=Path(folder)/'config.json'
+            store.atomic_write(cfg,dict(local_chats=True,store=str(path)))
+            t=morning.period(datetime.now(timezone.utc))
+            d=empty()
+            add(d,t-D)
+            store.save_store(path,d)
+            def send(sid,turn='one',prompt='请解释 std::vector<int>'):
+                return str(hook.dispatch(dict(session_id=sid,turn_id=turn,prompt=prompt,
+                    hook_event_name='UserPromptSubmit',cwd=folder),cfg,t))
+            with ThreadPoolExecutor(3) as ex:
+                replies=list(ex.map(send,'abc'))
+            self.assertEqual(sum('早间整理已启动' in r for r in replies),1)
+            self.assertTrue(all('观星' not in r and 'vector' not in r for r in replies))
+            self.assertTrue(signals.current_receipt(path,'a',t,review=True))
+            with self.assertRaises(ValueError):
+                signals.current_receipt(path,'a',t)
+            self.assertIn('续办',send('a','two','我们继续吧'))
+            self.assertNotIn('vector',str(store.read_store(path)))
+            self.assertEqual(send('a','three','他说怎么解释 std::vector<int>'),'{}')
+
+    def test_no_calendar_votes_on_2am_return(self):
+        self.create()
+        return_at=T+3*D-timedelta(hours=4)
+        self.assertTrue(morning.due(self.d,return_at,semantic=True))
+        self.assertEqual(self.start(return_at)['day'],(T+2*D).date().isoformat())
+        self.assertIsNone(self.start(return_at))
+        self.assertEqual(len(cycle.meta(self.d['records'][0])['history']),1)

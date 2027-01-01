@@ -68,7 +68,8 @@ def merge(local, remote, resolutions):
     # Only the latest daily receipt is kept. The records themselves use normal conflict checks.
     receipts=[d['morning'] for d in (local,remote) if d.get('morning')]
     if receipts:
-        result['morning']=deepcopy(max(receipts,key=lambda m:(m['day'],bool(m['finished']),m['at'])))
+        result['morning']=deepcopy(max(receipts,key=lambda m:(m['day'],bool(m['finished']),
+                                    m.get('cycle',{}).get('page',1),m['at'])))
     import episodic
     episodes=episodic.merge(local,remote)
     if episodes:

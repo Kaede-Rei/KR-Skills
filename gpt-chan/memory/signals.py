@@ -12,12 +12,12 @@ LIMIT = 8
 KINDS = ('preference','episode','project')
 
 
-def current_receipt(path, sid, now):
+def current_receipt(path, sid, now, *, review=False):
     # Same window only. Do not borrow evidence from an older allowed turn.
     last = next((r for r in reversed(chronicle.load(path))
                  if r['session']==chronicle.fingerprint(sid) and r['event']=='UserPromptSubmit'), None)
     if (not last or last.get('origin')!='hook' or last.get('basis') not in ('message','received')
-            or last['result'] in ('stale','conflict','time_only')
+            or last['result'] in ('stale','conflict','time_only') or (last['result']=='review_only' and not review)
             or not 0<=now.timestamp()-last['time']<21600):
         raise ValueError('缺少本窗口可用的本人消息回执')
     return last
