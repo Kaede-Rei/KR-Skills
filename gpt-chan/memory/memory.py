@@ -465,6 +465,7 @@ def run(a):
                     long_term=sum(cycle.ready(r) and cycle.state(cycle.meta(r))=='long' for r in observations),
                     pending=bool(review and not review['finished']),steps=list(cycle.STEPS)),
                 "tombstones": len(data.get("tombstones", {})),
+                "staged":sum(not r.get('removed') for r in data.get('dialogue',{}).values()),
                 "short_term":len(episodic.active(data)),"count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
                 "revision": data["revision"], "connected": bool(config),
                 "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}
@@ -487,6 +488,7 @@ def run(a):
                     or state.get('base')!={k:cloud.digest(v) for k,v in cloud.entries(data).items()}
                     or state.get('morning')!=cloud.digest(data.get('morning'))
                     or state.get('episodes')!=cloud.digest(data.get('episodes'))
+                    or state.get('dialogue')!=cloud.digest(data.get('dialogue'))
                     or not allow_auto()):
                 raise ValueError('本机状态或版本发生变化，未启用自动同步')
             if not config.get('auto'):
@@ -626,7 +628,10 @@ def main():
         if isinstance(e, (OSError, ValueError, KeyError, TimeoutError)):
             p.exit(1, f"记忆操作失败，{e}\n")
         raise
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if a.command=='morning' and result.get('status')=='dialogue':
+        print(json.dumps(result,ensure_ascii=False,separators=(',',':')))
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     if a.command == "cloud-status" and result["status"] not in ("valid", "missing"):
         raise SystemExit(1)
     if result.get("status") == "conflict":

@@ -9,7 +9,7 @@ import cloud
 
 ROOT='/gpt-chan/v3'
 LIMIT=32*1024*1024  # per index or object; never a limit on the entire library
-FAMILIES={'memories','episodes','journal','candidates','deletions','morning','short'}
+FAMILIES={'memories','episodes','journal','candidates','deletions','morning','short','dialogue'}
 
 
 def parts(doc):
@@ -22,6 +22,9 @@ def parts(doc):
     for key,value in doc['tombstones'].items():
         slot=cloud.digest(['deletions',cloud.digest(key)[:2]])[:32]
         result.setdefault(slot,('deletions',{}))[1][key]=value
+    import dialogue
+    for slot,rows in dialogue.groups(doc):
+        result[cloud.digest(['dialogue',*slot])[:32]]=('dialogue',rows)
     import episodic
     for slot,rows in episodic.groups(doc):
         result[cloud.digest(['short',*slot])[:32]]=('short',rows)
@@ -59,6 +62,10 @@ def assemble(parts_by_slot):
             if not isinstance(payload,dict) or set(doc.get('episodes',{})).intersection(payload):
                 raise cloud.SyncError('短期经历分组无效')
             doc.setdefault('episodes',{}).update(payload)
+        elif family=='dialogue':
+            if not isinstance(payload,dict) or set(doc.get('dialogue',{})).intersection(payload):
+                raise cloud.SyncError('对话暂存分组无效')
+            doc.setdefault('dialogue',{}).update(payload)
         elif family=='morning':
             doc['morning']=payload
         else:
@@ -200,6 +207,8 @@ def write(backend,doc,rev):
         backend.stats=dict(upload_bytes=0,upload_files=0,download_bytes=0,download_files=0)
     prior=getattr(backend,'index',None)
     if prior is None and rev and not getattr(backend,'upgrade',False):
+        if doc.get('dialogue'):
+            raise cloud.SyncError('双向暂存须先升级到增量同步')
         # A legacy client can keep its single file until the owner requests migration.
         raw=cloud.wire(doc)
         if len(raw)>cloud.MAX_BYTES:

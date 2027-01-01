@@ -42,7 +42,7 @@ def window(events,session,at,epoch):
     return result
 
 
-def start(events,at,epoch,prompt):
+def start(events,at,epoch,prompt,*,staged=False):
     current=events[-1]
     c=current['check']=dict(state='open',epoch=epoch)
     if not available(current,at,epoch):
@@ -58,6 +58,11 @@ def start(events,at,epoch,prompt):
             past=past[:1]
         text='\n本人请求补查，只核对原窗口，别记录请求本身'
     else:
+        if staged:
+            c['pair']='pending'
+            if re.search(r'更正|纠正|约定|说定|记住|以后都|你记错|我决定|改主意|agree|correct|remember this',prompt,re.I):
+                return f'\n双方暂存中，明确约定或重要更正当场处理，原编号 {ref}'
+            return ''
         if SIGNAL.search(prompt):
             c['signal']=True
         text=(f'\n本人私聊，主动判断新经历、偏好、更正及首次示范，值得留先离线 preflight 查重再用 episode --turn {ref}，无新增不回执')
@@ -72,7 +77,7 @@ def start(events,at,epoch,prompt):
     offers=[]
     for offset,e in enumerate(past,1):
         old=e['check']
-        if old['state'] in CLOSED or ('offered' in old and not request):
+        if 'pair' in old or old['state'] in CLOSED or ('offered' in old and not request):
             continue
         old.update(offered=ref,offer_mode=mode)
         offers.append(f'前{offset}轮 {reference(e)}')
@@ -116,7 +121,9 @@ def public(e,at):
     status=('saved' if state=='saved' else 'control' if state=='control' else
             'quiet' if state in ('lost','skipped') else 'offered' if 'offered' in c else
             'signal' if c.get('signal') else 'quiet')
-    return dict(at=chronicle.local(datetime.fromtimestamp(e['time'],timezone.utc)),
+    if state=='open' and c.get('pair'):
+        status='staged' if c['pair']=='paired' else 'pending_pair' if c['pair']=='pending' and at.timestamp()-e['time']<TTL else 'unpaired'
+    return dict(pair=c.get('pair'),at=chronicle.local(datetime.fromtimestamp(e['time'],timezone.utc)),
                 status=status,reason=c.get('reason'),via=c.get('via'),saved_by=c.get('saved_by'),
                 trigger=c.get('offer_mode'),expired=at.timestamp()-e['time']>=TTL)
 

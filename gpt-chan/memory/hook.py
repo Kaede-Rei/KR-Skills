@@ -1,4 +1,4 @@
-"""Private Codex hooks. Never read transcripts, assistant messages or project files."""
+"""Private Codex hooks. Optional current-turn pairing. Never read transcripts or project files."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -10,6 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # Installed hooks use Python isolated mode.
 import cloud
+import dialogue
 import turns
 import memory
 from associate import suggest
@@ -81,6 +82,12 @@ def session_access(config, command, session):
     else:
         raise ValueError('未知会话操作')
     settings = read_json(config)
+    if command=='off' and settings.get('stage_dialogue') is True:
+        import chronicle
+        dbpath=memory.db.active(Path(settings.get('store') or memory.default_store()))
+        if dbpath.exists() and memory.db.sql(dbpath):
+            with write_lock(Path(settings.get('store') or memory.default_store())):
+                dialogue.pending(dbpath,chronicle.fingerprint(session),'',0,datetime.now(timezone.utc),clear=True)
     return {'session': rules.get(key, 'workspace-default'),
             'local_chats': settings.get('local_chats') is True,
             'pending_restore': settings.get('pending_restore') is True,
@@ -243,12 +250,18 @@ def dispatch(event, config, at=None, *, fallback=False):
         if not event.get('turn_id'):
             log('missing_turn')
             return {}
+        active_path=memory.db.active(path)
+        staging=settings.get('stage_dialogue') is True and not fallback and memory.db.sql(active_path)
+        pairing_ref=fingerprint(turn,settings.get('stage_generation'))
         if name=='UserPromptSubmit':
             if not fallback:
                 prompt = owner_request(prompt)
             semantic=memory.db.sql(memory.db.active(path))
+            clean=dialogue.clean(prompt) if staging and isinstance(prompt,str) and not turns.REQUEST.fullmatch(prompt.strip()) else None
+            if clean and not private_lines(clean):
+                clean=None
             oversize=isinstance(prompt,str) and len(prompt)>4000
-            lines = [] if oversize else private_lines(prompt)
+            lines = private_lines(clean) if clean else [] if oversize else private_lines(prompt)
             trigger_only=not lines and semantic and not fallback and review_only(prompt)
             if not lines and not trigger_only:
                 log('oversize' if oversize else 'filtered')
@@ -261,7 +274,7 @@ def dispatch(event, config, at=None, *, fallback=False):
                     return {}
                 basis = 'received'
             time_only = len(prompt)>1000 or len(lines)>16
-            trigger_only=trigger_only or (semantic and time_only and not fallback)
+            trigger_only=trigger_only or (semantic and time_only and not fallback and not clean)
             topic = None if time_only else clock.topic_for(' '.join(lines))
             previous = clock.clocks(timeline,session,topic,at)
 
@@ -269,16 +282,20 @@ def dispatch(event, config, at=None, *, fallback=False):
                 clock.stamp(timeline,name,session,topic,at,turn,result,source,when,basis,len(hits),status)
                 check=''
                 if result=='semantic' and not fallback:
-                    check=turns.start(timeline,at,epoch,prompt)
+                    staged=bool(clean and 0<=now-int(when.timestamp())<dialogue.PAIR_SECONDS
+                                and basis in ('received','message') and allowed(config,read_json(config),event))
+                    if staged:
+                        dialogue.pending(active_path,session,pairing_ref,epoch,at,submit=(when,basis,clean))
+                    check=turns.start(timeline,at,epoch,prompt,staged=staged)
                 if day_result:
-                    timeline[-1]['daily']={**{k:v for k,v in day_result.items() if k not in ('short','cycle')},'review':{}}
+                    timeline[-1]['daily']={**{k:v for k,v in day_result.items() if k not in ('short','cycle','inbox')},'review':{}}
                 atomic_write(clock.file(path),clock.compact(timeline,at))
                 reply = output or {}
                 reply['hookSpecificOutput'] = {
                     'hookEventName':name,'additionalContext':context_for(clock.explain(previous)+nudge+check,hits)}
                 return reply
 
-            if time_only and not trigger_only:
+            if time_only and not trigger_only and not clean:
                 return finish('time_only')
             if trigger_only and not morning.eligible(at,when,basis,False):
                 return finish('stale')
@@ -286,9 +303,11 @@ def dispatch(event, config, at=None, *, fallback=False):
         state = sessions.get(key,{})
         cfg = read_json(cloud.profile(path))
         auto = cfg.get('auto') is True and memory.allow_auto(settings)
+        pair=None
         if name=='Stop':
-            # No model continuation, even if an old installation still has stop_retry=true.
-            if not auto or state.get('pending')!=turn:
+            if staging and active_path.exists():
+                pair=dialogue.pending(active_path,session,pairing_ref,epoch,at,peek=True)
+            if not pair and (not auto or state.get('pending')!=turn):
                 log('idle')
                 return {}
         data = read_store(path)
@@ -297,11 +316,26 @@ def dispatch(event, config, at=None, *, fallback=False):
             return {}
         migrate(data)
         if name == 'Stop':
+            result='idle'
+            current=read_json(config)
+            if (pair and current.get('stage_dialogue') is True and allowed(config,current,event)
+                    and current.get('stage_generation')==settings.get('stage_generation') and epoch==access_epoch(config,sid)):
+                result=dialogue.complete(data,pair,event.get('last_assistant_message'),session,turn,at)
+                if result=='paired':
+                    save_store(path,data)
+                dialogue.pending(active_path,session,pairing_ref,epoch,at,discard=True)
+                for e in reversed(timeline):
+                    if e['event']=='UserPromptSubmit' and e['turn']==turn and e['session']==session and 'check' in e:
+                        e['check']['pair']=result
+                        break
+            if not auto or (result!='paired' and state.get('pending')!=turn):
+                log(result)
+                return {}
             state.pop('pending',None)
             status = sync(data,path,cfg)
             state['sync_at'] = now if status=='synced' else 0
             atomic_write(cache,sessions)
-            log('flush',sync=status)
+            log(result if result!='idle' else 'flush',sync=status)
             if status!='synced':
                 return {'systemMessage':'gpt-chan 记忆尚未同步，请检查 memory.py sync'}
             return {}
@@ -319,7 +353,7 @@ def dispatch(event, config, at=None, *, fallback=False):
                     'systemMessage':'gpt-chan 同步冲突，本轮仅记录时间，请检查 memory.py sync'})
             state['sync_at'] = now if status=='synced' else 0
         import episodic
-        retired=episodic.prune(data,at)
+        retired=episodic.prune(data,at)+dialogue.prune(data,at)
         if retired:
             morning.prune(data)
         if start_day and morning.due(data,at,semantic):

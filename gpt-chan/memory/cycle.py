@@ -29,7 +29,7 @@ def review_day(stamp):
 
 def first_day(row, receipt):
     """First eligible local cutoff, even if no conversation occurred on that date."""
-    return min(review_day(row['saved_at']), day(receipt['day']))
+    return min(review_day(row['at'] if row.get('from_dialogue') else row['saved_at']), day(receipt['day']))
 
 
 def validate(c):
@@ -175,7 +175,7 @@ def decide(data, receipt, decisions, at):
     pending=receipt.get('short',{})
     rows={r['id']:r for r in episodic.active(data,at) if r['id'] in pending and not r.get('considered_on')}
     import cloud
-    if any(k not in rows or cloud.digest(rows[k])!=v or timestamp(rows[k]['saved_at'])>=timestamp(receipt['cutoff'])
+    if any(k not in rows or cloud.digest(rows[k])!=v or episodic.eligible_at(rows[k])>=timestamp(receipt['cutoff'])
            for k,v in pending.items()):
         raise ValueError('短期经历已变化，请重新读取 morning')
     available={item['id']:item for item in options(data,receipt)}

@@ -48,13 +48,14 @@ def validate(key,r):
         raise ValueError('短期经历元数据损坏')
     saved=datetime.fromisoformat(r['saved_at'])
     if (saved.date().isoformat()!=r['day'] or
-            not timedelta(0)<=timestamp(r['saved_at'])-timestamp(r['at'])<timedelta(hours=6)):
+            ('from_dialogue' in r and r['from_dialogue'] is not True) or
+            not timedelta(0)<=timestamp(r['saved_at'])-timestamp(r['at'])<(timedelta(days=7,hours=6) if r.get('from_dialogue') else timedelta(hours=6))):
         raise ValueError('短期经历时间不匹配')
-    if r.get('removed') is True and set(r)==META|{'removed'}:
+    if r.get('removed') is True and set(r)-{'from_dialogue'}==META|{'removed'}:
         return
     if r.get('basis') not in ('message','received'):
         raise ValueError('短期经历缺少本人消息时间依据')
-    fields={k:v for k,v in r.items() if k not in META|{'basis','considered_on','kept_as'}}
+    fields={k:v for k,v in r.items() if k not in META|{'basis','considered_on','kept_as','from_dialogue'}}
     digest=hashlib.sha256(json.dumps(fields,sort_keys=True,ensure_ascii=False).encode()).digest()
     if digest not in _checked:
         if clean(fields)!=fields:
@@ -75,6 +76,10 @@ def now():
     return datetime.now(timezone.utc)
 
 
+def eligible_at(row):
+    return timestamp(row['at'] if row.get('from_dialogue') else row['saved_at'])
+
+
 def active(data,at=None):
     cutoff=(at or now())-TTL
     return sorted((r for r in data.get('episodes',{}).values()
@@ -83,7 +88,7 @@ def active(data,at=None):
 
 
 def erase(row):
-    return {**{k:row[k] for k in sorted(META)},'removed':True}
+    return {**{k:row[k] for k in sorted(META|({'from_dialogue'} if row.get('from_dialogue') else set()))},'removed':True}
 
 
 def prune(data,at=None):
@@ -102,7 +107,7 @@ def prune(data,at=None):
     return count
 
 
-def write(data,item,receipt,at):
+def write(data,item,receipt,at,*,from_dialogue=False):
     if not isinstance(item,dict):
         raise ValueError('情景摘要格式错误')
     event=journal.summary(item.get('event'),48)
@@ -122,6 +127,8 @@ def write(data,item,receipt,at):
     row=dict(summary,id=key,device=data.setdefault('_episode_device',secrets.token_hex(16)),
              at=datetime.fromtimestamp(receipt['time'],timezone.utc).isoformat(timespec='seconds'),
              basis=receipt['basis'],saved_at=saved.isoformat(timespec='seconds'),day=saved.date().isoformat())
+    if from_dialogue:
+        row['from_dialogue']=True
     validate(key,row)
     rows[key]=row
     return dict(status='saved',id=key,day=row['day'],expires=(timestamp(row['saved_at'])+TTL).isoformat())

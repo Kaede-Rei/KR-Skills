@@ -33,6 +33,9 @@ def validate(data):
             or not isinstance(data.get("records"), list)
             or type(data.get("revision")) is not int or data["revision"] < 0):
         raise ValueError("不支持的记忆文件格式；原文件未修改")
+    if "dialogue" in data:
+        import dialogue
+        dialogue.valid(data)
     if "morning" in data:
         import morning
         morning.validate(data['morning'])
@@ -108,6 +111,9 @@ def migrate(data, kinds=None):
 
 
 def save_store(path, data):
+    if 'dialogue' in data:
+        import dialogue
+        dialogue.prune(data)
     if 'episodes' in data:
         import episodic
         episodic.prune(data)

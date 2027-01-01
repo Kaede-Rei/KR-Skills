@@ -46,6 +46,7 @@ def layout(data,path):
     changed=sum(state.get('base',{}).get(k)!=cloud.digest(v) for k,v in cloud.entries(data).items())
     changed+=int(state.get('morning')!=cloud.digest(data.get('morning')))
     changed+=int(state.get('episodes')!=cloud.digest(data.get('episodes')))
+    changed+=int(state.get('dialogue')!=cloud.digest(data.get('dialogue')))
     if not changed and protocol==3 and state.get('bytes') and state.get('files')==len(current):
         index_size=max(0,state['bytes']-payload)
         largest=max([index_size]+[s[2] for s in specs.values()])

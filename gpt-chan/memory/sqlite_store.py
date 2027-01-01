@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS previews (id TEXT PRIMARY KEY,value TEXT NOT NULL);
 SHORT_TABLE="CREATE TABLE IF NOT EXISTS episodes (id TEXT PRIMARY KEY,value TEXT NOT NULL)"
 
 
+DIALOGUE_TABLE="CREATE TABLE IF NOT EXISTS dialogue (id TEXT PRIMARY KEY,value TEXT NOT NULL)"
+
+
 def encode(v):
     return json.dumps(v,ensure_ascii=False,allow_nan=False,separators=(',',':'))
 
@@ -118,6 +121,12 @@ def read(path, *, verify=False):
                     meta['episodes']=episodes
             if meta.pop('episode_count',0)!=len(meta.get('episodes',{})):
                 raise ValueError('短期经历条目数不符')
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dialogue'").fetchone():
+                pairs={k:json.loads(v) for k,v in db.execute('SELECT * FROM dialogue')}
+                if pairs:
+                    meta['dialogue']=pairs
+            if meta.pop('dialogue_count',0)!=len(meta.get('dialogue',{})):
+                raise ValueError('对话暂存条目数不符')
             return meta
     except sqlite3.Error as e:
         raise ValueError('无法读取 SQLite 私人库，请检查文件完整性和访问权限') from e
@@ -137,17 +146,19 @@ def write(path,data, *, initial=False):
         return
     if data.get('schema_version')!=2:
         raise ValueError('只接受已校验的第二版记录')
-    settings={k:v for k,v in data.items() if k not in ('records','tombstones','_previews','episodes')}
-    settings.update(episode_count=len(data.get('episodes',{})),row_count=len(data['records']),has_previews='_previews' in data)
+    settings={k:v for k,v in data.items() if k not in ('records','tombstones','_previews','episodes','dialogue')}
+    settings.update(dialogue_count=len(data.get('dialogue',{})),episode_count=len(data.get('episodes',{})),row_count=len(data['records']),has_previews='_previews' in data)
     try:
         with closing(connect(path,create=True)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             db.execute(SHORT_TABLE)
+            db.execute(DIALOGUE_TABLE)
             version=db.execute("SELECT value FROM settings WHERE key='revision'").fetchone()
             if version and (initial or int(version[0])+1!=data['revision']):
                 raise ValueError('本地库已被其他窗口修改，请刷新')
             for table,mapping in [('settings',settings),('tombstones',data['tombstones']),
-                                  ('previews',data.get('_previews',{})),('episodes',data.get('episodes',{}))]:
+                                  ('previews',data.get('_previews',{})),('episodes',data.get('episodes',{})),
+                                  ('dialogue',data.get('dialogue',{}))]:
                 key='key' if table=='settings' else 'id'
                 existing=dict(db.execute('SELECT * FROM '+table))
                 db.executemany(f'DELETE FROM {table} WHERE {key}=?',[(k,) for k in existing.keys()-mapping.keys()])
