@@ -29,6 +29,20 @@ class ProfileTests(unittest.TestCase):
     def backups(self):
         return list(self.home.glob('AGENTS.md.*.bak'))
 
+    def test_compact_profile_routes_to_all_memory_modes(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / "memory/CONSOLIDATION.md").read_text("utf8")
+        memory = profile.section(self.skill, self.python).split("### 私人记忆")[1]
+        self.assertLess(len(memory.split("```")[0]), 1350)
+        for term in ("转述", "对外写作", "子代理", "不读聊天历史文件", "等待恢复",
+                     "attend", "--offline time", "--offline preflight", "不补原文",
+                     "重要更正", "episode --turn", "episode --batch", "原窗口", "手记",
+                     "journal", "forget", "dialogue", "中断重读", "反例", "英语", "独立使用"):
+            self.assertIn(term, memory)
+        for term in ("review_moments", "两个独立片刻", "同一编号", "不复制或保留旧正文",
+                     "## 双方暂存与次晨提炼", "## 按需选记与回看", "## 英语学习", "### SQLite 分页回看"):
+            self.assertIn(term, guide)
+
     def test_direct_reply_rules_and_examples(self):
         root = Path(__file__).resolve().parents[1]
         guide = (root / 'references/interaction/conversation.md').read_text('utf8')
