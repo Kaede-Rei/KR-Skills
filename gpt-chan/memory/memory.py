@@ -260,12 +260,14 @@ def preflight(data,topic,at):
     active=[r for r in data['records'] if visible(r)]
     hits=recall(active,topic,at)
     past=episodic.recent(data,topic,at)
+    pending=signals.pending(data,topic,at)
+    observations=cycle.matching(data,topic)
     def brief(row,keys):
         return {key:row[key] for key in keys.split() if key in row}
     return dict(matches=[brief(row,'id title authority updated_at') for row in hits[:5]],
                 recent=[brief(row,'id title at proposed_by confirmed_by') for row in past['episodes'][:5]],
-                unconfirmed=signals.pending(data,topic,at)[:4],observations=cycle.matching(data,topic)[:4],
-                more=len(hits)>5 or past['total']>5)
+                unconfirmed=pending[:4],observations=observations[:4],
+                more=len(hits)>5 or past['total']>5 or len(pending)>4 or len(observations)>4)
 
 
 def record_batch(data,path,entries,sid,at):

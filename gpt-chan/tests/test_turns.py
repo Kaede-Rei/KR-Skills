@@ -143,6 +143,31 @@ class Decisions(TestCase):
         with self.assertRaises(ValueError):
             self.cli('preflight','观星计划')
 
+    def test_preflight_marks_truncated_candidates_and_observations(self):
+        self.send(1)
+        self.assertFalse(self.cli('preflight','观星计划')['more'])
+        items=[{'title':str(i)} for i in range(5)]
+        for target,key in (('signals.pending','unconfirmed'),('cycle.matching','observations')):
+            with patch(target,return_value=items):
+                out=self.cli('preflight','观星计划')
+                self.assertTrue(out['more'])
+                self.assertEqual(out[key],items[:4])
+
+    def test_request_is_bounded_and_does_not_reoffer_a_saved_turn(self):
+        refs=[]
+        for i in range(8):
+            self.send(i)
+            refs.append(self.ref())
+            if i==5:
+                self.cli('episode',item=sample(5))
+        self.send(8,prompt='补查最近几轮')
+        offers=self.cli('turns')['review']
+        self.assertEqual([o['ref'] for o in offers],[refs[i] for i in (7,6,4,3,2)])
+        self.assertEqual([o['offset'] for o in offers],[1,2,4,5,6])
+        for index in (0,1,5):
+            with self.assertRaises(ValueError):
+                self.cli('episode','--turn',refs[index],item=sample(99))
+
     def test_batch_validates_before_save_and_syncs_once(self):
         self.send(1,prompt='我更喜欢红色的星图')
         a=dict(turn=self.ref(),episode=sample(7))

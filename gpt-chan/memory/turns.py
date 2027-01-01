@@ -60,7 +60,7 @@ def start(events,at,epoch,prompt):
     else:
         if SIGNAL.search(prompt):
             c['signal']=True
-        text=(f'\n本人私聊，主动判断新经历、偏好、更正及首次示范，值得留才查重用 episode --turn {ref}，无新增不调工具')
+        text=(f'\n本人私聊，主动判断新经历、偏好、更正及首次示范，值得留先离线 preflight 查重再用 episode --turn {ref}，无新增不回执')
         if (len(past)==WINDOW and all(e['check']['state'] not in CLOSED for e in past)
                 and not any(e['check'].get('review')=='batch' for e in past[:WINDOW-1])):
             mode='batch'
