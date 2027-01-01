@@ -15,6 +15,7 @@ import cloud
 import sqlite_store as db
 import journal
 import episodic
+import turns
 from observatory import timestamp
 from recall import HALF_LIFE, ID, metrics, promote, recall, reinforce
 from store import atomic_write, migrate, now, read_store, save_store, write_lock
@@ -62,7 +63,11 @@ def parser():
     sub.add_parser("morning",help="只读本次晨间待回看的片刻与关联看法")
     sub.add_parser("distill",help="按批次核对并提炼晨间经验，可不新增任何看法")
     sub.add_parser("cues",help="只按当前话题找本机待核对线索").add_argument("topic")
-    sub.add_parser("episode",help="仅从标准输入接收本轮脱敏的短期经历")
+    sub.add_parser("episode",help="仅从标准输入接收脱敏的短期经历").add_argument("--turn",help="本轮或明确提示可补办的上一轮编号")
+    sub.add_parser("turns",help="仅查看本窗口本轮和可补办的上轮，无正文")
+    skip=sub.add_parser("turn-skip",help="提交本轮选记判断，仅本机")
+    skip.add_argument("ref")
+    skip.add_argument("reason",choices=turns.REASONS)
     sub.add_parser("recent",help="按话题或编号核对近期经历").add_argument("topic")
     sub.add_parser("forget-episode",help="删除一条短期经历，独立手记另行管理").add_argument("id")
     sub.add_parser("capture",help="从本轮私聊提炼一项观察，按独立事件去重")
@@ -244,6 +249,20 @@ def exchange(data, path, config, a):
     return result
 
 
+def mark_decision(events,sid,at,cmd,ref=None,duplicate=False):
+    """The caller holds the store lock. Link only successful model operations."""
+    from hook import access_epoch
+    epoch=access_epoch(hook_config(),sid)
+    current,previous=turns.pair(events,sid,at,epoch)
+    e=next((e for e in (current,previous) if e and turns.reference(e)==ref),None) if ref else current
+    if e:
+        if duplicate:
+            if e['check']['state'] not in turns.CLOSED:
+                turns.decide(e,at,skip='duplicate')
+        else:
+            turns.decide(e,at,saved_by=cmd)
+
+
 def run(a):
     cmd = a.command
     if cmd == "session":
@@ -263,7 +282,7 @@ def run(a):
             return db.upgrade(path)
     path=db.active(path)
     # Atomic files can be inspected without creating a lock or a new store directory.
-    if cmd in ("time","attend","studio","propose"):
+    if cmd in ("time","attend","studio","propose","turns","turn-skip"):
         import chronicle
         import hook
         sid = os.getenv("CODEX_THREAD_ID")
@@ -274,6 +293,22 @@ def run(a):
             return serve(path, a.offline, sid)
         if not sid:
             raise ValueError("只在本人私聊中可用")
+        if cmd in ('turns','turn-skip'):
+            from datetime import datetime, timezone
+            if a.store or not db.sql(path):
+                raise ValueError('需要本窗口的默认 SQLite 库')
+            with write_lock(path):
+                at=datetime.now(timezone.utc)
+                events=chronicle.compact(chronicle.load(path),at)
+                epoch=hook.access_epoch(hook_config(),sid)
+                if cmd=='turns':
+                    return turns.inspect(events,sid,at,epoch)
+                e=turns.select(events,sid,at,epoch,a.ref)
+                turns.decide(e,at,skip=a.reason)
+                if not hook.session_access(hook_config(),"status",sid)["scope_enabled"]:
+                    raise ValueError('本窗口已暂停')
+                atomic_write(chronicle.file(path),events)
+                return turns.public(e,at)
         if cmd=="time":
             return chronicle.summary(path,chronicle.fingerprint(sid),a.topic)
         if cmd=="propose":
@@ -292,6 +327,8 @@ def run(a):
                 if removed or status=="candidate":
                     save_store(path,data)
                 events=chronicle.compact(chronicle.load(path),at)
+                if status=='candidate':
+                    mark_decision(events,sid,at,cmd)
                 chronicle.stamp(events,"Propose",chronicle.fingerprint(sid),None,at,
                                 chronicle.fingerprint("review",sid,now()),status,origin="manual")
                 atomic_write(chronicle.file(path),chronicle.compact(events,at))
@@ -436,11 +473,23 @@ def run(a):
                 import signals
                 at=datetime.now(timezone.utc)
                 receipt=signals.current_receipt(path,sid,at)
+                if cmd=='episode' and (a.turn is not None or receipt.get('check')):
+                    import hook,chronicle
+                    receipt=turns.select(chronicle.load(path),sid,at,hook.access_epoch(hook_config(),sid),
+                                         a.turn if a.turn is not None else turns.reference(receipt))
+                    if receipt['check']['state']=='lost':
+                        raise ValueError('补办已结束')
+                    if receipt['check'].get('offered') and isinstance(entry,dict) and 'withdraw' in entry:
+                        raise ValueError('补办只允许添加上轮的脱敏摘要')
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
                 import cycle
                 result=cycle.record_episode(data,entry,receipt,at) if cmd=="episode" else episodic.forget(data,a.id)
                 if result.get("status") in ("duplicate","ignored"):
+                    import chronicle
+                    events=chronicle.compact(chronicle.load(path),at)
+                    mark_decision(events,sid,at,cmd,a.turn,duplicate=True)
+                    atomic_write(chronicle.file(path),events)
                     return result
             elif cmd == "capture":
                 import signals,chronicle,formation
@@ -451,6 +500,9 @@ def run(a):
                 result=signals.capture(data,entry,sid,turn,at,
                                        observed=datetime.fromtimestamp(receipt['time'],timezone.utc))
                 if result["status"] in ("duplicate","ignored"):
+                    events=chronicle.compact(chronicle.load(path),at)
+                    mark_decision(events,sid,at,cmd,duplicate=True)
+                    atomic_write(chronicle.file(path),events)
                     return result
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
@@ -463,17 +515,22 @@ def run(a):
             if result.get("reinforced") is not False and result.get("journal") not in ("duplicate","ignored"):
                 save_store(path, data)
             result["revision"] = data["revision"]
-            if cmd in ("episode","distill"):
-                import chronicle
-                events=chronicle.compact(chronicle.load(path),at)
-                chronicle.stamp(events,cmd.title(),chronicle.fingerprint(sid),None,at,
-                                chronicle.fingerprint(cmd,at.isoformat()),result['status'],origin="manual")
-                atomic_write(chronicle.file(path),chronicle.compact(events,at))
-            if cmd=="capture":
-                events=chronicle.compact(chronicle.load(path),at)
-                chronicle.stamp(events,"Capture",chronicle.fingerprint(sid),None,at,
-                                chronicle.fingerprint("capture",turn),result["status"],origin="manual")
-                atomic_write(chronicle.file(path),chronicle.compact(events,at))
+            if cmd in ('episode','capture','distill','journal','remember') and not a.store:
+                import chronicle,hook
+                from datetime import datetime,timezone
+                sid = os.getenv('CODEX_THREAD_ID')
+                if sid and hook_config().is_file() and hook.session_access(hook_config(),'status',sid)['scope_enabled']:
+                    if cmd not in ('episode','capture','distill'):
+                        at=datetime.now(timezone.utc)
+                    events=chronicle.compact(chronicle.load(path),at)
+                    if cmd!='distill':
+                        mark_decision(events,sid,at,cmd,getattr(a,'turn',None),
+                                      duplicate=result.get('journal') in ('duplicate','ignored'))
+                    if cmd in ('episode','capture','distill'):
+                        chronicle.stamp(events,cmd.title(),chronicle.fingerprint(sid),None,at,
+                                        chronicle.fingerprint(cmd,at.isoformat()),result['status'],origin="manual")
+                    if events:
+                        atomic_write(chronicle.file(path),chronicle.compact(events,at))
         if (not a.offline and config.get("auto") is True
                 and (writing or cmd in ("list","recall","search","show")) and allow_auto()):
             try:

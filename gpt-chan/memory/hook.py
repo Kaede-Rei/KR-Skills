@@ -10,6 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # Installed hooks use Python isolated mode.
 import cloud
+import turns
 import memory
 from associate import suggest
 from formation import expire
@@ -72,6 +73,9 @@ def session_access(config, command, session):
     elif command in ('on', 'off'):
         with write_lock(path):
             rules = read_json(path)
+            if command=='off':
+                # Re-enabling a session must not revive earlier recovery capabilities.
+                rules[key+'.epoch']=int(rules.get(key+'.epoch',0))+1
             rules[key] = command
             atomic_write(path, rules)
     else:
@@ -81,6 +85,10 @@ def session_access(config, command, session):
             'local_chats': settings.get('local_chats') is True,
             'pending_restore': settings.get('pending_restore') is True,
             'scope_enabled': scope_enabled(settings, rules.get(key), Path.cwd())}
+
+
+def access_epoch(config,sid):
+    return read_json(access_file(config)).get(fingerprint(sid)+'.epoch',0)
 
 
 def valid_origin(event):
@@ -223,13 +231,14 @@ def dispatch(event, config, at=None, *, fallback=False):
     from sqlite_store import sidecar
     cache = sidecar(path).with_suffix(sidecar(path).suffix+'.hooks.json')
     prompt = event.get('prompt')
-    if name == 'Stop' and event.get('stop_hook_active'):
-        return {}
     import morning
     day_result=None
     nudge=''
     with write_lock(path):
         timeline = clock.compact(clock.load(path), at)
+        epoch=access_epoch(config,sid)
+        if name=='UserPromptSubmit' and turns.continuation(prompt,turns.last(timeline,session)):
+            return {}
         def log(reason, **extra):
             clock.stamp(timeline,name,session,None,at,turn,reason,origin=source,**extra)
             atomic_write(clock.file(path),clock.compact(timeline,at))
@@ -260,12 +269,15 @@ def dispatch(event, config, at=None, *, fallback=False):
 
             def finish(result, hits=(), status=None, output=None):
                 clock.stamp(timeline,name,session,topic,at,turn,result,source,when,basis,len(hits),status)
+                check=''
+                if result=='semantic' and not fallback:
+                    check=turns.start(timeline,at,epoch)
                 if day_result:
                     timeline[-1]['daily']={**{k:v for k,v in day_result.items() if k not in ('short','cycle')},'review':{}}
                 atomic_write(clock.file(path),clock.compact(timeline,at))
                 reply = output or {}
                 reply['hookSpecificOutput'] = {
-                    'hookEventName':name,'additionalContext':context_for(clock.explain(previous)+nudge,hits)}
+                    'hookEventName':name,'additionalContext':context_for(clock.explain(previous)+nudge+check,hits)}
                 return reply
 
             if time_only and not trigger_only:
@@ -276,9 +288,12 @@ def dispatch(event, config, at=None, *, fallback=False):
         state = sessions.get(key,{})
         cfg = read_json(cloud.profile(path))
         auto = cfg.get('auto') is True and memory.allow_auto(settings)
-        if name == 'Stop' and (not auto or state.get('pending')!=turn):
-            log('idle')
-            return {}
+        if name=='Stop':
+            decision=turns.stop(timeline,session,turn,at,epoch,settings.get('stop_retry') is True,
+                                bool(event.get('stop_hook_active')))
+            if not auto or state.get('pending')!=turn:
+                log('retry' if decision else 'idle')
+                return decision
         data = read_store(path)
         if path.exists() and data['schema_version'] != 2:
             log('legacy')
@@ -290,7 +305,9 @@ def dispatch(event, config, at=None, *, fallback=False):
             state['sync_at'] = now if status=='synced' else 0
             atomic_write(cache,sessions)
             log('flush',sync=status)
-            return {} if status=='synced' else {'systemMessage':'gpt-chan 记忆尚未同步，请检查 memory.py sync'}
+            if status!='synced':
+                decision['systemMessage']='gpt-chan 记忆尚未同步，请检查 memory.py sync'
+            return decision
         if state.get('turn') == turn:
             return {}
         status = None
@@ -330,9 +347,6 @@ def dispatch(event, config, at=None, *, fallback=False):
         if not fallback and result=='no_match' and re.search(
                 r'我希望|我习惯|平时|一般会|每次|以后|更正|说错|一起做完|定稿|做完了|下次|通常|纠正|偏好|我发现|我更喜欢',prompt):
             nudge+='\n本人私聊提示：若有值得保留的明确偏好、纠正或完整经历，用 cues 查重后按记忆说明主动 capture。临时事项与仅讨论的方案不记。'
-        if not fallback and result not in ('stale','review_only'):
-            if semantic:
-                nudge+='\n仅本人普通私聊，按 CONSOLIDATION.md 主动概括当轮新内容，含日常小事、示范、自己的观察或更正，查重后用 episode 暂存脱敏摘要，不等再次出现。不要录原话，重复、敏感、外部和无信息的内容跳过。'
         if not fallback and result not in ('stale','review_only'):
             matches=[r for r in reversed(episodic.active(data,at)) if not r.get('kept_as')
                      and len(r['topic'])>=2 and r['topic'].casefold() in prompt.casefold() and r['id'] not in recent]
