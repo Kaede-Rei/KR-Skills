@@ -62,7 +62,7 @@ def start(events,at,epoch,prompt,*,staged=False):
             c['pair']='pending'
             if re.search(r'更正|纠正|约定|说定|记住|以后都|你记错|我决定|改主意|agree|correct|remember this',prompt,re.I):
                 return f'\n双方暂存中，明确约定或重要更正当场处理，原编号 {ref}'
-            return ''
+            return '\n双方暂存，晨间提炼'
         if SIGNAL.search(prompt):
             c['signal']=True
         text=(f'\n本人私聊，主动判断新经历、偏好、更正及首次示范，值得留先离线 preflight 查重再用 episode --turn {ref}，无新增不回执')

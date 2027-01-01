@@ -159,7 +159,7 @@ def first_pass(data,at,*,semantic=False):
     review={r['id']:r['version'] for r in pending[:MAX_REVIEW]}
     episodic.prune(data,at)
     overnight=[r for r in episodic.active(data,at)
-               if timestamp(r['saved_at'])<cut and not r.get('considered_on')]
+               if episodic.eligible_at(r)<cut and not r.get('considered_on')]
     short={r['id']:cloud.digest(r) for r in overnight[:MAX_SHORT]}
     receipt=dict(day=day,cutoff=cut.isoformat(timespec='seconds'),at=stamp,promoted=promoted,
                  expired=expired,waiting=waiting,review=review,finished=None if review else stamp,

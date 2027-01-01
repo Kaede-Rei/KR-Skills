@@ -153,6 +153,9 @@ def write(path,data, *, initial=False):
             db.execute('BEGIN IMMEDIATE')
             db.execute(SHORT_TABLE)
             db.execute(DIALOGUE_TABLE)
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pairing'").fetchone():
+                import dialogue
+                db.execute("DELETE FROM pairing WHERE t <= CAST(strftime('%s','now') AS INTEGER) - ?",(dialogue.PAIR_SECONDS,))
             version=db.execute("SELECT value FROM settings WHERE key='revision'").fetchone()
             if version and (initial or int(version[0])+1!=data['revision']):
                 raise ValueError('本地库已被其他窗口修改，请刷新')

@@ -257,7 +257,11 @@ def dispatch(event, config, at=None, *, fallback=False):
             if not fallback:
                 prompt = owner_request(prompt)
             semantic=memory.db.sql(memory.db.active(path))
-            clean=dialogue.clean(prompt) if staging and isinstance(prompt,str) and not turns.REQUEST.fullmatch(prompt.strip()) else None
+            want_pair=staging and isinstance(prompt,str) and not turns.REQUEST.fullmatch(prompt.strip())
+            clean=dialogue.clean(prompt) if want_pair else None
+            if want_pair and not clean and len(prompt)<=65536 and dialogue.UNSAFE.search(prompt):
+                log('filtered')
+                return {}
             if clean and not private_lines(clean):
                 clean=None
             oversize=isinstance(prompt,str) and len(prompt)>4000

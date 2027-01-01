@@ -47,7 +47,8 @@ def memory_command(home, python, store, operation, *extra):
 
 def eligible(state):
     return (state.get('schema') in (None, 2)
-            and not state.get('journal') and not any(state[k] for k in ('count', 'candidates', 'tombstones', 'has_sync_state')))
+            and not state.get('journal') and not state.get('short_term') and not state.get('staged')
+            and not any(state[k] for k in ('count', 'candidates', 'tombstones', 'has_sync_state')))
 
 
 def trust_note(home):
@@ -176,15 +177,26 @@ def inspect_deployment(args, home, python):
                   '自动同步 · 关闭。允许上传后，另行执行 memory.py sync --enable-auto')
     elif not args.local_only:
         print('自动同步 · 未开启。绑定并确认恢复后，经本人允许上传才执行 memory.py sync --enable-auto')
+    staging=settings.get('stage_dialogue') is True
+    if staging:
+        message='等待恢复' if held else '需先升级 SQLite' if state.get('engine')!='sqlite' else '已开启'
+        print('对话暂存 ·', message, '· 有效对话',state.get('staged',0),'轮 · 停止采集用 --no-stage-dialogue')
+        print('仅合格新私聊的本人输入与最终回复，未整理最多 7 天，Dropbox 随同步授权传输可读正文')
+        print('查看与删除 · Studio → 近期经历 → 晨间整理 → 对话暂存')
+    else:
+        print('对话暂存 · 未开启 · 本人允许新对话暂存及按现有授权同步后加 --stage-dialogue')
     if state.get('engine')=='sqlite' and state.get('consolidation'):
         review=state['consolidation']
         print('近期经历 · {} 条，分轮观察 {} 条，长期生效 {} 条'.format(
             state.get('short_term',0),review['observations'],review['long_term']))
         if not held:
             print('晨间整理 · 每天本地 06:00 分界，任一已启用窗口的本人新消息触发，由当前模型提交判断')
-            print('按需选记 · Studio → 形成诊断 → 选记与回看 · 无新增无需回执，Stop 不自动续行')
-            print('补查 · 在原窗口发「补查最近几轮」，仅限 6 小时内最近 6 轮，不读取聊天历史')
-            print('自动回看 · 重要线索未写入时在原窗口下一轮提醒，连续 6 轮无写入时集中回看')
+            if staging:
+                print('普通轮次无需逐轮提炼，重要更正与明确约定当场处理，Stop 不自动续行')
+            else:
+                print('按需选记 · Studio → 形成诊断 → 选记与回看 · 无新增无需回执，Stop 不自动续行')
+                print('补查 · 在原窗口发「补查最近几轮」，仅限 6 小时内最近 6 轮，不读取聊天历史')
+                print('自动回看 · 重要线索未写入时在原窗口下一轮提醒，连续 6 轮无写入时集中回看')
             print('查看回执 · Studio → 近期经历 → 晨间整理 → 分轮观察')
             if review['pending']:
                 print('有未提交的回看，下一次符合条件的个人对话会继续提醒')

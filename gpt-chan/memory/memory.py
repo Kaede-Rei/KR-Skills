@@ -451,7 +451,8 @@ def run(a):
         config = json.loads(cfg.read_text("utf8")) if cfg.is_file() else {}
         if not isinstance(config, dict) or not isinstance(config.get("auto", False), bool):
             raise ValueError("本机 Dropbox 绑定格式错误")
-        import cycle
+        import cycle, dialogue
+        from datetime import datetime, timezone
         observations = [r for r in data['records'] if cycle.meta(r)]
         review = data.get('morning',{})
         notes = sum('journal' in r for r in data['records'])
@@ -465,7 +466,7 @@ def run(a):
                     long_term=sum(cycle.ready(r) and cycle.state(cycle.meta(r))=='long' for r in observations),
                     pending=bool(review and not review['finished']),steps=list(cycle.STEPS)),
                 "tombstones": len(data.get("tombstones", {})),
-                "staged":sum(not r.get('removed') for r in data.get('dialogue',{}).values()),
+                "staged":len(dialogue.active(data,datetime.now(timezone.utc))),
                 "short_term":len(episodic.active(data)),"count": count-notes, "journal":notes, "candidates": len(data["records"]) - count,
                 "revision": data["revision"], "connected": bool(config),
                 "auto": config.get("auto", False), "last_rev": data.get("_sync", {}).get("rev")}

@@ -51,6 +51,10 @@ git clone --branch main https://github.com/Kaede-Rei/KR-Skills.git
 cd KR-Skills
 ```
 
+需要跨 Windows 和 Linux 同步本人新私聊的双方正文时，两端先更新。本人明确允许后在下列部署命令加 `--stage-dialogue`。例如在新机说「部署 gpt-chan，启用本人私聊双方暂存，从 Dropbox 恢复并开启增量同步」。首次仍要本人完成设备授权和 Hooks 信任。普通部署默认不开启正文暂存，后续更新保留本地选择，停止新采集用 `--no-stage-dialogue`
+
+暂存为可读文本。当地 06:00 后首次合格私聊由当前模型分页提炼，成功后移除该页正文，未处理最长 7 天，明确约定与重要更正仍即时处理。详见[范围、额度与清理](memory/README.md#对话暂存)
+
 Windows 使用 `python`，Linux 通常使用 `python3`。以下方案用于一人独享的本地 Codex，开启所有普通工作目录的自动记忆。缺失来源标签的转发文本可能被当成用户本人的话。多人或机器人共用环境请省去 `--local-chats`，改为逐会话开启或指定 `--private-root`。
 
 ```sh

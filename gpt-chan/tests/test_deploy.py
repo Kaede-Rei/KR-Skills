@@ -113,6 +113,26 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(json.loads(self.config.read_bytes()),current)
         self.assertEqual(before,(self.home/'hooks.json').read_bytes())
 
+    def test_staging_requires_opt_in_and_survives_update(self):
+        db=self.home/'private/new.sqlite3'
+        self.assertIn('已选择开启',self.deploy('--dry-run','--stage-dialogue'))
+        self.assertFalse(self.config.exists())
+        report=self.deploy('--memory-store',str(db),'--local-chats','--start-empty')
+        self.assertFalse(json.loads(self.config.read_bytes()).get('stage_dialogue'))
+        self.assertIn('对话暂存自检通过',report)
+        original=(self.home/'hooks.json').read_bytes()
+        self.assertIn('对话暂存 · 已开启',self.deploy('--stage-dialogue'))
+        armed=json.loads(self.config.read_bytes())
+        self.assertIs(armed['stage_dialogue'],True)
+        self.deploy('--check','--stage-dialogue')
+        self.deploy()
+        self.assertEqual(json.loads(self.config.read_bytes()),armed)
+        self.assertIn('对话暂存 · 未开启',self.deploy('--no-stage-dialogue'))
+        off=json.loads(self.config.read_bytes())
+        self.assertIs(off['stage_dialogue'],False)
+        self.assertNotEqual(off['stage_generation'],armed['stage_generation'])
+        self.assertEqual(original,(self.home/'hooks.json').read_bytes())
+
     def test_fresh_sqlite_ready_for_studio(self):
         db=self.home/'private/new.sqlite3'
         self.deploy('--memory-store',str(db),'--start-empty','--local-chats')

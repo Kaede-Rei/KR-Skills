@@ -95,9 +95,41 @@ def check_decisions(root):
             raise ValueError('连续无写入时的回看异常')
 
 
+
+def check_dialogue(root):
+    """Simulate both sides of a local 06:00 boundary without contacting Dropbox."""
+    import os
+    from unittest.mock import patch
+    import hook, memory
+    path=root/'buffer.sqlite3'
+    with patch.dict(os.environ,CODEX_HOME=str(root),CODEX_THREAD_ID='fixture',GPT_CHAN_STORE=''):
+        config=memory.hook_config()
+        store.atomic_write(config,dict(store=str(path),deployment_mode='local',local_chats=True,stage_dialogue=True))
+        store.save_store(path,dict(schema_version=2,revision=0,tombstones={},records=[]))
+        cut=morning.period(datetime.now().astimezone())
+        def send(sid,when,**body):
+            name='Stop' if 'last_assistant_message' in body else 'UserPromptSubmit'
+            return hook.dispatch(dict(hook_event_name=name,session_id=sid,turn_id='night',cwd=str(root),**body),config,when)
+        before=cut-timedelta(minutes=1)
+        send('west',before,prompt='一起看星星吧')
+        if send('west',before+timedelta(seconds=10),last_assistant_message='先确认观测地点'):
+            raise ValueError('对话暂存不应发起续行')
+        send('east',cut+timedelta(seconds=1),prompt='早上好')
+        # Read the first batch only. The new window's answer belongs to the next cycle.
+        data=store.read_store(path)
+        page=morning.private_batch(data,cut+timedelta(seconds=2))
+        if page.get('status')!='dialogue' or page['count']!=1 or page['pairs'][0][-2:]!=['一起看星星吧','先确认观测地点']:
+            raise ValueError('晨间暂存跨窗口自检失败')
+        result=morning.finish(data,dict(batch=page['batch'],reviewed=1,extracts=[]),cut+timedelta(seconds=3))
+        if result['status']!='completed' or '先确认观测地点' in str(data):
+            raise ValueError('暂存处理后未移除正文')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='gpt-chan-check-') as root:
         check(Path(root) / 'fictional.sqlite3')
         check_decisions(Path(root).resolve())
+        check_dialogue(Path(root).resolve())
+    print('对话暂存自检通过 · 05:59 双方配对 · 06:00 跨窗口回看 · 处理后移除 · 仅用虚构样例')
     print('按需选记自检通过 · 不自动续行 · 原窗口回看 · 窗口隔离 · 仅用虚构样例')
     print('晨间整理自检通过 · SQLite · 06:00 · 第 1/3/7/14/30 天 · 仅用虚构样例')

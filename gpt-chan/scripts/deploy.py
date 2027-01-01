@@ -126,7 +126,12 @@ def deploy(args):
         print('Skill', target)
         print('Memory interpreter', python)
         if args.dry_run:
-            print('按需选记 · SQLite 私聊 · 无新增无需回执，Stop 不自动续行，原窗口随新消息回看')
+            staging=old.get('stage_dialogue') is True if args.stage_dialogue is None else args.stage_dialogue
+            if staging:
+                print('对话暂存 · 已选择开启 · SQLite 合格私聊双方正文随已有授权同步，06:00 后回看，Stop 不自动续行')
+            else:
+                print('按需选记 · SQLite 私聊 · 无新增无需回执，Stop 不自动续行，原窗口随新消息回看')
+                print('对话暂存 · 未开启 · 仅在本人授权后添加 --stage-dialogue')
             print('仅预演，不连接 Dropbox，不读取或写入记忆库')
         else:
             readiness.inspect_deployment(args, home, python)

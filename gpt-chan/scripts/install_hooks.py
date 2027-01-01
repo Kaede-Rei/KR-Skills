@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import secrets
 import sys
 import tempfile
 
@@ -117,6 +118,8 @@ def add_options(parser):
                        help='private directory, repeat to replace the full allowed list')
     roots.add_argument('--clear-private-roots', dest='private_root', action='store_const', const=[],
                        help='remove all directory-based opt-ins')
+    parser.add_argument('--stage-dialogue',action=argparse.BooleanOptionalAction,default=None,
+                        help='Stage eligible new prompt/final answer pairs in SQLite for morning review and authorized sync')
     parser.add_argument('--no-stop-retry',action='store_true',help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--memory-python', type=Path, help='Python executable for the memory hooks')
     parser.add_argument('--memory-store', type=Path, help='private .sqlite3 or legacy .json file outside Git and the skill')
@@ -133,6 +136,11 @@ def configure(args, home, skill, action='install', preview=False):
         config_raw, settings = load(config)
         new = dict(settings)
         new.pop('stop_retry',None)  # Never carry a continuation preference into a new deployment.
+        stage=getattr(args,'stage_dialogue',None)
+        if stage is not None and new.get('stage_dialogue') is not stage:
+            new['stage_dialogue']=stage
+            # In-flight replies cannot cross a change of consent.
+            new['stage_generation']=secrets.token_hex(12)
         if getattr(args, 'deployment_mode', None):
             new['deployment_mode'] = args.deployment_mode
         if getattr(args, 'hold_for_restore', None) is not None:

@@ -221,3 +221,25 @@ class Buffer(TestCase):
         self.assertNotIn('夏季星空',str(self.read()))
         with self.assertRaises(studio.Changed):
             api('readPair',**params)
+
+    def test_legacy_upload_does_not_revert_to_one_snapshot(self):
+        self.pair()
+        legacy=cloud.wire(cloud.snapshot(empty()))
+        self.disk.data[cloud.REMOTE]=(legacy,'old')
+        with self.assertRaises(cloud.SyncError):
+            cloud.synchronize(self.read(),Device(self.disk))
+        self.assertEqual(self.disk.data,{cloud.REMOTE:(legacy,'old')})
+
+    def test_confirmation_hint_and_reply_after_cutoff(self):
+        before=self.cut-timedelta(seconds=20)
+        context=str(self.send(71,at=before,prompt='这件事我们约定好了'))
+        self.assertIn('明确约定',context)
+        self.assertNotIn('episode --turn',context)
+        self.send(71,True,at=self.cut)
+        self.send(72,sid='other',at=self.cut+timedelta(seconds=1))
+        data=self.read()
+        self.assertEqual(len(dialogue.active(data,self.cut)),1)
+        self.assertFalse(data.get('morning',{}).get('inbox'))
+        self.assertFalse(dialogue.select(data,self.cut,self.cut))
+        self.assertTrue(dialogue.select(data,self.cut+timedelta(days=1),self.cut+timedelta(days=1)))
+        self.assertFalse(dialogue.active(data,self.cut+dialogue.TTL))
