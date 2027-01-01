@@ -69,30 +69,35 @@ def check_decisions(root):
         store.save_store(path, dict(schema_version=2, revision=0, tombstones={}, records=[]))
         def send(n, stop=False, sid='fiction'):
             event = dict(hook_event_name='Stop' if stop else 'UserPromptSubmit', session_id=sid,
-                         turn_id=str(n), cwd=str(root), prompt=None if stop else '准备看星图')
+                         turn_id=str(n), cwd=str(root), prompt=None if stop else ('我喜欢暗红色星图' if n==1 else '准备看星图'))
             return hook.dispatch(event, config)
         parser = memory.parser()
         def run(*args):
             return memory.run(parser.parse_args(['--offline', *args]))
         send(1)
         ref = run('turns')['current']['ref']
-        if send(1, True).get('decision') != 'block' or send(1, True).get('decision'):
-            raise ValueError('补办次数异常')
+        if send(1, True).get('decision') or send(1, True).get('decision'):
+            raise ValueError('不应额外触发模型')
         if ref in str(send(1, sid='other')) or ref not in str(send(2)):
-            raise ValueError('补办窗口错误')
-        if run('turn-skip', ref, 'none')['via'] != 'later':
-            raise ValueError('上轮回执未核实')
+            raise ValueError('回看窗口错误')
+        import io,json
+        previous = dict(event='虚构星图', topic='观星计划', title='星图底色', summary='本次观星时偏好暗红底图',
+                        proposed_by='user', confirmed_by='none')
+        with patch('sys.stdin', io.TextIOWrapper(io.BytesIO(json.dumps(previous).encode()))):
+            if run('episode','--turn',ref)['status']!='saved':
+                raise ValueError('未能按原轮补记')
         check = run('turns')
-        if check['previous'] or check['current']['status'] != 'pending':
-            raise ValueError('补办与本轮混淆')
-        run('turn-skip', check['current']['ref'], 'duplicate')
-        if send(2, True).get('decision') or store.read_store(path)['records']:
-            raise ValueError('已跳过仍发起补办或写入记忆')
+        if check['review'] or check['current']['status']!='quiet' or not run('preflight','观星计划')['recent']:
+            raise ValueError('回看与当前输入混淆')
+        for i in range(3,8):
+            send(i)
+        if '集中回看' not in str(send(8)) or len(run('turns')['review'])!=6 or send(8,True).get('decision'):
+            raise ValueError('连续无写入时的回看异常')
 
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='gpt-chan-check-') as root:
         check(Path(root) / 'fictional.sqlite3')
         check_decisions(Path(root).resolve())
-    print('逐轮核查自检通过 · 原轮最多续行一次 · 上轮提醒 · 窗口隔离 · 仅用虚构样例')
+    print('按需选记自检通过 · 不自动续行 · 原窗口回看 · 窗口隔离 · 仅用虚构样例')
     print('晨间整理自检通过 · SQLite · 06:00 · 第 1/3/7/14/30 天 · 仅用虚构样例')

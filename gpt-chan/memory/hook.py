@@ -237,8 +237,6 @@ def dispatch(event, config, at=None, *, fallback=False):
     with write_lock(path):
         timeline = clock.compact(clock.load(path), at)
         epoch=access_epoch(config,sid)
-        if name=='UserPromptSubmit' and turns.continuation(prompt,turns.last(timeline,session)):
-            return {}
         def log(reason, **extra):
             clock.stamp(timeline,name,session,None,at,turn,reason,origin=source,**extra)
             atomic_write(clock.file(path),clock.compact(timeline,at))
@@ -271,7 +269,7 @@ def dispatch(event, config, at=None, *, fallback=False):
                 clock.stamp(timeline,name,session,topic,at,turn,result,source,when,basis,len(hits),status)
                 check=''
                 if result=='semantic' and not fallback:
-                    check=turns.start(timeline,at,epoch)
+                    check=turns.start(timeline,at,epoch,prompt)
                 if day_result:
                     timeline[-1]['daily']={**{k:v for k,v in day_result.items() if k not in ('short','cycle')},'review':{}}
                 atomic_write(clock.file(path),clock.compact(timeline,at))
@@ -289,11 +287,10 @@ def dispatch(event, config, at=None, *, fallback=False):
         cfg = read_json(cloud.profile(path))
         auto = cfg.get('auto') is True and memory.allow_auto(settings)
         if name=='Stop':
-            decision=turns.stop(timeline,session,turn,at,epoch,settings.get('stop_retry') is True,
-                                bool(event.get('stop_hook_active')))
+            # No model continuation, even if an old installation still has stop_retry=true.
             if not auto or state.get('pending')!=turn:
-                log('retry' if decision else 'idle')
-                return decision
+                log('idle')
+                return {}
         data = read_store(path)
         if path.exists() and data['schema_version'] != 2:
             log('legacy')
@@ -306,8 +303,8 @@ def dispatch(event, config, at=None, *, fallback=False):
             atomic_write(cache,sessions)
             log('flush',sync=status)
             if status!='synced':
-                decision['systemMessage']='gpt-chan 记忆尚未同步，请检查 memory.py sync'
-            return decision
+                return {'systemMessage':'gpt-chan 记忆尚未同步，请检查 memory.py sync'}
+            return {}
         if state.get('turn') == turn:
             return {}
         status = None

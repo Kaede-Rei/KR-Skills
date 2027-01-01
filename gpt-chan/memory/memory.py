@@ -63,9 +63,12 @@ def parser():
     sub.add_parser("morning",help="只读本次晨间待回看的片刻与关联看法")
     sub.add_parser("distill",help="按批次核对并提炼晨间经验，可不新增任何看法")
     sub.add_parser("cues",help="只按当前话题找本机待核对线索").add_argument("topic")
-    sub.add_parser("episode",help="仅从标准输入接收脱敏的短期经历").add_argument("--turn",help="本轮或明确提示可补办的上一轮编号")
-    sub.add_parser("turns",help="仅查看本窗口本轮和可补办的上轮，无正文")
-    skip=sub.add_parser("turn-skip",help="提交本轮选记判断，仅本机")
+    sub.add_parser("preflight",help="一次核对正式、候选、观察与近期经历的简要线索").add_argument("topic")
+    episode=sub.add_parser("episode",help="仅从标准输入接收脱敏的短期经历").add_mutually_exclusive_group()
+    episode.add_argument("--turn",help="本轮或原窗口提示可补查的编号")
+    episode.add_argument("--batch",action="store_true",help="多轮补记按编号一次写入，统一同步")
+    sub.add_parser("turns",help="本轮和可回看的本窗口编号，无正文")
+    skip=sub.add_parser("turn-skip",help="兼容旧版自选回执，普通私聊无需调用")
     skip.add_argument("ref")
     skip.add_argument("reason",choices=turns.REASONS)
     sub.add_parser("recent",help="按话题或编号核对近期经历").add_argument("topic")
@@ -249,12 +252,55 @@ def exchange(data, path, config, a):
     return result
 
 
+def preflight(data,topic,at):
+    """One small read for the model, not three separate prompts with full bodies."""
+    import signals,cycle
+    if not 2<=len(topic.strip())<=48:
+        raise ValueError('请提供简短具体的主题')
+    active=[r for r in data['records'] if visible(r)]
+    hits=recall(active,topic,at)
+    past=episodic.recent(data,topic,at)
+    def brief(row,keys):
+        return {key:row[key] for key in keys.split() if key in row}
+    return dict(matches=[brief(row,'id title authority updated_at') for row in hits[:5]],
+                recent=[brief(row,'id title at proposed_by confirmed_by') for row in past['episodes'][:5]],
+                unconfirmed=signals.pending(data,topic,at)[:4],observations=cycle.matching(data,topic)[:4],
+                more=len(hits)>5 or past['total']>5)
+
+
+def record_batch(data,path,entries,sid,at):
+    """Each element needs its own visible evidence. The caller saves once if all validate."""
+    import chronicle,hook,cycle
+    if not isinstance(entries,list) or not 1<=len(entries)<=turns.WINDOW+1:
+        raise ValueError('请只提交本轮和可补查的少量摘要')
+    events=chronicle.load(path)
+    epoch=hook.access_epoch(hook_config(),sid)
+    results=[]
+    seen=set()
+    for item in entries:
+        if not isinstance(item,dict) or set(item)!={'turn','episode'} or not isinstance(item['episode'],dict):
+            raise ValueError('每项都需要对应的 turn 编号和 episode 摘要')
+        receipt=turns.select(events,sid,at,epoch,item['turn'])
+        if item['turn'] in seen:
+            raise ValueError('一批内同一轮的内容请合并')
+        seen.add(item['turn'])
+        if 'withdraw' in item['episode'] or receipt['check']['state']=='lost':
+            raise ValueError('批量选记只允许新增摘要，更正要单独核对')
+        results.append(cycle.record_episode(data,item['episode'],receipt,at))
+    count=sum(r['status']=='saved' for r in results)
+    return dict(status='saved' if count else 'duplicate',written=count,items=results)
+
+
+def mark_batch(events,sid,at,entries,results):
+    for entry,item in zip(entries,results['items']):
+        mark_decision(events,sid,at,'episode',entry['turn'],duplicate=item['status']!='saved')
+
+
 def mark_decision(events,sid,at,cmd,ref=None,duplicate=False):
     """The caller holds the store lock. Link only successful model operations."""
     from hook import access_epoch
     epoch=access_epoch(hook_config(),sid)
-    current,previous=turns.pair(events,sid,at,epoch)
-    e=next((e for e in (current,previous) if e and turns.reference(e)==ref),None) if ref else current
+    e=turns.find(events,sid,at,epoch,ref)
     if e:
         if duplicate:
             if e['check']['state'] not in turns.CLOSED:
@@ -347,12 +393,19 @@ def run(a):
         return hook.dispatch(dict(hook_event_name="UserPromptSubmit",session_id=sid,turn_id=turn,
                                   cwd=os.getcwd(),prompt=text,timestamp=receipt.isoformat()),
                              hook_config(),at,fallback=True)
-    if cmd in ("journal","capture","cues","morning","distill","episode","recent","forget-episode"):
+    if cmd in ("journal","capture","cues","preflight","morning","distill","episode","recent","forget-episode"):
         from hook import session_access
         from datetime import datetime, timezone
         sid = os.getenv("CODEX_THREAD_ID")
         if a.store or not sid or not session_access(hook_config(), "status", sid)["scope_enabled"]:
             raise ValueError("仅在启用的本人私聊中可用")
+        if cmd=="preflight":
+            import chronicle,hook
+            at=datetime.now(timezone.utc)
+            epoch=hook.access_epoch(hook_config(),sid)
+            if not turns.choices(chronicle.load(path),sid,at,epoch)[0]:
+                raise ValueError("缺少本窗口可用的本人消息回执")
+            return preflight(read_store(path),a.topic,at)
         if cmd=="recent":
             import signals
             at=datetime.now(timezone.utc)
@@ -375,7 +428,7 @@ def run(a):
                     "observations":cycle.matching(data,a.topic)}
         # One model page can hold 128 independent summaries plus 12 revisions.
         # Allow JSON escaping of CJK text without increasing per-item limits.
-        limit=1024*1024 if cmd=="distill" else 4096
+        limit=1024*1024 if cmd=="distill" else 4096*(turns.WINDOW+1 if getattr(a,"batch",False) else 1)
         raw = sys.stdin.buffer.read(limit+1) if cmd!="forget-episode" else b"{}"
         if len(raw)>limit:
             raise ValueError("回看数据超出单页上限" if cmd=="distill" else "手记太长")
@@ -473,22 +526,31 @@ def run(a):
                 import signals
                 at=datetime.now(timezone.utc)
                 receipt=signals.current_receipt(path,sid,at)
-                if cmd=='episode' and (a.turn is not None or receipt.get('check')):
+                batch=cmd=='episode' and a.batch
+                if cmd=='episode' and not batch and (a.turn is not None or receipt.get('check')):
                     import hook,chronicle
                     receipt=turns.select(chronicle.load(path),sid,at,hook.access_epoch(hook_config(),sid),
                                          a.turn if a.turn is not None else turns.reference(receipt))
                     if receipt['check']['state']=='lost':
                         raise ValueError('补办已结束')
                     if receipt['check'].get('offered') and isinstance(entry,dict) and 'withdraw' in entry:
-                        raise ValueError('补办只允许添加上轮的脱敏摘要')
+                        raise ValueError('补查只允许添加对应原轮的脱敏摘要')
                 if not session_access(hook_config(),"status",sid)["scope_enabled"]:
                     raise ValueError("会话记忆已暂停")
                 import cycle
-                result=cycle.record_episode(data,entry,receipt,at) if cmd=="episode" else episodic.forget(data,a.id)
+                if batch:
+                    result=record_batch(data,path,entry,sid,at)
+                    if not session_access(hook_config(),"status",sid)["scope_enabled"]:
+                        raise ValueError("会话记忆已暂停")
+                else:
+                    result=cycle.record_episode(data,entry,receipt,at) if cmd=="episode" else episodic.forget(data,a.id)
                 if result.get("status") in ("duplicate","ignored"):
                     import chronicle
                     events=chronicle.compact(chronicle.load(path),at)
-                    mark_decision(events,sid,at,cmd,a.turn,duplicate=True)
+                    if batch:
+                        mark_batch(events,sid,at,entry,result)
+                    else:
+                        mark_decision(events,sid,at,cmd,a.turn,duplicate=True)
                     atomic_write(chronicle.file(path),events)
                     return result
             elif cmd == "capture":
@@ -523,7 +585,9 @@ def run(a):
                     if cmd not in ('episode','capture','distill'):
                         at=datetime.now(timezone.utc)
                     events=chronicle.compact(chronicle.load(path),at)
-                    if cmd!='distill':
+                    if cmd=='episode' and a.batch:
+                        mark_batch(events,sid,at,entry,result)
+                    elif cmd!='distill':
                         mark_decision(events,sid,at,cmd,getattr(a,'turn',None),
                                       duplicate=result.get('journal') in ('duplicate','ignored'))
                     if cmd in ('episode','capture','distill'):

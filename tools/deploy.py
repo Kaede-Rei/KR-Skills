@@ -83,8 +83,7 @@ def main():
     source.add_argument('--restore-first', action='store_true', help='wait for a cloud restore')
     source.add_argument('--start-empty', action='store_true', help='start without a cloud restore')
     profile_options.add_argument('--local-only', action='store_true', help='skip Dropbox dependencies')
-    profile_options.add_argument('--stop-retry', action=argparse.BooleanOptionalAction, default=None,
-                                 help='allow one private gpt-chan Stop continuation for missed decisions')
+    profile_options.add_argument('--no-stop-retry',action='store_true',help=argparse.SUPPRESS)
     profile_options.add_argument('--upgrade-local', action='store_true', help='migrate local JSON to SQLite')
     profile_options.add_argument('--enable-auto', action='store_true', help='allow future sync after --restore-first')
     profile_options.add_argument('--memory-python', metavar='PATH')
@@ -114,8 +113,8 @@ def main():
     if home.is_relative_to(ROOT) or dest.resolve().is_relative_to(ROOT):
         parser.error('Choose a Codex home outside this repository')
     profile = ['gpt-chan/scripts/deploy.py', '--codex-home', str(home)]
-    if args.stop_retry is not None:
-        profile.append('--stop-retry' if args.stop_retry else '--no-stop-retry')
+    if args.no_stop_retry:
+        profile.append('--no-stop-retry')
     for flag in ('local_only', 'local_chats', 'clear_private_roots', 'restore_first', 'start_empty'):
         if getattr(args, flag):
             profile.append('--' + flag.replace('_', '-'))

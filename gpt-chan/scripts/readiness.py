@@ -182,9 +182,8 @@ def inspect_deployment(args, home, python):
             state.get('short_term',0),review['observations'],review['long_term']))
         if not held:
             print('晨间整理 · 每天本地 06:00 分界，任一已启用窗口的本人新消息触发，由当前模型提交判断')
-            print('逐轮核查 · Studio → 形成诊断 → 逐轮核查 · 回执仅在本机')
-            print('原轮补办 ·', '已配置开启，漏判可能额外使用一次模型额度，可用 --no-stop-retry 关闭'
-                  if settings.get('stop_retry') is True else '已关闭，不额外请求推理')
+            print('按需选记 · Studio → 形成诊断 → 选记与回看 · 无新增无需回执，Stop 不自动续行')
+            print('补查 · 在原窗口发「补查最近几轮」，仅限 6 小时内最近 6 轮，不读取聊天历史')
             print('仍有遗漏时，6 小时内紧接的同窗口合格私聊可提醒一次，需原上下文可核实')
             print('查看回执 · Studio → 近期经历 → 晨间整理 → 分轮观察')
             if review['pending']:

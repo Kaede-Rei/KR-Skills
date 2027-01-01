@@ -122,7 +122,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(r.stderr,'')
             return json.loads(r.stdout)
         self.assertIn('episode --turn',str(send('UserPromptSubmit')))
-        self.assertEqual(send('Stop')['decision'],'block')
+        self.assertEqual(send('Stop'),{})
         self.assertEqual(send('Stop'),{})
 
     def test_shell_quoting_with_spaces_and_utf8(self):

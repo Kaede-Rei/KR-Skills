@@ -48,10 +48,11 @@ class DeployTests(unittest.TestCase):
         created = self.deploy("--local-chats")
         self.assertNotIn("晨间整理自检通过", preview)
         self.assertIn("晨间整理自检通过", created)
-        self.assertIn("逐轮核查自检通过", created)
-        self.assertIn("--no-stop-retry", preview)
-        self.assertIn("turn-skip", self.rules.read_text("utf8"))
-        self.assertTrue(json.loads(self.config.read_bytes())["stop_retry"])
+        self.assertIn("按需选记自检通过", created)
+        self.assertIn("不自动续行", preview)
+        self.assertNotIn("turn-skip", self.rules.read_text("utf8"))
+        self.assertIn("preflight", self.rules.read_text("utf8"))
+        self.assertNotIn("stop_retry",json.loads(self.config.read_bytes()))
         self.assertIn("已新建", created)
         self.assertIn(review, created)
         self.assertNotIn("变更前备份", created)
@@ -97,18 +98,19 @@ class DeployTests(unittest.TestCase):
         self.assertFalse(self.rules.exists())
         self.assertFalse(self.config.exists())
 
-    def test_retry_preference_survives_install_check_and_update(self):
+    def test_legacy_retry_is_retired_without_rewriting_hook_commands(self):
         db=self.home/'private/new.sqlite3'
         created=self.deploy('--no-stop-retry','--memory-store',str(db),'--start-empty','--local-chats')
-        self.assertIn('已关闭，不额外请求推理',created)
+        self.assertIn('不自动续行',created)
         before=(self.home/'hooks.json').read_bytes()
         self.deploy('--check')
+        current=json.loads(self.config.read_bytes())
+        self.assertNotIn('stop_retry',current)
+        self.config.write_text(json.dumps(dict(current,stop_retry=True)),encoding='utf8')
+        self.deploy('--check',ok=False)
         self.deploy()
-        self.assertFalse(json.loads(self.config.read_bytes())['stop_retry'])
         self.deploy('--check','--stop-retry',ok=False)
-        self.assertFalse(json.loads(self.config.read_bytes())['stop_retry'])
-        self.assertIn('漏判可能额外使用一次模型额度',self.deploy('--stop-retry'))
-        self.assertTrue(json.loads(self.config.read_bytes())['stop_retry'])
+        self.assertEqual(json.loads(self.config.read_bytes()),current)
         self.assertEqual(before,(self.home/'hooks.json').read_bytes())
 
     def test_fresh_sqlite_ready_for_studio(self):
@@ -135,9 +137,9 @@ class DeployTests(unittest.TestCase):
         command=json.loads((self.home/'hooks.json').read_bytes())['hooks']['UserPromptSubmit'][0]['hooks'][0]['command']
         env=dict(os.environ,CODEX_HOME=str(self.home),GPT_CHAN_STORE='',PYTHONIOENCODING='utf-8')
 
-        def send(sid,prompt):
+        def send(sid,prompt,tid='sample-turn'):
             env['CODEX_THREAD_ID']=sid
-            turn=dict(session_id=sid,turn_id='sample-turn',cwd=str(self.home),prompt=prompt,
+            turn=dict(session_id=sid,turn_id=tid,cwd=str(self.home),prompt=prompt,
                       hook_event_name='UserPromptSubmit')
             out=subprocess.run(command,input=json.dumps(turn),shell=os.name!='nt',env=env,
                                capture_output=True,encoding='utf8',check=True,timeout=25)
@@ -153,7 +155,7 @@ class DeployTests(unittest.TestCase):
         batch=cli('morning')['batch']
         self.assertEqual(cli('recent',key)['total'],1)
         cli('recent','观星计划',ok=False)
-        self.assertIn('续办',send('window-b','接着看星图吧'))
+        self.assertIn('续办',send('window-b','我更喜欢暗色星图'))
         self.assertEqual(cli('morning')['batch'],batch)
         done=cli('distill',payload=dict(batch=batch,entries=[],decisions=[note([key])]))
         self.assertEqual(done['status'],'completed')
@@ -166,14 +168,14 @@ class DeployTests(unittest.TestCase):
                                capture_output=True,encoding='utf8',check=True,timeout=25)
             return json.loads(out.stdout)
         self.assertEqual(end('window-a'),{})
-        retry=end('window-b')
-        self.assertEqual(retry['decision'],'block')
+        self.assertEqual(end('window-b'),{})
         ref=cli('turns')['current']['ref']
-        self.assertIn(ref,retry['reason'])
+        self.assertIn(ref,send('window-b','接着看星图吧','another-turn'))
         from test_episodic import sample
         self.assertEqual(cli('episode','--turn',ref,payload=sample(23))['status'],'saved')
         self.assertEqual(end('window-b'),{})
-        self.assertEqual(cli('turns')['current']['via'],'retry')
+        self.assertEqual(cli('turns')['current']['status'],'quiet')
+        self.assertFalse(cli('turns')['review'])
         checked=self.deploy('--check')
         self.assertIn('分轮观察 1 条',checked)
         self.assertNotIn('星图',checked)

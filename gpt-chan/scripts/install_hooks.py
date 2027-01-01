@@ -117,8 +117,7 @@ def add_options(parser):
                        help='private directory, repeat to replace the full allowed list')
     roots.add_argument('--clear-private-roots', dest='private_root', action='store_const', const=[],
                        help='remove all directory-based opt-ins')
-    parser.add_argument('--stop-retry', action=argparse.BooleanOptionalAction, default=None,
-                        help='request a single in-thread continuation for a missing private decision')
+    parser.add_argument('--no-stop-retry',action='store_true',help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--memory-python', type=Path, help='Python executable for the memory hooks')
     parser.add_argument('--memory-store', type=Path, help='private .sqlite3 or legacy .json file outside Git and the skill')
 
@@ -133,12 +132,7 @@ def configure(args, home, skill, action='install', preview=False):
     if action != 'uninstall':
         config_raw, settings = load(config)
         new = dict(settings)
-        if getattr(args, 'stop_retry', None) is not None:
-            new['stop_retry'] = args.stop_retry
-        elif getattr(args, 'full_deployment', False):
-            new.setdefault('stop_retry', True)
-        if 'stop_retry' in new and type(new['stop_retry']) is not bool:
-            raise ValueError('Invalid stop_retry setting')
+        new.pop('stop_retry',None)  # Never carry a continuation preference into a new deployment.
         if getattr(args, 'deployment_mode', None):
             new['deployment_mode'] = args.deployment_mode
         if getattr(args, 'hold_for_restore', None) is not None:

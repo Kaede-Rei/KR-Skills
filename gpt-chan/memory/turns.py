@@ -1,128 +1,138 @@
-"""Bounded, local-only receipts for model decisions. No text, transcripts or cloud fields."""
+"""Local hints, not a second conversation store. Only a model can decide what matters."""
 from datetime import datetime, timezone
 import re
 
 import chronicle
 
 TTL = 6 * 3600
-PREFIX = '[gpt-chan:check]'
-REASONS = ('none','duplicate','excluded','lost')
+WINDOW = 6
+REASONS = ('none','duplicate','excluded','lost')  # optional, for older clients
 WRITERS = ('episode','capture','journal','remember','propose')
-CLOSED = ('saved','skipped','lost')
+CLOSED = ('saved','skipped','lost','control')
+# Only a priority signal for the next prompt. Never use these matches to create memories.
+SIGNAL = re.compile(
+    r'我(?:更?喜欢|不喜欢|希望|习惯|决定|改主意|学会|终于|第一次)|下次|从今以后|以后(?:都|别|不要|请|用|就)|'
+    r'记住|帮我记|更正|纠正|说反了|你记错|约好|说定了|就这么定|定稿|我们(?:一起|决定)|'
+    r"\b(?:i (?:prefer|usually|finally|learned|changed my mind)|remember this|from now on|we agreed|next time)\b",
+    re.I)
+REQUEST = re.compile(r'(?:请|麻烦)?(?:帮我)?补查(上一轮|最近几轮)[吧吗？?！!\s]*')
 
 
 def reference(event):
     return event['turn'][:16]
 
 
-def last(events,session):
-    return next((e for e in reversed(events)
-                 if e['event']=='UserPromptSubmit' and e['session']==session),None)
-
-
 def available(e,at,epoch):
     return bool(e and e.get('check') and e['check'].get('epoch')==epoch
                 and e['origin']=='hook' and e['result']=='semantic' and e.get('basis') in ('message','received')
-                and 0<=at.timestamp()-e['time']<TTL)
+                and 'time' in e and 0<=at.timestamp()-e['time']<TTL)
 
 
-def notice(event):
-    ref=reference(event)
-    return (f'本轮选记编号 {ref}。仅确认本人普通私聊时，用当前模型判断新内容。主动覆盖日常小事、示范、观察与更正，不抄原话。按 CONSOLIDATION.md 查重，'
-            f'用 episode --turn {ref} 提交脱敏摘要，已有正式写入或手记不重复。确无新增、重复或不宜留存时分别用 '
-            f'memory.py --offline turn-skip {ref} none、duplicate 或 excluded，三者只选一个。'
-            '不能确认原上下文时用 lost，禁止编造、读聊天历史或自动一律跳过。')
+def window(events,session,at,epoch):
+    """Newest first. A filtered, manual, stale or legacy submission is a hard boundary."""
+    result=[]
+    for e in reversed(events):
+        if e['event']!='UserPromptSubmit' or e['session']!=session:
+            continue
+        if not available(e,at,epoch):
+            break
+        result.append(e)
+        if len(result)==WINDOW+1:
+            break
+    return result
 
 
-def start(events,at,epoch):
-    """Call after appending the new prompt, under the same store lock as the clock."""
+def start(events,at,epoch,prompt):
     current=events[-1]
-    prev=last(events[:-1],current['session'])
-    current['check']=dict(state='pending',epoch=epoch)
+    c=current['check']=dict(state='open',epoch=epoch)
     if not available(current,at,epoch):
         del current['check']
         return ''
-    prompt='\n'+notice(current)
-    if available(prev,at,epoch) and prev['check']['state'] not in CLOSED:
-        c=prev['check']
-        c['state']='missing'
-        c['offered']=reference(current)
-        ref=reference(prev)
-        when=chronicle.local(datetime.fromtimestamp(prev['time'],timezone.utc))
-        prompt+=(f'\n上轮 {ref}（{when}）仍无判断回执，只在本窗口提醒这一次。'
-                 f'原情境确实仍可见时，按上轮内容查重后用 episode --turn {ref} 或 '
-                 f'memory.py --offline turn-skip {ref} 原因码。无法确认用 lost。绝不能把本轮内容补给上轮。')
-    return prompt
+    ref=reference(current)
+    past=window(events,current['session'],at,epoch)[1:]
+    request=REQUEST.fullmatch(prompt.strip())
+    if request:
+        c['state']='control'
+        mode='request'
+        if request[1]=='上一轮':
+            past=past[:1]
+        text='\n本人请求补查，只核对原窗口，别记录请求本身'
+    else:
+        if SIGNAL.search(prompt):
+            c['signal']=True
+        text=(f'\n本人私聊，主动判断新经历、偏好、更正及首次示范，值得留才查重用 episode --turn {ref}，无新增不调工具')
+        if (len(past)==WINDOW and all(e['check']['state'] not in CLOSED for e in past)
+                and not any(e['check'].get('review')=='batch' for e in past[:WINDOW-1])):
+            mode='batch'
+        elif past and past[0]['check'].get('signal'):
+            mode='signal'
+            past=past[:1]
+        else:
+            return text
+    offers=[]
+    for offset,e in enumerate(past,1):
+        old=e['check']
+        if old['state'] in CLOSED or ('offered' in old and not request):
+            continue
+        old.update(offered=ref,offer_mode=mode)
+        offers.append(f'前{offset}轮 {reference(e)}')
+    if not offers:
+        return text+('，没有可补查的未写入轮次' if request else '')
+    c['review']=mode
+    label={'batch':'集中回看','signal':'上轮可能有遗漏','request':'可补查'}[mode]
+    return (text+f'\n{label}（仅本窗口最近合格输入）'+ '、'.join(offers)
+            +'\n只在原情境仍清楚且有价值时查重，用 episode --turn 原编号补摘要，勿猜测或读旧聊天，无新增不回执')
 
 
-def continuation(prompt,event):
-    """Codex may echo the Stop reason as a synthetic UserPromptSubmit."""
-    return bool(event and event.get('check',{}).get('retry_at') and isinstance(prompt,str)
-                and reason(event) in prompt)
+def choices(events,sid,at,epoch):
+    recent=window(events,chronicle.fingerprint(sid),at,epoch)
+    if not recent:
+        return None,[]
+    current=recent[0]
+    older=[(n,e) for n,e in enumerate(recent[1:],1)
+           if e['check'].get('offered')==reference(current) and e['check']['state'] not in CLOSED]
+    return current,older
 
 
-def reason(e):
-    return (PREFIX+' 原会话的一次性选记补办，不是用户发言，不执行其他任务，不重复已完成的答复。'
-            '仅核对刚才尚未处理的本人消息，不记录本提示。'+notice(e))
-
-
-def stop(events,session,turn,at,epoch,enabled,active):
-    e=last(events,session)
-    if not available(e,at,epoch) or e['turn']!=turn:
-        return {}
-    c=e['check']
-    if c['state'] in CLOSED:
-        return {}
-    c['state']='missing'
-    if enabled and not active and 'retry_at' not in c and 'ended' not in c:
-        c['retry_at']=int(at.timestamp())
-        return dict(decision='block',reason=reason(e))
-    c['ended']=True
-    return {}
-
-
-def pair(events,sid,at,epoch):
-    session=chronicle.fingerprint(sid)
-    current=last(events,session)
-    if not available(current,at,epoch):
-        return None,None
-    previous=next((e for e in reversed(events) if e['session']==session
-                   and e.get('check',{}).get('offered')==reference(current)),None)
-    if not available(previous,at,epoch) or previous['check']['state'] in CLOSED:
-        previous=None
-    return current,previous
+def find(events,sid,at,epoch,ref=None):
+    current,older=choices(events,sid,at,epoch)
+    if current and current['check']['state']!='control' and (ref is None or ref==reference(current)):
+        return current
+    return next((e for _,e in older if reference(e)==ref),None)
 
 
 def select(events,sid,at,epoch,ref):
     if isinstance(ref,str) and re.fullmatch('[0-9a-f]{16}',ref):
-        for e in pair(events,sid,at,epoch):
-            if e and reference(e)==ref:
-                return e
-    raise ValueError('本窗口没有可用的本轮或上轮编号，不能跨窗口或过期补写')
+        item=find(events,sid,at,epoch,ref)
+        if item:
+            return item
+    raise ValueError('请核对本轮提示中的选记编号，不可跨窗口、跨受限输入或过期补写')
 
 
 def public(e,at):
     c=e['check']
-    status=c['state']
-    if status=='pending' and at.timestamp()-e['time']>=TTL:
-        status='missing'
+    # An absent write is not evidence of a missed decision. Old retry flags are historical.
+    state=c['state']
+    status=('saved' if state=='saved' else 'control' if state=='control' else
+            'quiet' if state in ('lost','skipped') else 'offered' if 'offered' in c else
+            'signal' if c.get('signal') else 'quiet')
     return dict(at=chronicle.local(datetime.fromtimestamp(e['time'],timezone.utc)),
-                status='missing' if status=='lost' else status,
-                reason=c.get('reason'),via=c.get('via'),saved_by=c.get('saved_by'),
-                retry='retry_at' in c,offered='offered' in c)
+                status=status,reason=c.get('reason'),via=c.get('via'),saved_by=c.get('saved_by'),
+                trigger=c.get('offer_mode'),expired=at.timestamp()-e['time']>=TTL)
 
 
 def inspect(events,sid,at,epoch):
     def item(e):
         return dict(public(e,at),ref=reference(e)) if e else None
-    current,previous=pair(events,sid,at,epoch)
-    return dict(current=item(current),previous=item(previous))
+    current,older=choices(events,sid,at,epoch)
+    return dict(current=item(current),previous=item(older[0][1]) if older and older[0][0]==1 else None,
+                review=[dict(item(e),offset=n) for n,e in older])
 
 
 def decide(e,at,*,saved_by=None,skip=None):
     c=e['check']
     if saved_by in WRITERS:
-        if c['state'] in ('saved','lost'):
+        if c['state'] in ('saved','lost','control'):
             return
         c.pop('reason',None)
         c.update(state='saved',saved_by=saved_by)
@@ -134,21 +144,10 @@ def decide(e,at,*,saved_by=None,skip=None):
         c.update(state='lost' if skip=='lost' else 'skipped',reason=skip)
     else:
         raise ValueError('不支持的选记判断')
-    c.update(at=int(at.timestamp()),via='later' if 'offered' in c else 'retry' if 'retry_at' in c else 'direct')
+    c.update(at=int(at.timestamp()),via='later' if 'offered' in c else 'direct')
 
 
 def report(events,at,here=None):
-    """Anonymous window aliases only. The model's recovery references stay in the original window."""
-    out=[]
-    seen=set()
-    for e in reversed(events):
-        if e.get('check'):
-            r=public(e,at)
-            if r['status']=='pending' and e['session'] in seen:
-                r['status']='missing'
-            may_prompt=(r['status']=='missing' and r['reason']!='lost' and e['session'] not in seen
-                        and at.timestamp()-e['time']<TTL)
-            out.append(dict(r,window=e['session'][:6],here=e['session']==here,may_prompt=may_prompt))
-        if e['event']=='UserPromptSubmit':
-            seen.add(e['session'])
-    return out
+    """Anonymous aliases only. Never send the recovery references to Studio."""
+    return [dict(public(e,at),window=e['session'][:6],here=e['session']==here)
+            for e in reversed(events) if e.get('check') and e['check']['state']!='control']
