@@ -140,9 +140,8 @@ def write_lock(path):
     path=db.sidecar(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with path.with_suffix(path.suffix + ".lock").open("a+b") as handle:
-        if handle.tell() == 0:
-            handle.write(b"0")
-            handle.flush()
+        # Lock byte zero even on first open. Initializing before locking lets
+        # another Windows writer lock the byte between write() and flush().
         deadline = time.monotonic() + 10
         if os.name == "nt":
             import msvcrt
@@ -159,6 +158,9 @@ def write_lock(path):
             import fcntl
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         try:
+            if os.fstat(handle.fileno()).st_size == 0:
+                handle.write(b"0")
+                handle.flush()
             yield
         finally:
             handle.seek(0)

@@ -263,6 +263,22 @@ class Cycle(TestCase):
             store.save_store(path,other)
             self.assertEqual(cycle.meta(store.read_store(path)['records'][0]),cycle.meta(d['records'][0]))
 
+    def test_simultaneous_first_lock_initializes_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'new.sqlite3'
+            lock = store.db.sidecar(path)
+            lock = lock.with_suffix(lock.suffix + '.lock')
+            barrier = Barrier(4, timeout=10)
+            def start(_):
+                barrier.wait()
+                with store.write_lock(path):
+                    return lock.stat().st_size
+            with ThreadPoolExecutor(4) as pool:
+                self.assertEqual(list(pool.map(start,range(4))),[1]*4)
+            self.assertEqual(lock.read_bytes(), b'0')
+
     def test_three_new_windows_and_trigger_only(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'private.sqlite3'
