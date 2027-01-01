@@ -11,6 +11,30 @@
  --rail:clamp(192px,15vw,208px);--directory:clamp(270px,23.7vw,368px);
  font:14px/1.5 Maple,"Maple Mono CN",system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:light
 }
+.auditTitle{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:16px 0 4px}
+.auditTitle h2.intro{margin:0;flex:auto}
+.auditTitle select{width:auto;font-size:13px;min-width:132px}
+.auditList{font-size:13px;font-variant-numeric:tabular-nums}
+.decisionRow{display:grid;grid-template-columns:142px 8em 5em minmax(0,1fr);gap:6px 12px;align-items:baseline;border-bottom:1px solid var(--edge);padding:14px 0;color:var(--second);line-height:1.65}
+.decisionRow time,.decisionRow span:first-of-type{color:var(--muted);font-size:12px}
+.decisionRow b{display:inline-flex;gap:7px;align-items:center;font-weight:550;color:var(--fg)}
+.decisionRow b:before{content:'';height:6px;width:6px;background:currentColor;border-radius:50%}
+.decisionRow[data-state=missing] b{color:var(--bad)}
+.decisionRow[data-state=saved] b{color:var(--good)}
+.decisionRow[data-state=skipped] b{color:var(--muted)}
+.auditGuide{margin-top:16px;font-size:13px}
+.auditGuide p{color:var(--second);margin-top:8px;line-height:1.7}
+.auditEmpty{display:flex;align-items:center;gap:10px;padding:30px 0;color:var(--muted)}
+@container(min-width:440px) and (max-width:625px){
+ .decisionRow{grid-template-columns:142px 1fr}
+ .decisionRow span:first-of-type{grid-column:1;grid-row:2}
+}
+@container(max-width:439px){
+ .decisionRow{grid-template-columns:1fr auto}
+ .decisionRow span:first-of-type{grid-column:1;grid-row:2}
+ .decisionRow b{grid-column:2;grid-row:1;justify-self:end}
+ .decisionRow span:last-child{grid-row:3;grid-column:1/-1}
+}
 /* One stable subview in the existing morning list. No additional rail branch. */
 .cycleOpen,.phaseRow{width:100%;text-align:left;justify-content:flex-start;gap:12px;white-space:normal;height:auto}
 .cycleOpen{padding:12px 15px;margin:14px 0 3px;background:var(--picked);color:var(--fg);font-size:13px;border:1px solid var(--edge)}

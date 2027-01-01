@@ -15,6 +15,7 @@ import morning
 import cycle
 import episodic
 import chronicle
+import turns
 import cloud
 import hook
 import memory
@@ -87,6 +88,9 @@ def state(path, data, sid, offline):
     clock=chronicle.summary(path,chronicle.fingerprint(sid) if sid else None)
     at=datetime.now(timezone.utc)
     topic_times=chronicle.compact(chronicle.load(path),at)
+    clock['decisions']=turns.report(topic_times,at,chronicle.fingerprint(sid) if sid else None)
+    settings=hook.read_json(memory.hook_config())
+    clock['retry_enabled']=settings.get('stop_retry') is True
     subjects={name:chronicle.latest(topic_times,lambda e:e.get('topic')==chronicle.fingerprint('topic',name),at)
               for name in chronicle.TOPICS}
     clock['subjects']={k:v for k,v in subjects.items() if v}

@@ -146,7 +146,9 @@ def report(events,at,here=None):
             r=public(e,at)
             if r['status']=='pending' and e['session'] in seen:
                 r['status']='missing'
-            out.append(dict(r,window=e['session'][:8],here=e['session']==here))
+            may_prompt=(r['status']=='missing' and r['reason']!='lost' and e['session'] not in seen
+                        and at.timestamp()-e['time']<TTL)
+            out.append(dict(r,window=e['session'][:6],here=e['session']==here,may_prompt=may_prompt))
         if e['event']=='UserPromptSubmit':
             seen.add(e['session'])
     return out

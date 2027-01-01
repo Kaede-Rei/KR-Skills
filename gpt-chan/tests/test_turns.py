@@ -175,6 +175,28 @@ class Decisions(TestCase):
         self.assertEqual(self.cli('turns')['current']['reason'],'duplicate')
         self.assertEqual(self.send(2,True),{})
 
+    def test_studio_sees_status_but_no_raw_ticket_or_content(self):
+        import studio_server
+        self.send(1)
+        ref=self.ref()
+        self.send(1,True)
+        self.send(1,sid='fiction-b')
+        def clock():
+            return studio_server.state(self.path,store.read_store(self.path),'fiction-a',True)['clock']
+        before=chronicle.file(self.path).read_bytes()
+        receipt=clock()
+        self.assertTrue(receipt['retry_enabled'])
+        self.assertEqual([r['status'] for r in receipt['decisions']],['pending','missing'])
+        self.assertTrue(receipt['decisions'][1]['may_prompt'])
+        self.assertEqual(chronicle.file(self.path).read_bytes(),before)
+        self.assertEqual(receipt['decisions'][1]['window'],chronicle.fingerprint('fiction-a')[:6])
+        for private in (ref,'fiction-b','手电','epoch','retry_at'):
+            self.assertNotIn(private,json.dumps(receipt,ensure_ascii=False))
+        self.send(2)
+        self.assertFalse(clock()['decisions'][-1]['may_prompt'])
+        self.cli('turn-skip',ref,'none')
+        self.assertEqual(clock()['decisions'][-1]['via'],'later')
+
     def test_old_receipts_are_not_retroactively_classified(self):
         self.send(1)
         events=chronicle.load(self.path)
