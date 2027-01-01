@@ -36,7 +36,7 @@ def main():
     if args.with_memory and not (args.all or 'gpt-chan' in args.skill):
         parser.error('--with-memory requires --skill gpt-chan or --all')
     if not args.with_memory and (args.local_chats or args.memory_python or args.memory_store
-                                 or args.private_root is not None):
+                                 or args.private_root is not None or args.stop_retry is not None):
         parser.error('memory options require --with-memory')
     if not (args.skill or args.group or args.all):
         parser.error('select --skill, --group or --all')

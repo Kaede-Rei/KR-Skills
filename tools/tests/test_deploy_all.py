@@ -130,7 +130,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_restore_forwarding_without_network_or_authorization(self):
         argv = ['deploy.py', '--codex-home', str(self.home), '--restore-first', '--local-chats',
-                '--check-cloud', '--connect', 'test_app']
+                '--no-stop-retry', '--check-cloud', '--connect', 'test_app']
         with patch.object(sys, 'argv', argv), patch.object(deploy, 'run') as call, \
                 patch.object(deploy, 'optional_checks'), patch('builtins.print'):
             deploy.main()
@@ -146,6 +146,7 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(args[args.index('--codex-home') + 1], str(self.home))
             self.assertIn('--restore-first', args)
             self.assertIn('--local-chats', args)
+            self.assertIn('--no-stop-retry', args)
         self.assertFalse(self.home.exists())
 
     def test_preview_does_not_check_cloud(self):

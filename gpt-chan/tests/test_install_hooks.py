@@ -107,6 +107,24 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((other / 'hooks.json').is_file())
         self.assertFalse(self.config.exists())
 
+    def test_posix_private_decision_command(self):
+        config = self.root / "fictional '设置'.json"
+        db = self.root / 'sample.sqlite3'
+        config.write_text(json.dumps(dict(store=str(db), deployment_mode='local',
+                                          local_chats=True, stop_retry=True)),encoding='utf8')
+        cmd = hooks.command(Path(sys.executable), SKILL/'memory/hook.py', config, windows=False)
+        argv = ['/bin/sh','-c',cmd] if os.name!='nt' else shlex.split(cmd)
+        def send(kind):
+            payload = dict(hook_event_name=kind,session_id='fiction',turn_id='one',
+                           cwd=str(self.root),prompt='看看今天的观星计划' if kind=='UserPromptSubmit' else None)
+            r = subprocess.run(argv,input=json.dumps(payload),encoding='utf8',capture_output=True,
+                               env=dict(self.env,GPT_CHAN_STORE=''),timeout=15,check=True)
+            self.assertEqual(r.stderr,'')
+            return json.loads(r.stdout)
+        self.assertIn('episode --turn',str(send('UserPromptSubmit')))
+        self.assertEqual(send('Stop')['decision'],'block')
+        self.assertEqual(send('Stop'),{})
+
     def test_shell_quoting_with_spaces_and_utf8(self):
         config = self.root / "echo '路径'.json"
         hook = self.root / 'hook.py'

@@ -126,6 +126,8 @@ def deploy(args):
         print('Skill', target)
         print('Memory interpreter', python)
         if args.dry_run:
+            retry = args.stop_retry if args.stop_retry is not None else old.get('stop_retry', True)
+            print('逐轮核查 · SQLite 私聊 ·', '漏判时最多增加一次原会话推理，可用 --no-stop-retry 关闭' if retry else '不额外请求推理')
             print('仅预演，不连接 Dropbox，不读取或写入记忆库')
         else:
             readiness.inspect_deployment(args, home, python)
